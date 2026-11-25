@@ -51,10 +51,11 @@ const HISTORIC_LANDMARKS = [
   { name: 'Kościół Franciszkanów', targetH: 32.6, id: 'kosciolfranciszkanow', district: 'Stare Miasto' },
   { name: 'Kościół Najświętszej Marii Panny', targetH: 28.8, id: 'kosciolnmp', district: 'Ostrów Tumski' },
   { name: 'Kościół św. Wojciecha', targetH: 23.9, id: 'kosciolswwojciecha', district: 'Stare Miasto' },
-  { name: 'Kościół Bożego Ciała', targetH: 39.5, id: 'kosciolbozegociala', district: 'Centrum' }
+  { name: 'Kościół Bożego Ciała', targetH: 39.5, id: 'kosciolbozegociala', district: 'Centrum' },
+  { name: 'Kościół Najświętszego Zbawiciela', targetH: 62.6, id: 'kosciolzbawiciela', district: 'Centrum' }
 ];
 
-test('all 11 historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
+test('all 12 historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
   for (const { name, id, district } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
     assert.ok(site, `Site '${name}' exists in LANDMARK_SITES`);
@@ -73,7 +74,7 @@ test('historic landmarks build and match documented LiDAR elevations within 0.2 
   const colliders = [];
   historic.buildHistoricLandmarks({ group, colliders, M });
 
-  assert.equal(group.children.length, 11, 'emits 11 landmark building groups');
+  assert.equal(group.children.length, 12, 'emits 12 landmark building groups');
 
   for (const { name, targetH } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
@@ -494,8 +495,8 @@ test('lit window panes carry a per-pane seed in UV (all vertices of a pane share
     }
   });
 
-  assert.equal(totalPanes, 986, 'all 986 modelled window panes are identified');
-  assert.equal(seenSeeds.size, 986, 'every pane has a distinct seed');
+  assert.equal(totalPanes, 1024, 'all 1024 modelled window panes are identified');
+  assert.equal(seenSeeds.size, 1024, 'every pane has a distinct seed');
 });
 
 test('createLitWindowMaterial uses uInteriorGlow, UV per-pane hash and vertex lit probability', () => {

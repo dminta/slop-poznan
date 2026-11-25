@@ -30,6 +30,8 @@ const FRANCISZKANIE = { top: 32.6 };
 const NMP = { top: 28.8 };
 const WOJCIECH = { top: 23.9 };
 const BOZE_CIALO = { top: 39.5 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): spire apex 59.96 m (modeled 60.0 m) + 2.6 m cross
+const ZBAWICIEL = { top: 62.6 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -1668,6 +1670,261 @@ function buildBozeCialo(group, colliders, M) {
   fitToSite([obj], site('Kościół Bożego Ciała'), colliders, c0, { height: BOZE_CIALO.top });
 }
 
+// -------------------------------------------------------------------------------------------------------------------
+// Kościół Najświętszego Zbawiciela (ul. Fredry 11, formerly St. Paul's, 1866–69, Friedrich August Stüler / Juliusz
+// Hochberger): neo-Gothic red-brick three-aisled hall church with one tall west spire facing ul. Fredry (+z in the
+// turned site frame, ang −35.5°), stepped flank buttresses, tall pointed lancet windows, patinated copper nave and
+// apse roofs, flanking west entrance pavilions, gabled front and rear bays with circular oculi, octagonal brick
+// belfry with eight gablets and slender dark octagonal spire topped by a 2.6 m cross (pl.wikipedia "Kościół
+// Najświętszego Zbawiciela w Poznaniu", Wikimedia Commons photos). Heights from 2024-09-17 GUGiK NMPT − NMT (sheet
+// N-33-130-D-d-1-2): eaves 16.4 m, nave ridge 25.2 m, west front gables 26.6 m, east central gable 31.5 m, tower
+// shaft 34.0 m, octagonal belfry 43.2 m, spire tip 60.0 m (sampled 59.96 m), cross tip 62.6 m. Envelope 22.3 × 43.8 m.
+// -------------------------------------------------------------------------------------------------------------------
+function buildZbawiciel(group, colliders, M) {
+  const c0 = colliders.length;
+  const obj = new THREE.Group();
+  const b = parts(0.20);
+  const EAVE = 16.4;
+  const RIDGE = 25.2;
+  const X0 = -9.3, X1 = 9.5, XC = (X0 + X1) / 2;
+  const Z0 = -13.2, Z1 = 14.3, ZC = (Z0 + Z1) / 2;
+  const TX = 0.25, TZ = 17.3, TW = 7.0, TD = 6.6;
+  const AX = XC, AZ = -17.0, AR = 4.35, AH = 14.5;
+
+  // Main brick hall nave and steep patinated copper pitched roof (ridge along local z)
+  box(obj, X1 - X0, EAVE, Z1 - Z0, M.brick, XC, 0, ZC);
+  pitchedRoof(obj, X1 - X0 + 0.4, Z1 - Z0 + 0.4, RIDGE - EAVE, M.copper, XC, EAVE, ZC, { ridge: 'z' });
+
+  // Long flanks (-x and +x): dark clinker plinth, eaves cornice, stepped brick buttresses with pinnacles, tall lancets
+  const bz = [-13.0, -6.25, 0.5, 7.25, 14.1];
+  const wz = [-9.6, -2.9, 3.9, 10.7];
+  for (const s of [-1, 1]) {
+    const fx = face('x', s > 0 ? X1 : X0, s);
+    band(b, M.clinker, fx, Z0, Z1, 0, 1.4, 0.22);
+    band(b, M.clinker, fx, Z0, Z1, EAVE - 0.45, 0.45, 0.28);
+    for (const z of bz) {
+      const mid = z > -10 && z < 11;
+      const d1 = mid ? 1.15 : 0.95;
+      const d2 = mid ? 0.72 : 0.62;
+      put(b, M.brick, fbox(fx, z, 1.1, 0, 9.6, d1 / 2, d1));
+      put(b, M.clinker, fbox(fx, z, 1.18, 9.5, 0.28, d1 / 2, d1 + 0.06));
+      put(b, M.brick, fbox(fx, z, 0.96, 9.78, EAVE - 9.78, d2 / 2, d2));
+      put(b, M.clinker, fbox(fx, z, 1.04, EAVE - 0.2, 0.24, d2 / 2, d2 + 0.06));
+      // Brick pinnacle finial rising above the eaves on each buttress
+      const px = (s > 0 ? X1 : X0) + s * (d2 * 0.45);
+      put(b, M.brick, [0.65, 1.8, 0.65, px, EAVE, z]);
+      put(b, M.clinker, { ring: [0.46, 0.05, 1.1, 4, px, EAVE + 1.8, z], a0: Math.PI / 4 });
+    }
+    for (const z of wz) {
+      win(b, M, fx, z, 4.2, 2.4, 10.6, { shape: 'point', trim: M.sandstone, mullions: 1 });
+      panel(b, M.clinker, fx, pointOutline(2.7, 10.9), z, 4.1, 0.015);
+      win(b, M, fx, z, 1.65, 1.1, 1.85, { shape: 'point', trim: M.clinker, sill: false });
+    }
+  }
+
+  // West front (+z, flanking the tower): twin brick gables to 26.6 m with blind arches, circular oculi and pinnacles
+  for (const [gx0, gx1] of [[X0, TX - 3.6], [TX + 3.6, X1]]) {
+    const gc = (gx0 + gx1) / 2;
+    const gw = gx1 - gx0;
+    const gh = 26.6 - EAVE;
+    gableSlab(obj, [[-gw / 2, 0], [gw / 2, 0], [0, gh]], 0.9, M.brick, gc, EAVE, Z1 - 0.2, 'z');
+    const gf = face('z', Z1 + 0.25, 1);
+    band(b, M.clinker, gf, gx0, gx1, EAVE - 0.3, 0.35, 0.18);
+    for (const du of [-gw * 0.24, gw * 0.24]) {
+      panel(b, M.clinker, gf, pointOutline(1.25, 3.6), gc + du, EAVE + 0.4, 0.02);
+      panel(b, M.brick, gf, pointOutline(0.95, 3.2), gc + du, EAVE + 0.5, 0.035);
+    }
+    panel(b, M.clinker, gf, discOutline(1.25, 12), gc, EAVE + 4.3, 0.02);
+    panel(b, M.glassLit, gf, discOutline(0.95, 12), gc, EAVE + 4.6, 0.035);
+    put(b, M.darkMetal, [0.1, 1.0, 0.1, gc, 26.6, Z1 - 0.2]);
+    put(b, M.darkMetal, [0.6, 0.1, 0.1, gc, 27.25, Z1 - 0.2]);
+    // Outer corner pinnacle
+    const ox = gx0 < 0 ? X0 + 0.4 : X1 - 0.4;
+    put(b, M.brick, [0.95, 6.2, 0.95, ox, EAVE, Z1 - 0.2]);
+    put(b, M.clinker, { ring: [0.68, 0.06, 1.5, 4, ox, EAVE + 6.2, Z1 - 0.2], a0: Math.PI / 4 });
+  }
+
+  // Flanking west entrance pavilions (low chamfered/octagonal brick vestibules with green copper caps to 11.2 m)
+  for (const s of [-1, 1]) {
+    const px = s > 0 ? 6.15 : -6.05;
+    const pz = 16.95;
+    const pw = 4.9, pd = 5.1, ph = 7.6;
+    box(obj, pw, ph, pd, M.brick, px, 0, pz);
+    pitchedRoof(obj, pw + 0.4, pd + 0.4, 3.6, M.copper, px, ph, pz, { hip: 0.75 });
+    const fp = face('z', pz + pd / 2, 1);
+    band(b, M.clinker, fp, px - pw / 2, px + pw / 2, 0, 1.2, 0.18);
+    band(b, M.clinker, fp, px - pw / 2, px + pw / 2, ph - 0.3, 0.3, 0.22);
+    panel(b, M.clinker, fp, pointOutline(2.1, 3.6), px, 0.4, 0.05);
+    panel(b, M.wood, fp, pointOutline(1.45, 3.0), px, 0.4, 0.075);
+    panel(b, M.clinker, fp, [[-1.35, 0], [1.35, 0], [0, 1.75]], px, 3.6, 0.09);
+    win(b, M, fp, px, 5.1, 0.95, 1.9, { shape: 'point', trim: M.clinker, sill: false });
+    put(b, M.stoneGrey, [2.4, 0.45, 0.85, px, 0, pz + pd / 2 + 0.42]);
+    const fs = face('x', px + s * (pw / 2), s);
+    win(b, M, fs, pz, 2.8, 1.1, 3.4, { shape: 'point', trim: M.clinker });
+  }
+
+  // East end (-z): central high gable (31.5 m) and flanking aisle gables (24.5 m), polygonal apse and low sacristies
+  {
+    gableSlab(obj, [[-5.6, 0], [5.6, 0], [0, 31.5 - EAVE]], 0.9, M.brick, XC, EAVE, Z0 + 0.2, 'z');
+    const feG = face('z', Z0 - 0.25, -1);
+    panel(b, M.clinker, feG, discOutline(1.4, 12), XC, EAVE + 5.8, 0.02);
+    panel(b, M.glassLit, feG, discOutline(1.05, 12), XC, EAVE + 6.15, 0.035);
+    put(b, M.darkMetal, [0.1, 1.1, 0.1, XC, 31.5, Z0 + 0.2]);
+    put(b, M.darkMetal, [0.65, 0.1, 0.1, XC, 32.2, Z0 + 0.2]);
+    for (const [gx0, gx1] of [[X0, -4.5], [4.7, X1]]) {
+      const gc = (gx0 + gx1) / 2;
+      const gw = gx1 - gx0;
+      gableSlab(obj, [[-gw / 2, 0], [gw / 2, 0], [0, 24.5 - EAVE]], 0.75, M.brick, gc, EAVE, Z0 + 0.2, 'z');
+      panel(b, M.clinker, feG, discOutline(1.05, 10), gc, EAVE + 3.2, 0.02);
+      panel(b, M.glassLit, feG, discOutline(0.75, 10), gc, EAVE + 3.5, 0.035);
+    }
+    // Polygonal east apse (eaves 14.5 m, copper roof to 21.8 m, 5 lancet windows, end buttresses reaching -21.85)
+    put(b, M.brick, { ring: [AR, AR, AH, 8, AX, 0, AZ], a0: Math.PI / 8, cap: true });
+    put(b, M.copper, { ring: [AR + 0.25, 0.15, 21.8 - AH, 8, AX, AH, AZ], a0: Math.PI / 8 });
+    for (const a of [Math.PI, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 0.5, Math.PI * 1.5]) {
+      const rf = rface(AX, AZ, AR * Math.cos(Math.PI / 8), a);
+      win(b, M, rf, 0, 4.0, 1.5, 8.2, { shape: 'point', trim: M.sandstone, mullions: 1 });
+    }
+    for (const dx of [-2.2, 2.2]) {
+      put(b, M.brick, [1.0, 11.5, 1.3, AX + dx, 0, -21.2]);
+      put(b, M.clinker, [1.08, 0.28, 1.38, AX + dx, 11.4, -21.2]);
+    }
+    // Flanking low east sacristies/side chapels (eaves 6.2 m, copper roofs to 8.4 m, corner buttresses to ±11.15)
+    for (const s of [-1, 1]) {
+      const sx = s > 0 ? 7.35 : -7.25;
+      const sz = -16.4;
+      box(obj, 5.8, 6.2, 6.4, M.brick, sx, 0, sz);
+      pitchedRoof(obj, 6.1, 6.7, 2.2, M.copper, sx, 6.2, sz, { hip: 0.6 });
+      const fs = face('x', sx + s * 2.9, s);
+      band(b, M.clinker, fs, sz - 3.2, sz + 3.2, 0, 1.1, 0.18);
+      for (const dz of [-1.4, 1.4]) win(b, M, fs, sz + dz, 2.0, 1.0, 2.8, { shape: 'point', trim: M.clinker });
+      // Corner buttresses matching OSM outer span ±11.15
+      put(b, M.brick, [0.9, 5.6, 0.9, s * 10.7, 0, -17.2]);
+      put(b, M.brick, [0.9, 5.6, 0.9, s * 10.7, 0, -14.8]);
+    }
+  }
+
+  // West tower (square brick shaft to 34.0 m, octagonal brick belfry to 43.2 m, dark slate spire to 60.0 m, cross 62.6 m)
+  {
+    const SH = 34.0;
+    box(obj, TW, SH, TD, M.brick, TX, 0, TZ);
+    const fT = face('z', TZ + TD / 2, 1);
+    const fTL = face('x', TX - TW / 2, -1);
+    const fTR = face('x', TX + TW / 2, 1);
+    for (const f of [fT, fTL, fTR]) {
+      const c = f.axis === 'z' ? TX : TZ;
+      const span = f.axis === 'z' ? TW : TD;
+      band(b, M.clinker, f, c - span / 2, c + span / 2, 0, 1.6, 0.24);
+      band(b, M.clinker, f, c - span / 2 - 0.15, c + span / 2 + 0.15, 13.6, 0.35, 0.25);
+      band(b, M.clinker, f, c - span / 2 - 0.2, c + span / 2 + 0.2, 27.6, 0.4, 0.28);
+      band(b, M.clinker, f, c - span / 2 - 0.3, c + span / 2 + 0.3, SH - 0.65, 0.65, 0.36);
+    }
+    // Heavy stepped corner buttresses on all four tower corners (front pair reaching z = 21.85), crowned by pinnacles
+    for (const dx of [-1, 1]) {
+      for (const dz of [-1, 1]) {
+        const bx = TX + dx * (TW / 2 + 0.15);
+        const bz = TZ + dz * (TD / 2 + 0.15);
+        put(b, M.brick, [1.25, 16.0, 1.35, bx, 0, bz]);
+        put(b, M.clinker, [1.33, 0.3, 1.43, bx, 15.9, bz]);
+        put(b, M.brick, [1.0, SH - 16.2, 1.05, bx, 16.2, bz]);
+        // Front diagonal spurs matching OSM corner buttresses to z = 21.85
+        if (dz > 0) put(b, M.brick, [1.1, 11.5, 1.2, bx + dx * 0.25, 0, 21.25]);
+        // Four slender corner pinnacles at the top of the square shaft (34.0..39.2 m)
+        put(b, M.brick, [0.95, 3.2, 0.95, bx - dx * 0.15, SH, bz - dz * 0.15]);
+        put(b, M.clinker, { ring: [0.68, 0.06, 2.0, 4, bx - dx * 0.15, SH + 3.2, bz - dz * 0.15], a0: Math.PI / 4 });
+      }
+    }
+    // Main west portal (+z): stone steps, pointed clinker arch surround, oak doors, steep brick/clinker wimperga gablet
+    put(b, M.stoneGrey, [4.2, 0.5, 1.2, TX, 0, TZ + TD / 2 + 0.6]);
+    panel(b, M.clinker, fT, pointOutline(3.4, 5.8), TX, 0.45, 0.08);
+    panel(b, M.wood, fT, pointOutline(2.2, 4.5), TX, 0.45, 0.11);
+    panel(b, M.clinker, fT, [[-2.1, 0], [2.1, 0], [0, 3.2]], TX, 5.2, 0.13);
+    panel(b, M.brick, fT, [[-1.7, 0], [1.7, 0], [0, 2.55]], TX, 5.35, 0.15);
+    // Rose window (rozeta) above the main portal
+    panel(b, M.clinker, fT, discOutline(1.9, 14), TX, 9.4, 0.05);
+    panel(b, M.glassLit, fT, discOutline(1.5, 14), TX, 9.8, 0.075);
+    put(b, M.sandstone, fbox(fT, TX, 0.16, 9.8, 3.0, 0.09, 0.12));
+    put(b, M.sandstone, fbox(fT, TX, 3.0, 11.22, 0.16, 0.09, 0.12));
+    // Tall central pointed lancet window on front (+z) and side lancets on -x/+x
+    win(b, M, fT, TX, 14.6, 2.6, 11.8, { shape: 'point', trim: M.sandstone, mullions: 2 });
+    panel(b, M.clinker, fT, pointOutline(2.95, 12.15), TX, 14.5, 0.015);
+    for (const f of [fTL, fTR]) {
+      win(b, M, f, TZ, 17.0, 1.7, 9.2, { shape: 'point', trim: M.sandstone, mullions: 1 });
+    }
+    // Clock faces near the top of the square shaft (y = 30.8 m)
+    for (const f of [fT, fTL, fTR]) {
+      const c = f.axis === 'z' ? TX : TZ;
+      panel(b, M.darkMetal, f, discOutline(1.05, 12), c, 29.75, 0.05);
+      put(b, M.plasterWhite, fbox(f, c, 0.1, 30.8, 0.78, 0.075, 0.06));
+      put(b, M.plasterWhite, fbox(f, c + 0.28, 0.62, 30.76, 0.1, 0.075, 0.06));
+    }
+    // Octagonal brick belfry (34.0..43.2 m) with 8 pointed louver openings and 8 steep triangular gablets
+    const BR = 2.65, BH = 9.2;
+    put(b, M.brick, { ring: [BR, BR, BH, 8, TX, SH, TZ], a0: Math.PI / 8, cap: true });
+    const bAngles = spread(0, Math.PI * 1.75, 8);
+    ringPanes(b, M.darkMetal, TX, TZ, BR * Math.cos(Math.PI / 8), bAngles, SH + 1.2, 1.15, 6.4, 'point');
+    for (const a of bAngles) {
+      const rf = rface(TX, TZ, BR * Math.cos(Math.PI / 8), a);
+      panel(b, M.brick, rf, [[-1.08, 0], [1.08, 0], [0, 3.0]], 0, SH + BH - 1.0, 0.06);
+      panel(b, M.clinker, rf, [[-1.16, 0], [1.16, 0], [0, 3.25]], 0, SH + BH - 1.05, 0.03);
+    }
+    // Slender dark slate octagonal spire (43.0..60.0 m, matching 2024 lidar 59.96 m) + four small spire dormers
+    const SY = SH + BH - 0.2;
+    put(b, M.slate, { ring: [2.55, 0.08, 60.0 - SY, 8, TX, SY, TZ], a0: Math.PI / 8 });
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+      const rf = rface(TX, TZ, 1.48, a);
+      panel(b, M.darkMetal, rf, pointOutline(0.45, 1.45), 0, 50.0, 0.08);
+    }
+    // Iron spire cross (60.0..62.6 m, documented 2.6 m height)
+    put(b, M.darkMetal, [0.14, 2.6, 0.14, TX, 60.0, TZ]);
+    put(b, M.darkMetal, [1.3, 0.14, 0.14, TX, 61.75, TZ]);
+  }
+  emit(obj, b);
+
+  group.add(obj);
+  // Colliders in local (u, w) derived from masonry dimensions; fitToSite turns each into an OBB aligned with site.ang
+  collider(colliders, X0, X1, Z0, Z1, RIDGE); // main hall nave
+  for (const z of bz) {
+    const d1 = z > -10 && z < 11 ? 1.15 : 0.95;
+    collider(colliders, X0 - d1, X0, z - 0.55, z + 0.55, EAVE); // west-flank buttresses (all 5)
+    collider(colliders, X1, X1 + d1, z - 0.55, z + 0.55, EAVE); // east-flank buttresses (all 5)
+  }
+  // West tower shaft + 4 corner buttresses + 2 front diagonal spurs (leaves central portal steps free)
+  collider(colliders, TX - TW / 2, TX + TW / 2, TZ - TD / 2, TZ + TD / 2, ZBAWICIEL.top);
+  for (const dx of [-1, 1]) {
+    for (const dz of [-1, 1]) {
+      const bx = TX + dx * (TW / 2 + 0.15);
+      const bzT = TZ + dz * (TD / 2 + 0.15);
+      collider(colliders, bx - 0.625, bx + 0.625, bzT - 0.675, bzT + 0.675, 16.0);
+      if (dz > 0) collider(colliders, bx + dx * 0.25 - 0.55, bx + dx * 0.25 + 0.55, 20.65, 21.85, 11.5);
+    }
+  }
+  collider(colliders, -8.5, -3.6, Z1, 19.5, 11.2); // west entrance pavilion (left)
+  collider(colliders, 3.7, 8.6, Z1, 19.5, 11.2); // west entrance pavilion (right)
+  // Polygonal east apse (3 inscribed boxes matching the 8-sided ring perimeter) + 2 end buttresses
+  const apA = AR * Math.cos(Math.PI / 8);
+  const apF = AR * Math.sin(Math.PI / 8);
+  const apD = apA / Math.SQRT2;
+  collider(colliders, AX - apA, AX + apA, AZ - apF, Z0, 21.8);
+  collider(colliders, AX - apF, AX + apF, AZ - apA, Z0, 21.8);
+  collider(colliders, AX - apD, AX + apD, AZ - apD, Z0, 21.8);
+  for (const dx of [-2.2, 2.2]) {
+    collider(colliders, AX + dx - 0.5, AX + dx + 0.5, -21.85, -20.55, 11.5);
+  }
+  // East sacristies + individual corner buttresses
+  for (const s of [-1, 1]) {
+    const sx = s > 0 ? 7.35 : -7.25;
+    const sz = -16.4;
+    collider(colliders, sx - 2.9, sx + 2.9, sz - 3.2, sz + 3.2, 8.4);
+    for (const zb of [-17.2, -14.8]) {
+      const x0b = s > 0 ? sx + 2.9 : -11.15;
+      const x1b = s > 0 ? 11.15 : sx - 2.9;
+      collider(colliders, x0b, x1b, zb - 0.45, zb + 0.45, 5.6);
+    }
+  }
+  fitToSite([obj], site('Kościół Najświętszego Zbawiciela'), colliders, c0, { height: ZBAWICIEL.top });
+}
+
 function buildHistoricLandmarks({ group, colliders, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -1682,6 +1939,7 @@ function buildHistoricLandmarks({ group, colliders, M }) {
   buildNmp(group, colliders, M);
   buildWojciech(group, colliders, M);
   buildBozeCialo(group, colliders, M);
+  buildZbawiciel(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

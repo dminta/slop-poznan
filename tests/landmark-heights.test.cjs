@@ -579,3 +579,156 @@ test('Stary Rynek central block landmarks match 2024 GUGiK NMPT - NMT heights, f
     assert.ok(!blocked(outside.x, outside.z), `Odwach east wall outside at w=${w} must be clear`);
   }
 });
+
+test('Kościół Najświętszego Zbawiciela matches 2024 GUGiK NMPT - NMT heights, local-AABB fit scale, OBB colliders and pin', () => {
+  const historicSource = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const historic = loadModule(historicSource, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-config.js': cityConfig
+    },
+    globals: { Math, console }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  historic.buildHistoricLandmarks({ group, colliders, M });
+  group.updateMatrixWorld(true);
+
+  const name = 'Kościół Najświętszego Zbawiciela';
+  const s = LANDMARK_SITES[name];
+  assert.ok(s, `Site '${name}' exists in LANDMARK_SITES`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'kosciolzbawiciela');
+  assert.ok(pin, 'Pin kosciolzbawiciela exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Kościół Najświętszego Zbawiciela');
+  assert.equal(pin.district, 'Centrum');
+  assert.ok(cityConfig.TELEPORT_LOCATIONS.teatr && Number.isFinite(cityConfig.TELEPORT_LOCATIONS.teatr.x), 'teatr teleport stays intact');
+
+  const lm = findBySite(group, name);
+  const box = new THREE.Box3().setFromObject(lm);
+  const height = box.max.y - box.min.y;
+  assert.ok(Math.abs(height - 62.6) < 0.15, `Zbawiciel height ${height.toFixed(2)} m matches 62.6 m (60.0 m spire + 2.6 m cross)`);
+  assert.ok(Math.abs(box.max.y - 62.6) < 0.15, `Zbawiciel top ${box.max.y.toFixed(2)} m matches 62.6 m`);
+
+  // Emulation of Three.js local-AABB Box3.expandByObject fit-scale semantics (guards against rotated parent groups)
+  const invRoot = new THREE.Matrix4().compose(lm.position, lm.quaternion, lm.scale).invert();
+  let realMinX = Infinity, realMaxX = -Infinity, realMinZ = Infinity, realMaxZ = -Infinity;
+  const mats = new Set();
+  let copperTop = 0;
+  let slateTop = 0;
+  lm.traverse((n) => {
+    if (!n.isMesh) return;
+    if (n.material) mats.add(n.material);
+    const wb = new THREE.Box3().setFromObject(n);
+    if (n.material === M.copper) copperTop = Math.max(copperTop, wb.max.y);
+    if (n.material === M.slate) slateTop = Math.max(slateTop, wb.max.y);
+    if (!n.geometry?.attributes?.position) return;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const pos = n.geometry.attributes.position;
+    const arr = pos.array;
+    let lx0 = Infinity, lx1 = -Infinity, ly0 = Infinity, ly1 = -Infinity, lz0 = Infinity, lz1 = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
+      if (x < lx0) lx0 = x; if (x > lx1) lx1 = x;
+      if (y < ly0) ly0 = y; if (y > ly1) ly1 = y;
+      if (z < lz0) lz0 = z; if (z > lz1) lz1 = z;
+    }
+    for (const x of [lx0, lx1]) {
+      for (const y of [ly0, ly1]) {
+        for (const z of [lz0, lz1]) {
+          const p = new THREE.Vector3(x, y, z).applyMatrix4(rel);
+          if (p.x < realMinX) realMinX = p.x; if (p.x > realMaxX) realMaxX = p.x;
+          if (p.z < realMinZ) realMinZ = p.z; if (p.z > realMaxZ) realMaxZ = p.z;
+        }
+      }
+    }
+  });
+  const realSizeX = realMaxX - realMinX;
+  const realSizeZ = realMaxZ - realMinZ;
+  const realFitScale = Math.min(1, Math.min(s.w / realSizeX, s.d / realSizeZ) * 1.06);
+  assert.ok(Math.abs(realFitScale - 1) < 0.01,
+    `Zbawiciel emulated local-AABB fit scale ${realFitScale.toFixed(5)} (span ${realSizeX.toFixed(2)} x ${realSizeZ.toFixed(2)} m) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 0.01 && Math.abs(lm.scale.y - 1) < 0.01 && Math.abs(lm.scale.z - 1) < 0.01,
+    `Zbawiciel scale (${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)}) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(copperTop - 25.2) < 0.15, `Nave copper ridge ${copperTop.toFixed(2)} m matches 25.2 m`);
+  assert.ok(Math.abs(slateTop - 60.0) < 0.15, `Slate spire tip ${slateTop.toFixed(2)} m matches 60.0 m`);
+  assert.ok(mats.has(M.glassLit), 'Zbawiciel uses M.glassLit for night windows');
+
+  // OBB collider alignment checks along nave walls, flank buttresses, west tower, and east apse
+  const inObb = (c, x, z) => {
+    if (!c.obb) return x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ;
+    const { cx, cz, hx, hz, cs, sn } = c.obb;
+    const dx = x - cx, dz = z - cz;
+    const u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+    return Math.abs(u) <= hx && Math.abs(w) <= hz;
+  };
+  const blocked = (x, z) => colliders.some((c) => c.maxY > 1 && inObb(c, x, z));
+  const toWorld = (u, w) => new THREE.Vector3(u, 1, w).applyMatrix4(lm.matrixWorld);
+
+  const assertBlocked = (u, w, label) => {
+    const p = toWorld(u, w);
+    assert.ok(blocked(p.x, p.z), `${label} at (${u}, ${w}) must be blocked`);
+  };
+  const assertFree = (u, w, label) => {
+    const p = toWorld(u, w);
+    assert.ok(!blocked(p.x, p.z), `${label} at (${u}, ${w}) must be free`);
+  };
+
+  // Nave walls: 0.2 m inside blocked, 0.2 m outside clear (between buttresses)
+  for (const w of [-9.6, -2.9, 3.9, 10.7]) {
+    assertBlocked(-9.1, w, `West flank inside at w=${w}`);
+    assertFree(-9.5, w, `West flank outside at w=${w}`);
+    assertBlocked(9.3, w, `East flank inside at w=${w}`);
+    assertFree(9.7, w, `East flank outside at w=${w}`);
+  }
+  // All 5 flank buttresses per side: blocked inside, free just outside
+  for (const [w, uInL, uOutL, uInR, uOutR] of [
+    [-13.0, -10.00, -10.45, 10.20, 10.65],
+    [-6.25, -10.25, -10.65, 10.45, 10.85],
+    [0.5, -10.25, -10.65, 10.45, 10.85],
+    [7.25, -10.25, -10.65, 10.45, 10.85],
+    [14.1, -10.00, -10.45, 10.20, 10.65]
+  ]) {
+    assertBlocked(uInL, w, `West flank buttress inside at w=${w}`);
+    assertFree(uOutL, w, `West flank buttress outside at w=${w}`);
+    assertBlocked(uInR, w, `East flank buttress inside at w=${w}`);
+    assertFree(uOutR, w, `East flank buttress outside at w=${w}`);
+  }
+  // West tower shaft & front spurs: shaft blocks, open pavement in front of portal is free, spurs block
+  assertBlocked(0.25, 20.40, 'West tower shaft inside');
+  assertFree(0.25, 20.85, 'West tower portal step just outside shaft');
+  assertFree(0.25, 21.60, 'Open pavement in front of tower portal');
+  assertBlocked(-3.65, 21.25, 'West tower left front spur inside');
+  assertFree(-3.65, 22.05, 'West tower left front spur outside (+w)');
+  assertFree(-4.40, 21.25, 'West tower left front spur outside (-u)');
+  assertBlocked(4.15, 21.25, 'West tower right front spur inside');
+  assertFree(4.15, 22.05, 'West tower right front spur outside (+w)');
+  assertFree(4.90, 21.25, 'West tower right front spur outside (+u)');
+  // West entrance pavilions: blocked inside, free just outside front wall
+  assertBlocked(-6.05, 19.30, 'West left pavilion inside');
+  assertFree(-6.05, 19.70, 'West left pavilion outside');
+  assertBlocked(6.15, 19.30, 'West right pavilion inside');
+  assertFree(6.15, 19.70, 'West right pavilion outside');
+  // East polygonal apse & end buttresses: blocked inside, free outside octagonal chamfer and past buttresses
+  assertBlocked(0.10, -20.80, 'East apse center inside');
+  assertFree(0.10, -21.25, 'East apse center outside');
+  assertFree(-4.20, -21.50, 'Outside apse (-u, -w)');
+  assertFree(4.40, -21.50, 'Outside apse (+u, -w)');
+  assertFree(-3.60, -20.40, 'Outside apse chamfer (-u, -w)');
+  assertBlocked(-2.10, -21.20, 'East apse left end buttress inside');
+  assertFree(-2.10, -22.05, 'East apse left end buttress outside');
+  assertBlocked(2.30, -21.20, 'East apse right end buttress inside');
+  assertFree(2.30, -22.05, 'East apse right end buttress outside');
+  // East sacristies & corner buttresses: blocked inside, free between buttresses and outside tips
+  assertBlocked(-9.95, -16.00, 'East left sacristy wall inside');
+  assertFree(-10.35, -16.00, 'East left sacristy wall outside (between buttresses)');
+  assertBlocked(-10.70, -17.20, 'East left sacristy rear buttress inside');
+  assertFree(-11.35, -17.20, 'East left sacristy rear buttress outside');
+  assertBlocked(-10.70, -14.80, 'East left sacristy front buttress inside');
+  assertBlocked(10.05, -16.00, 'East right sacristy wall inside');
+  assertFree(10.45, -16.00, 'East right sacristy wall outside (between buttresses)');
+  assertBlocked(10.70, -17.20, 'East right sacristy rear buttress inside');
+  assertFree(11.35, -17.20, 'East right sacristy rear buttress outside');
+  assertBlocked(10.70, -14.80, 'East right sacristy front buttress inside');
+});
