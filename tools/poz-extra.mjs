@@ -195,6 +195,10 @@ const LANDMARK_ELEMENTS = {
   'Zamek Królewski': ['way/363747422'],
   'Wieża Wójtowska': ['way/366976792'],
   'Domki Budnicze': ['way/343867707'], // unnamed, wikidata Q9209924
+  'Waga Miejska': ['way/30611685'],
+  'Odwach': ['way/262848267'],
+  'Wielkopolskie Muzeum Wojskowe': ['way/35273660'],
+  'Galeria Miejska Arsenał': ['way/35273661'], // unnamed, Stary Rynek 6
   'Katedra': ['way/279545051'],
   'Brama Poznania': ['way/441733580'],
   'Zamek Cesarski': ['relation/1483520'],
@@ -246,7 +250,9 @@ const LANDMARK_H = {
   'Stary Browar': 42,
   'Biblioteka Raczyńskich': 18.6, 'Pałac Działyńskich': 22.25, 'Hotel Bazar': 24.4, 'Muzeum Narodowe': 26.0,
   'Teatr Polski': 23.9, 'Collegium Maius': 36.4, 'Kościół Bernardynów': 44.7, 'Kościół Franciszkanów': 32.6,
-  'Kościół Najświętszej Marii Panny': 28.8, 'Kościół św. Wojciecha': 23.9, 'Kościół Bożego Ciała': 39.5
+  'Kościół Najświętszej Marii Panny': 28.8, 'Kościół św. Wojciecha': 23.9, 'Kościół Bożego Ciała': 39.5,
+  // Stary Rynek central block: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2)
+  'Waga Miejska': 23.6, 'Odwach': 7.5, 'Wielkopolskie Muzeum Wojskowe': 8.9, 'Galeria Miejska Arsenał': 12.1
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights

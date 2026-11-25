@@ -319,21 +319,18 @@ share are not thinned; [central-density record](observations/central-density-202
   [Ranked opportunities](observations/perf-older-devices-2026-11-11.md).
 - **City-specific buildings and empty land (surveyed 2026-11-25).** Queue, one task at a time, each visual → user
   approval before merge:
-  1. **Stary Rynek central block:** Waga Miejska (OSM way 30611685, ~(−44, −1)), Odwach (262848267, ~(−62, 34)),
-     Wielkopolskie Muzeum Wojskowe (35273660, ~(−25, 41)) and the Arsenał gallery; check how `rynekSides` / `RYNEK`
-     (`buildings.js`) fill the block today.
-  2. **Centre landmarks, one per task:** Kościół Najświętszego Zbawiciela (45838061, ~(−905, −77)), Kościół św. Marcina
+  1. **Centre landmarks, one per task:** Kościół Najświętszego Zbawiciela (45838061, ~(−905, −77)), Kościół św. Marcina
      (110367675, ~(−384, 311); mind the Św. Marcin tram tracks), Nowa Synagoga / pływalnia (118031186, ~(70, −267)),
      Collegium Novum (34239935, ~(−864, 546)), Bazylika św. Józefa (129682750, ~(−246, −559)), Pałac Arcybiskupi +
      Psałteria (442010243 / 50350284), Hala Arena (279682863, replaces the generic `arenaBlock` octagon), Palmiarnia
      (35270118). Later: Alfa towers, św. Małgorzata + Komandoria, Termy Maltańskie, Wszystkich Świętych, MB Bolesna.
      Heights from the lidar, as for the existing landmarks; recipe in [world](world.md) (landmark pattern).
-  3. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
+  2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
      each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
      1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets
      ([street-fabric constraint](observations/central-density-2026-11-08.md)); the five legacy-layout districts give
      interior OSM buildings no lot of their own.
-  4. **Landuse for unmapped land:** fetch OSM `landuse` (allotments, garages, construction, farmland) for the 207 ha of
+  3. **Landuse for unmapped land:** fetch OSM `landuse` (allotments, garages, construction, farmland) for the 207 ha of
      blank land without lots and the peripheral superblocks, and furnish them in character instead of bare paving.
 - Road levels and richer road-priority classification; revisit only with a runtime consumer.
 - **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building

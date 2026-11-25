@@ -38,14 +38,20 @@ const M = kit.createLandmarkMaterials();
 function findBySite(group, siteName) {
   const site = LANDMARK_SITES[siteName];
   assert.ok(site, `Site '${siteName}' exists in LANDMARK_SITES`);
-  const landmark = group.children.find((child) => {
+  let best = null;
+  let bestDist = 25;
+  for (const child of group.children) {
     const box = new THREE.Box3().setFromObject(child);
     const cx = (box.min.x + box.max.x) / 2;
     const cz = (box.min.z + box.max.z) / 2;
-    return Math.hypot(cx - site.x, cz - site.z) < 25;
-  });
-  assert.ok(landmark, `Found landmark matching site '${siteName}'`);
-  return landmark;
+    const d = Math.hypot(cx - site.x, cz - site.z);
+    if (d < bestDist) {
+      bestDist = d;
+      best = child;
+    }
+  }
+  assert.ok(best, `Found landmark matching site '${siteName}'`);
+  return best;
 }
 
 test('Brama Poznania ICHOT: height corrected to 16.3 m from AD Artis architectural project', () => {
@@ -448,4 +454,128 @@ test('Unchanged landmarks retain accurate heights selected by site', () => {
   const and2 = findBySite(towersGroup, 'AND2');
   const and2Box = new THREE.Box3().setFromObject(and2);
   assert.ok(Math.abs(and2Box.max.y - 116.0) < 0.1, `AND2 top ${and2Box.max.y.toFixed(2)} m matches 116.0 m`);
+});
+
+test('Stary Rynek central block landmarks match 2024 GUGiK NMPT - NMT heights, footprints and lit windows', () => {
+  const cityClock = require('../js/city-clock.js');
+  const rynekSource = readFileSync(join(__dirname, '../js/landmarks-rynek.js'), 'utf8');
+  const rynek = loadModule(rynekSource, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-clock.js': cityClock
+    },
+    globals: { Math, console }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  rynek.buildRynekLandmarks({ group, colliders, M, dynamic: new THREE.Group() });
+  group.updateMatrixWorld(true);
+
+  const expected = [
+    { name: 'Waga Miejska', targetH: 23.6, id: 'wagamiejska' },
+    { name: 'Odwach', targetH: 7.5, id: 'odwach' },
+    { name: 'Wielkopolskie Muzeum Wojskowe', targetH: 8.9, id: 'muzeumwojskowe' },
+    { name: 'Galeria Miejska Arsenał', targetH: 12.1, id: 'arsenal' }
+  ];
+
+  for (const { name, targetH, id } of expected) {
+    const s = LANDMARK_SITES[name];
+    assert.ok(s, `Site '${name}' exists in LANDMARK_SITES`);
+    const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === id);
+    assert.ok(pin, `Pin '${id}' exists in CITY_LANDMARKS`);
+    assert.equal(pin.district, 'Stare Miasto');
+
+    const lm = findBySite(group, name);
+    const box = new THREE.Box3().setFromObject(lm);
+    const height = box.max.y - box.min.y;
+    assert.ok(Math.abs(height - targetH) < 0.15, `'${name}' height ${height.toFixed(2)} m matches ${targetH} m`);
+    assert.ok(Math.abs(box.max.y - targetH) < 0.15, `'${name}' top ${box.max.y.toFixed(2)} m matches ${targetH} m`);
+    assert.ok(Math.abs(lm.scale.x - 1) < 0.08 && Math.abs(lm.scale.y - 1) < 0.02,
+      `'${name}' scale (${lm.scale.x.toFixed(3)}, ${lm.scale.y.toFixed(3)}) stays near 1.0`);
+
+    const mats = new Set();
+    lm.traverse((n) => { if (n.isMesh && n.material) mats.add(n.material); });
+    assert.ok(mats.has(M.glassLit), `'${name}' uses M.glassLit for night windows`);
+
+    const siteCols = colliders.filter((c) => {
+      const cx = (c.minX + c.maxX) * 0.5;
+      const cz = (c.minZ + c.maxZ) * 0.5;
+      return cx >= box.min.x - 1 && cx <= box.max.x + 1 && cz >= box.min.z - 1 && cz <= box.max.z + 1;
+    });
+    assert.ok(siteCols.length > 0, `'${name}' has player colliders`);
+    const colMaxY = Math.max(...siteCols.map((c) => c.maxY));
+    assert.ok(Math.abs(colMaxY - targetH) < 0.15, `'${name}' collider maxY ${colMaxY.toFixed(2)} m matches ${targetH} m`);
+  }
+
+  // Odwach runtime Box3.expandByObject regression guard: real Three.js transforms each mesh's LOCAL bounding box by its
+  // world matrix (including any rotated intermediate parent group). Recompute the obj-local AABB under those exact
+  // semantics and verify fitToSite's horizontal scale stays within 1% of 1.0 (rejecting the round-2 0.81283 shrink).
+  const odwach = findBySite(group, 'Odwach');
+  odwach.updateMatrixWorld(true);
+  const odSite = LANDMARK_SITES['Odwach'];
+  const invRoot = new THREE.Matrix4().compose(odwach.position, odwach.quaternion, odwach.scale).invert();
+  let realMinX = Infinity, realMaxX = -Infinity, realMinZ = Infinity, realMaxZ = -Infinity;
+  odwach.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    // Transform each mesh's local AABB corners into odwach's pre-fit local space (includes ancestor rotations)
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const pos = n.geometry.attributes.position;
+    const arr = pos.array;
+    let lx0 = Infinity, lx1 = -Infinity, ly0 = Infinity, ly1 = -Infinity, lz0 = Infinity, lz1 = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
+      if (x < lx0) lx0 = x; if (x > lx1) lx1 = x;
+      if (y < ly0) ly0 = y; if (y > ly1) ly1 = y;
+      if (z < lz0) lz0 = z; if (z > lz1) lz1 = z;
+    }
+    for (const x of [lx0, lx1]) {
+      for (const y of [ly0, ly1]) {
+        for (const z of [lz0, lz1]) {
+          const p = new THREE.Vector3(x, y, z).applyMatrix4(rel);
+          if (p.x < realMinX) realMinX = p.x; if (p.x > realMaxX) realMaxX = p.x;
+          if (p.z < realMinZ) realMinZ = p.z; if (p.z > realMaxZ) realMaxZ = p.z;
+        }
+      }
+    }
+  });
+  const realSizeX = realMaxX - realMinX;
+  const realSizeZ = realMaxZ - realMinZ;
+  const realFitScale = Math.min(1, Math.min(odSite.w / realSizeX, odSite.d / realSizeZ) * 1.06);
+  assert.ok(Math.abs(realFitScale - 1) < 0.01,
+    `Odwach real-Three.js local-AABB fit scale ${realFitScale.toFixed(5)} (span ${realSizeX.toFixed(2)} x ${realSizeZ.toFixed(2)} m) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(odwach.scale.x - 1) < 0.01 && Math.abs(odwach.scale.z - 1) < 0.01,
+    `Odwach horizontal scale (${odwach.scale.x.toFixed(4)}, ${odwach.scale.z.toFixed(4)}) must stay within 1% of 1.0`);
+
+  // Odwach Tuscan portico & rotated wall colliders: each of the four column axes and both long east/west walls must be
+  // blocked cleanly, while the portico passages between and behind the columns remain walkable.
+  const inObb = (c, x, z) => {
+    if (!c.obb) return x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ;
+    const { cx, cz, hx, hz, cs, sn } = c.obb;
+    const dx = x - cx, dz = z - cz;
+    const u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+    return Math.abs(u) <= hx && Math.abs(w) <= hz;
+  };
+  const blocked = (x, z) => colliders.some((c) => c.maxY > 1 && inObb(c, x, z));
+  const alpha = -0.087;
+  const csA = Math.cos(alpha), snA = Math.sin(alpha);
+  const toWorld = (u, w) => new THREE.Vector3(u * csA + w * snA, 1, -u * snA + w * csA).applyMatrix4(odwach.matrixWorld);
+  for (const w of [-8.5, -5.4333, -2.3667, 0.7]) {
+    const p = toWorld(-7.8, w);
+    assert.ok(blocked(p.x, p.z), `Odwach Tuscan column axis at w=${w.toFixed(2)} must be blocked by a collider`);
+  }
+  for (const w of [-6.9667, -3.9, -0.8333]) {
+    const between = toWorld(-7.8, w);
+    const behind = toWorld(-6.2, w);
+    assert.ok(!blocked(between.x, between.z), `Odwach portico gap at w=${w.toFixed(2)} must stay walkable`);
+    assert.ok(!blocked(behind.x, behind.z), `Odwach portico gallery behind w=${w.toFixed(2)} must stay walkable`);
+  }
+  // Long east wall alignment check: 0.15 m inside the east wall (u = 6.85) is blocked, 0.15 m outside (u = 7.15) is free
+  for (const w of [-24.0, -13.0, 0.0, 5.5, 18.0]) {
+    const inside = toWorld(6.85, w);
+    const outside = toWorld(7.15, w);
+    assert.ok(blocked(inside.x, inside.z), `Odwach east wall inside at w=${w} must be blocked`);
+    assert.ok(!blocked(outside.x, outside.z), `Odwach east wall outside at w=${w} must be clear`);
+  }
 });

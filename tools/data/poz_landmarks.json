@@ -11897,6 +11897,569 @@
         "wikidata": "Q11691321",
         "wikipedia": "pl:Collegium Maius w Poznaniu"
       }
+    },
+    {
+      "type": "way",
+      "id": 30611685,
+      "bounds": {
+        "minlat": 52.4084883,
+        "minlon": 16.933153,
+        "maxlat": 52.4086547,
+        "maxlon": 16.9335774
+      },
+      "geometry": [
+        {
+          "lat": 52.4085063,
+          "lon": 16.9335263
+        },
+        {
+          "lat": 52.4085131,
+          "lon": 16.933481
+        },
+        {
+          "lat": 52.4084883,
+          "lon": 16.9334708
+        },
+        {
+          "lat": 52.4084963,
+          "lon": 16.9334119
+        },
+        {
+          "lat": 52.4085009,
+          "lon": 16.9334124
+        },
+        {
+          "lat": 52.4085313,
+          "lon": 16.933205
+        },
+        {
+          "lat": 52.4085247,
+          "lon": 16.933202
+        },
+        {
+          "lat": 52.4085318,
+          "lon": 16.933153
+        },
+        {
+          "lat": 52.4085554,
+          "lon": 16.9331617
+        },
+        {
+          "lat": 52.4085551,
+          "lon": 16.9331654
+        },
+        {
+          "lat": 52.4086109,
+          "lon": 16.9331873
+        },
+        {
+          "lat": 52.40861,
+          "lon": 16.9331962
+        },
+        {
+          "lat": 52.4086417,
+          "lon": 16.9332085
+        },
+        {
+          "lat": 52.4086264,
+          "lon": 16.9333172
+        },
+        {
+          "lat": 52.4086143,
+          "lon": 16.9334034
+        },
+        {
+          "lat": 52.4086547,
+          "lon": 16.9334205
+        },
+        {
+          "lat": 52.4086478,
+          "lon": 16.9334704
+        },
+        {
+          "lat": 52.4086504,
+          "lon": 16.9334725
+        },
+        {
+          "lat": 52.4086414,
+          "lon": 16.9335377
+        },
+        {
+          "lat": 52.4086363,
+          "lon": 16.9335361
+        },
+        {
+          "lat": 52.4086302,
+          "lon": 16.9335774
+        },
+        {
+          "lat": 52.4085063,
+          "lon": 16.9335263
+        }
+      ],
+      "tags": {
+        "building": "public",
+        "layer": "2",
+        "name": "Waga miejska",
+        "name:de": "Stadtwaage",
+        "name:pl": "Waga miejska",
+        "url": "https://polska-org.pl/7135354,Poznan,Waga_Miejska.html",
+        "url:0": "https://fotopolska.eu/Waga_miejska_Poznan?map_z=19",
+        "wikidata": "Q1668957",
+        "wikipedia": "pl:Waga miejska w Poznaniu"
+      }
+    },
+    {
+      "type": "way",
+      "id": 262848267,
+      "bounds": {
+        "minlat": 52.4080276,
+        "minlon": 16.9329372,
+        "maxlat": 52.4084902,
+        "maxlon": 16.9332497
+      },
+      "geometry": [
+        {
+          "lat": 52.4083954,
+          "lon": 16.9330853
+        },
+        {
+          "lat": 52.4083947,
+          "lon": 16.9330849
+        },
+        {
+          "lat": 52.4083995,
+          "lon": 16.9330439
+        },
+        {
+          "lat": 52.4084002,
+          "lon": 16.9330444
+        },
+        {
+          "lat": 52.4084011,
+          "lon": 16.9330354
+        },
+        {
+          "lat": 52.4084004,
+          "lon": 16.9330354
+        },
+        {
+          "lat": 52.4084039,
+          "lon": 16.9330055
+        },
+        {
+          "lat": 52.4084047,
+          "lon": 16.9330055
+        },
+        {
+          "lat": 52.4084062,
+          "lon": 16.9329944
+        },
+        {
+          "lat": 52.4083994,
+          "lon": 16.9329924
+        },
+        {
+          "lat": 52.4083991,
+          "lon": 16.9329946
+        },
+        {
+          "lat": 52.4083755,
+          "lon": 16.9329876
+        },
+        {
+          "lat": 52.4083757,
+          "lon": 16.9329856
+        },
+        {
+          "lat": 52.4083691,
+          "lon": 16.9329835
+        },
+        {
+          "lat": 52.4083686,
+          "lon": 16.9329878
+        },
+        {
+          "lat": 52.4083671,
+          "lon": 16.9329873
+        },
+        {
+          "lat": 52.4083659,
+          "lon": 16.9329983
+        },
+        {
+          "lat": 52.4083673,
+          "lon": 16.9329988
+        },
+        {
+          "lat": 52.4083637,
+          "lon": 16.933032
+        },
+        {
+          "lat": 52.4083623,
+          "lon": 16.9330315
+        },
+        {
+          "lat": 52.4083619,
+          "lon": 16.9330343
+        },
+        {
+          "lat": 52.4082456,
+          "lon": 16.9329996
+        },
+        {
+          "lat": 52.4082459,
+          "lon": 16.9329972
+        },
+        {
+          "lat": 52.4082445,
+          "lon": 16.9329965
+        },
+        {
+          "lat": 52.4082482,
+          "lon": 16.9329637
+        },
+        {
+          "lat": 52.4082495,
+          "lon": 16.9329637
+        },
+        {
+          "lat": 52.4082508,
+          "lon": 16.9329531
+        },
+        {
+          "lat": 52.4082495,
+          "lon": 16.9329525
+        },
+        {
+          "lat": 52.4082499,
+          "lon": 16.9329481
+        },
+        {
+          "lat": 52.4082432,
+          "lon": 16.932946
+        },
+        {
+          "lat": 52.4082429,
+          "lon": 16.9329484
+        },
+        {
+          "lat": 52.4082194,
+          "lon": 16.9329414
+        },
+        {
+          "lat": 52.4082197,
+          "lon": 16.9329392
+        },
+        {
+          "lat": 52.4082127,
+          "lon": 16.9329372
+        },
+        {
+          "lat": 52.4082116,
+          "lon": 16.9329481
+        },
+        {
+          "lat": 52.4082129,
+          "lon": 16.9329487
+        },
+        {
+          "lat": 52.4082117,
+          "lon": 16.9329631
+        },
+        {
+          "lat": 52.4082107,
+          "lon": 16.9329761
+        },
+        {
+          "lat": 52.4082093,
+          "lon": 16.9329756
+        },
+        {
+          "lat": 52.4082076,
+          "lon": 16.9329926
+        },
+        {
+          "lat": 52.4082089,
+          "lon": 16.9329931
+        },
+        {
+          "lat": 52.4082061,
+          "lon": 16.9330191
+        },
+        {
+          "lat": 52.4082048,
+          "lon": 16.9330191
+        },
+        {
+          "lat": 52.4082029,
+          "lon": 16.9330374
+        },
+        {
+          "lat": 52.4082042,
+          "lon": 16.9330378
+        },
+        {
+          "lat": 52.4082015,
+          "lon": 16.9330636
+        },
+        {
+          "lat": 52.4082002,
+          "lon": 16.9330631
+        },
+        {
+          "lat": 52.4081986,
+          "lon": 16.9330778
+        },
+        {
+          "lat": 52.4081999,
+          "lon": 16.9330783
+        },
+        {
+          "lat": 52.4081996,
+          "lon": 16.9330812
+        },
+        {
+          "lat": 52.4080423,
+          "lon": 16.9330362
+        },
+        {
+          "lat": 52.4080393,
+          "lon": 16.9330641
+        },
+        {
+          "lat": 52.4080276,
+          "lon": 16.9331717
+        },
+        {
+          "lat": 52.4080769,
+          "lon": 16.9331869
+        },
+        {
+          "lat": 52.408083,
+          "lon": 16.9331297
+        },
+        {
+          "lat": 52.4084808,
+          "lon": 16.9332497
+        },
+        {
+          "lat": 52.4084902,
+          "lon": 16.9331673
+        },
+        {
+          "lat": 52.4084137,
+          "lon": 16.9331437
+        },
+        {
+          "lat": 52.408389,
+          "lon": 16.9331343
+        },
+        {
+          "lat": 52.408389,
+          "lon": 16.9331332
+        },
+        {
+          "lat": 52.4083897,
+          "lon": 16.9331335
+        },
+        {
+          "lat": 52.4083908,
+          "lon": 16.9331248
+        },
+        {
+          "lat": 52.40839,
+          "lon": 16.9331248
+        },
+        {
+          "lat": 52.4083937,
+          "lon": 16.9330935
+        },
+        {
+          "lat": 52.4083944,
+          "lon": 16.9330939
+        },
+        {
+          "lat": 52.4083954,
+          "lon": 16.9330853
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:housenumber": "3",
+        "addr:postcode": "61-772",
+        "addr:street": "Stary Rynek",
+        "building": "civic",
+        "building:levels": "1",
+        "contact:facebook": "https://www.facebook.com/MuzeumPowstaniaWielkopolskiego",
+        "contact:phone": "+48 61 853 19 93",
+        "fee": "yes",
+        "heritage": "2",
+        "heritage:operator": "nid",
+        "layer": "2",
+        "name": "Odwach/ Muzeum Powstania Wielkopolskiego 1918-1919",
+        "name:en": "Museum of the Wielkopolska Uprising of 1918-1919",
+        "note": "MUZEUM POWSTANIA WIELKOPOLSKIEGO 1918-1919 | Museum of the Wielkopolska Uprising of 1918-1919. Wystawa stała Muzeum jest nowoczesną i atrakcyjną dla widza formą przekazu historycznego, i muzealnego o Powstaniu Wielkopolskim. Wystawę uzupełniają multimedia",
+        "operator": "Wielkopolskie Muzeum Niepodległości",
+        "ref:nid": "A-8, 246",
+        "source": "http://www.muzeumniepodleglosci.poznan.pl/",
+        "source:addr": "EMUiA (emuia.geoportal.gov.pl)",
+        "tourism": "museum",
+        "website": "http://www.muzeumniepodleglosci.poznan.pl/index.php?module=htmlpages&func=display&pid=49",
+        "wheelchair": "limited",
+        "wikidata": "Q11787146",
+        "wikipedia": "pl:Muzeum Powstania Wielkopolskiego 1918–1919"
+      }
+    },
+    {
+      "type": "way",
+      "id": 35273660,
+      "bounds": {
+        "minlat": 52.4079225,
+        "minlon": 16.9334933,
+        "maxlat": 52.4084593,
+        "maxlon": 16.9337963
+      },
+      "geometry": [
+        {
+          "lat": 52.4080005,
+          "lon": 16.9335607
+        },
+        {
+          "lat": 52.4080045,
+          "lon": 16.9335064
+        },
+        {
+          "lat": 52.4079375,
+          "lon": 16.9334933
+        },
+        {
+          "lat": 52.4079225,
+          "lon": 16.9336995
+        },
+        {
+          "lat": 52.4084193,
+          "lon": 16.9337963
+        },
+        {
+          "lat": 52.4084205,
+          "lon": 16.9337804
+        },
+        {
+          "lat": 52.4084216,
+          "lon": 16.9337647
+        },
+        {
+          "lat": 52.4084505,
+          "lon": 16.9337704
+        },
+        {
+          "lat": 52.4084593,
+          "lon": 16.93365
+        },
+        {
+          "lat": 52.4080005,
+          "lon": 16.9335607
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:city:en": "Poznan",
+        "addr:housenumber": "9",
+        "addr:postcode": "61-772",
+        "addr:street": "Stary Rynek",
+        "building": "civic",
+        "building:levels": "2",
+        "fee": "yes",
+        "layer": "2",
+        "name": "Wielkopolskie Muzeum Wojskowe",
+        "opening_hours": "Tu,We 10:00-16:00; Th 10:00-18:00; Fr 10:00-20:00; Sa,Su 10:00-17:00; Mo off",
+        "ref:ckkp": "WP00867",
+        "source:addr": "EMUiA (emuia.geoportal.gov.pl)",
+        "tourism": "museum",
+        "website": "https://www.mnp.art.pl/oddzialy/wielkopolskie-muzeum-wojskowe/",
+        "wheelchair": "yes",
+        "wikidata": "Q9373089",
+        "wikipedia": "pl:Wielkopolskie Muzeum Wojskowe"
+      }
+    },
+    {
+      "type": "way",
+      "id": 35273661,
+      "bounds": {
+        "minlat": 52.4079445,
+        "minlon": 16.9332015,
+        "maxlat": 52.4084712,
+        "maxlon": 16.9334923
+      },
+      "geometry": [
+        {
+          "lat": 52.4080215,
+          "lon": 16.9332033
+        },
+        {
+          "lat": 52.4080208,
+          "lon": 16.9332144
+        },
+        {
+          "lat": 52.4079601,
+          "lon": 16.9332015
+        },
+        {
+          "lat": 52.4079581,
+          "lon": 16.9332279
+        },
+        {
+          "lat": 52.4079445,
+          "lon": 16.9334087
+        },
+        {
+          "lat": 52.4080093,
+          "lon": 16.9334222
+        },
+        {
+          "lat": 52.4080128,
+          "lon": 16.9333692
+        },
+        {
+          "lat": 52.4082574,
+          "lon": 16.9334235
+        },
+        {
+          "lat": 52.4082567,
+          "lon": 16.9334374
+        },
+        {
+          "lat": 52.4084514,
+          "lon": 16.9334923
+        },
+        {
+          "lat": 52.4084712,
+          "lon": 16.9333102
+        },
+        {
+          "lat": 52.4082726,
+          "lon": 16.933255
+        },
+        {
+          "lat": 52.4082724,
+          "lon": 16.9332581
+        },
+        {
+          "lat": 52.4080215,
+          "lon": 16.9332033
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:housenumber": "6",
+        "addr:postcode": "61-772",
+        "addr:street": "Stary Rynek",
+        "building": "civic",
+        "building:levels": "2",
+        "layer": "2",
+        "source:addr": "EMUiA (emuia.geoportal.gov.pl)"
+      }
     }
   ]
 }
