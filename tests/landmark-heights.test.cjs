@@ -1243,3 +1243,225 @@ test('Nowa Synagoga matches 2024 GUGiK NMPT - NMT heights, local-AABB fit scale,
     }
   }
 });
+
+test('Collegium Novum UAM: stylised 1968 modernist massing, 2024 LiDAR heights (29.9 m), scale 1.000, OBB colliders, open courtyard, unique roof decks, and closed parapet joints', () => {
+  const towersSource = readFileSync(join(__dirname, '../js/landmarks-towers.js'), 'utf8');
+  const towers = loadModule(towersSource, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './baltyk-disco.js': baltykDiscoStub
+    },
+    globals: { Math, console }
+  });
+  const controllersSource = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const ctrlMatch = controllersSource.match(/function buildingContact[\s\S]*?\n\}/);
+  assert.ok(ctrlMatch, 'buildingContact helper found in js/controllers.js');
+  const buildingContact = new Function(`${ctrlMatch[0]}; return buildingContact;`)();
+
+  const group = new THREE.Group();
+  const colliders = [];
+  towers.buildTowerLandmarks({ group, colliders, M });
+
+  const s = LANDMARK_SITES['Collegium Novum'];
+  assert.ok(s, 'Collegium Novum exists in LANDMARK_SITES');
+  assert.equal(s.h, 29.9, 'Collegium Novum curated height is 29.9 m');
+
+  // CITY_LANDMARKS pin exists with Polish name
+  const pin = cityConfig.CITY_LANDMARKS.find((p) => p.id === 'collegiumnovum');
+  assert.ok(pin && pin.name === 'Collegium Novum', 'CITY_LANDMARKS contains Polish pin for Collegium Novum');
+
+  const lm = findBySite(group, 'Collegium Novum');
+  lm.updateMatrixWorld(true);
+
+  // Guard no-inner-rotation invariant directly (so real Three.js local-AABB Box3.expandByObject matches vertex bounds)
+  // and verify fitted site origin + exact runtime scale (1.000, 1.000, 1.000)
+  lm.traverse((n) => {
+    if (n === lm) return;
+    assert.ok(Math.abs(n.rotation.x) < 1e-6 && Math.abs(n.rotation.y) < 1e-6 && Math.abs(n.rotation.z) < 1e-6,
+      'Collegium Novum child meshes must have zero local rotation');
+    assert.ok(Math.abs(n.position.x) < 1e-6 && Math.abs(n.position.y) < 1e-6 && Math.abs(n.position.z) < 1e-6,
+      'Collegium Novum child meshes must sit at local origin');
+  });
+  assert.ok(Math.hypot(lm.position.x - s.x, lm.position.z - s.z) < 0.05,
+    `Collegium Novum fitted origin (${lm.position.x.toFixed(2)}, ${lm.position.z.toFixed(2)}) must match site (${s.x}, ${s.z})`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 1e-3 && Math.abs(lm.scale.y - 1) < 1e-3 && Math.abs(lm.scale.z - 1) < 1e-3,
+    `Collegium Novum runtime scale (${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)}) must be 1.000`);
+
+  const box = new THREE.Box3().setFromObject(lm);
+  assert.ok(Math.abs(box.max.y - 29.9) < 0.05, `Collegium Novum top ${box.max.y.toFixed(2)} m must be 29.9 m`);
+
+  // Collect Collegium Novum OBB colliders (deck + 4 parapet walls per roofed wing + vestibule piers/body + mech boxes)
+  const siteColls = colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5;
+    const cz = (c.minZ + c.maxZ) * 0.5;
+    return Math.hypot(cx - s.x, cz - s.z) < 70;
+  });
+  assert.equal(siteColls.length, 60, 'Collegium Novum emits 60 OBB colliders (roof decks, raised parapets, split vestibule, rooftop plant)');
+  assert.ok(siteColls.every((c) => c.obb), 'all Collegium Novum colliders are turned OBBs');
+
+  // Extract local & world triangles for ray-hit surface derivation, unique-roof probes, and nearest-joint grazing probes
+  const invRoot = lm.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+
+  // Front-face ray intersection returning sorted hits { t, mat }
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-4) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((x, y) => x.t - y.t);
+    return hits;
+  };
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  // Gameplay walking body: radius 0.48 m, height 1.9 m (js/controllers.js)
+  const R = 0.48;
+  const walker = { radius: R, extX: R, extZ: R, bottom: 0, top: 1.9 };
+  const contact = { nx: 0, nz: 0, depth: 0 };
+  const blockedAt = (u, y, w) => {
+    const p = toWorld(u, w, y);
+    return siteColls.some((c) => buildingContact(c, p.x, y, p.z, walker, contact));
+  };
+
+  // Derive collision probes directly from ray-hit visible surfaces at R ± 0.04 m tolerance
+  const edgeRayProbes = [
+    // Recessed entry glass under canopy at u = -3.8, y = 1.0 (ray from north w = -25 toward +w)
+    { o: [-3.8, 1.0, -25], d: [0, 0, 1], label: 'Recessed entry glass under canopy (u=-3.8, y=1.0)' },
+    // Elevated canopy fascia at u = -3.8, y = 3.7 (ray from north w = -25 toward +w)
+    { o: [-3.8, 3.7, -25], d: [0, 0, 1], label: 'Elevated entrance canopy fascia (u=-3.8, y=3.7)' },
+    // West entrance side pier at w = -14.5, y = 1.0 (ray from west u = -10 toward +u)
+    { o: [-10, 1.0, -14.5], d: [1, 0, 0], label: 'West entrance pier (w=-14.5, y=1.0)' },
+    // Blok A recessed glazing plane at w = -30, y = 2.0 (ray from west u = 5 toward +u)
+    { o: [5, 2.0, -30], d: [1, 0, 0], label: 'Blok A west glazing plane (w=-30, y=2.0)' },
+    // Blok B al. Niepodległości glazing plane at w = 20, y = 2.0 (ray from west u = -35 toward +u)
+    { o: [-35, 2.0, 20], d: [1, 0, 0], label: 'Blok B west glazing plane (w=20, y=2.0)' },
+    // Blok C courtyard glazing plane at w = 20, y = 2.0 (ray from courtyard u = 0 toward +u)
+    { o: [0, 2.0, 20], d: [1, 0, 0], label: 'Blok C courtyard glazing plane (w=20, y=2.0)' },
+    // Blok B west parapet inner face at w = 20, y = 22.55 (ray from deck centre u = -20 toward -u)
+    { o: [-20, 22.55, 20], d: [-1, 0, 0], label: 'Blok B west parapet inner face (w=20, y=22.55)' }
+  ];
+  for (const ep of edgeRayProbes) {
+    const orig = new THREE.Vector3(...ep.o);
+    const dir = new THREE.Vector3(...ep.d).normalize();
+    const hits = rayHits(localTris, orig, dir);
+    assert.ok(hits.length > 0, `${ep.label}: ray must hit visible surface`);
+    const hitPt = orig.clone().addScaledVector(dir, hits[0].t);
+    const freePt = hitPt.clone().addScaledVector(dir, -(R + 0.04));
+    const blkPt = hitPt.clone().addScaledVector(dir, -(R - 0.04));
+    assert.equal(blockedAt(freePt.x, ep.o[1], freePt.z), false, `${ep.label}: FREE at R+0.04m (${freePt.x.toFixed(2)}, ${ep.o[1]}, ${freePt.z.toFixed(2)})`);
+    assert.equal(blockedAt(blkPt.x, ep.o[1], blkPt.z), true, `${ep.label}: BLOCKED at R-0.04m (${blkPt.x.toFixed(2)}, ${ep.o[1]}, ${blkPt.z.toFixed(2)})`);
+  }
+
+  // Additional region probes: open courtyard, south passage, lecture-hall pockets, and FREE air above every roof deck
+  const probes = [
+    [-20, 22.55, 20, false, 'Air above Blok B 22.45 m roof deck inside parapet'],
+    [20, 26.35, -30, false, 'Air above Blok A 26.25 m roof deck inside parapet'],
+    [0, 6.50, -6, false, 'Air above entrance link 6.40 m roof deck inside parapet'],
+    [-1.5, 4.12, -14.5, false, 'Air above entrance canopy 4.05 m roof deck inside parapet'],
+    [12, 5.25, 20, false, 'Air above Blok C corridor 5.15 m roof deck inside parapet'],
+    [20, 6.95, 12, false, 'Air above Blok C lecture hall 1 6.85 m roof deck inside parapet'],
+    [0, 4.45, 44, false, 'Air above courtyard bridge 4.35 m roof deck inside parapet'],
+    [22, 28.0, -10, true, 'Blok A penthouse'],
+    [24.1, 29.5, -10, true, 'Blok A rooftop mechanical unit'],
+    [-16, 24.0, 3, true, 'Blok B penthouse'],
+    [-16, 25.0, 3, true, 'Blok B rooftop mechanical curb'],
+    [20, 1.0, 21.5, false, 'Open pocket between lecture halls 1 and 2'],
+    [20, 1.0, 39.4, false, 'Open pocket between lecture halls 2 and 3'],
+    [-2, 1.0, 20, false, 'Open central courtyard centre'],
+    [-10.7, 1.0, 44, false, 'Open south pedestrian passage between Blok B and courtyard bridge']
+  ];
+  for (const [u, y, w, expected, label] of probes) {
+    assert.equal(blockedAt(u, y, w), expected, `${label} at local (${u}, ${y}, ${w}) must be ${expected ? 'BLOCKED' : 'FREE'}`);
+  }
+
+  // Downward front-face ray probes at every roof deck: assert UNIQUE nearest surface (zero coplanar z-fighting)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, expectedY, expectedMat, label] of [
+    [20, -30, 26.25, M.slate, 'Blok A roof deck'],
+    [21.5, -10, 28.85, M.slate, 'Blok A penthouse roof deck'],
+    [24.1, -10, 29.90, M.stoneGrey, 'Blok A mechanical unit top'],
+    [-20, 20, 22.45, M.slate, 'Blok B roof deck'],
+    [-16, 6.4, 24.45, M.slate, 'Blok B penthouse roof deck'],
+    [-16, 3.0, 25.20, M.stoneGrey, 'Blok B mechanical curb top'],
+    [0, -6, 6.40, M.slate, 'Entrance link roof deck'],
+    [-1.5, -14.5, 4.05, M.slate, 'Entrance canopy roof deck'],
+    [12, 20, 5.15, M.slate, 'Blok C corridor roof deck'],
+    [20, 12, 6.85, M.slate, 'Blok C lecture hall 1 roof deck'],
+    [20, 30, 6.85, M.slate, 'Blok C lecture hall 2 roof deck'],
+    [20, 48, 7.15, M.slate, 'Blok C lecture hall 3 roof deck'],
+    [0, 44, 4.35, M.slate, 'Courtyard bridge roof deck']
+  ]) {
+    const orig = new THREE.Vector3(u, 40, w);
+    const hits = rayHits(localTris, orig, downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit roof`);
+    const topY = 40 - hits[0].t;
+    assert.ok(Math.abs(topY - expectedY) < 0.02, `${label}: top Y ${topY.toFixed(3)} must equal ${expectedY}`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: top surface must have expected material`);
+    if (hits.length > 1) {
+      const gap = hits[1].t - hits[0].t;
+      assert.ok(gap >= 0.05, `${label}: coplanar z-fighting detected (second hit only ${(gap * 1000).toFixed(1)} mm below top)`);
+    }
+  }
+
+  // Grazing 3D front-face ray probes: assert NEAREST hit is AT the sampled joint (not a distant wall beyond it)
+  const assertJointClosed = (camWorld, targetWorld, label) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const dir = delta.clone().normalize();
+    const hits = rayHits(worldTris, camWorld, dir);
+    assert.ok(hits.length > 0, `${label}: grazing ray missed geometry completely`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) < 0.5,
+      `${label}: nearest hit at ${hits[0].t.toFixed(2)} m, expected joint at ${expectedDist.toFixed(2)} m`);
+  };
+  const camNiep = toWorld(-55, -20, 2.0);
+  for (const w of [-6, 10, 30, 48]) {
+    for (let y = 21.8; y <= 22.6; y += 0.1) {
+      assertJointClosed(camNiep, toWorld(-27.55, w, y), `Blok B west parapet at w=${w}, y=${y.toFixed(2)}`);
+    }
+  }
+  const camForecourt = toWorld(-6, -42, 2.0);
+  for (const u of [-11.9, -6, 0, 6, 11.9]) {
+    for (let y = 5.95; y <= 6.55; y += 0.1) {
+      assertJointClosed(camForecourt, toWorld(u, -11.55, y), `Entrance link parapet at u=${u}, y=${y.toFixed(2)}`);
+    }
+  }
+  const camCourtyard = toWorld(-2, 20, 2.0);
+  for (const w of [5, 20, 35]) {
+    for (let y = 4.6; y <= 5.3; y += 0.1) {
+      assertJointClosed(camCourtyard, toWorld(7.85, w, y), `Blok C courtyard parapet at w=${w}, y=${y.toFixed(2)}`);
+    }
+  }
+});

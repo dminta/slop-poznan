@@ -233,6 +233,7 @@ const LANDMARK_ELEMENTS = {
   'Kościół Najświętszego Zbawiciela': ['way/45838061'],
   'Kościół św. Marcina': ['way/110367675'],
   'Nowa Synagoga': ['way/118031186'],
+  'Collegium Novum': ['way/34239935'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -261,7 +262,9 @@ const LANDMARK_H = {
   // Kościół św. Marcina: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) ridge 27.8 m, east finial summit 29.12 m (29.31 m vs ±20 m NMT median)
   'Kościół św. Marcina': 29.4,
   // Nowa Synagoga / dawna pływalnia: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) crossing eaves 25.5 m, pyramidal hip 31.6 m, ventilator summit 32.72 m (32.89 m vs ±20 m NMT median)
-  'Nowa Synagoga': 32.7
+  'Nowa Synagoga': 32.7,
+  // Collegium Novum UAM: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) Blok A roof 26.3 m, Blok B 22.5 m, Blok C 5.3/7.0 m, entrance link 6.5/4.2 m, Blok A penthouse summit 29.92 m (29.87 m vs ±20 m NMT median)
+  'Collegium Novum': 29.9
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights

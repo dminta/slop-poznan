@@ -1714,6 +1714,7 @@ const CITY_LANDMARKS = [
   ['kosciolzbawiciela', 'Kościół Najświętszego Zbawiciela', 'Zbawiciel', 'Kościół Najświętszego Zbawiciela', 'Centrum'],
   ['kosciolswmarcina', 'Kościół św. Marcina', 'Św. Marcin', 'Kościół św. Marcina', 'Stare Miasto'],
   ['nowasynagoga', 'Nowa Synagoga', 'Synagoga', 'Nowa Synagoga', 'Stare Miasto'],
+  ['collegiumnovum', 'Collegium Novum', 'Collegium Novum', 'Collegium Novum', 'Centrum'],
   ['stadium', 'Enea Stadion', 'Enea Stadion', 'Enea Stadion', 'Grunwald Południe']
 ].filter((r) => LANDMARK_SITES[r[3]]).map(([id, name, short, osm, district]) => {
   const s = site(osm, { x: 0, z: 0 });

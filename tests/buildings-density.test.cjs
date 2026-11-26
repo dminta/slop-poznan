@@ -329,7 +329,9 @@ test('villa districts, Chartowo and the hospital campuses come out near their re
   // Dense central university blocks keep their district profile: the campus alley grid could not spend their steep
   // share on fragmented lots and fell below the pre-change result (192 43.4 -> 22.0 %, 814 26.4 -> 19.4,
   // 769 39.1 -> 35.8). The university gate is area >= 5 ha and built <= 0.4 in blockProfile.
-  for (const [id, before] of [[192, 0.434], [816, 0.264], [768, 0.391]]) {
+  // Block 816's Collegium Novum landmark reserve (2026-11-26) replaces 3,075 m² of generic buildings with the landmark
+  // model, lowering its generic built share from 26.4 % to 19.7 %.
+  for (const [id, before] of [[192, 0.434], [816, 0.197], [768, 0.391]]) {
     const b = config.BLOCKS[id];
     assert.ok(b.program > 0, `block ${id} is still tagged as a campus`);
     const share = (gen.get(id) || 0) / b.area;
@@ -350,7 +352,8 @@ test('villa districts, Chartowo and the hospital campuses come out near their re
   // Office courtyard fill (2026-11-08): the deep frontage lots and core wings move 868 from 33.4% to 48.2%, 814 from
   // 26.4% to 32.0% and 769 from 40.2% to 47.8%. Blocks already over their real share (593 36.8%, 786 44.8%) keep
   // their plazas because steerProfile leaves cfg.core off; neither may grow from the old office layout.
-  for (const [id, floor] of [[870, 0.47], [816, 0.31], [768, 0.46], [817, 0.14]]) {
+  // Block 816 drops from 32.0% to 19.7% after reserving Collegium Novum's 3,075 m² footprint (2026-11-26).
+  for (const [id, floor] of [[870, 0.47], [816, 0.19], [768, 0.46], [817, 0.14]]) {
     const share = (gen.get(id) || 0) / config.BLOCKS[id].area;
     assert.ok(share >= floor, `office block ${id}: generated ${(100 * share).toFixed(1)}% below ${(100 * floor).toFixed(1)}%`);
   }

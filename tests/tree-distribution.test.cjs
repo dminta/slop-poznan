@@ -130,13 +130,14 @@ test('seeded species assignment preserves the full built city tree sites and col
   // Platform pole and lamp changes restore three trees in this reduced fixture.
   // Franowo/Selgros box-edge trim (2026-11-19): the satellite footprints remove 12 procedural edge trees (6 at M1
   // Poznań, 6 at IKEA Franowo; Selgros has none on its stretch); no mapped tree stands inside.
-  assert.deepEqual(before, [45632, 48748, 21936, 1979]);
-  assert.deepEqual(after, [43765, 46720, 21022, 6788]);
-  assert.equal(siteHash, 'bad1faddf2acffa94eacc23d99f46163b947a3dc8229f0fab3d244a3cb5b35cd');
+  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees (2 birch/3 oak -> +2/+3).
+  assert.deepEqual(before, [45634, 48748, 21939, 1979]);
+  assert.deepEqual(after, [43766, 46720, 21025, 6789]);
+  assert.equal(siteHash, 'e13c2b00864ac1e47179253f4dd12ab319e09ec1b866cc7baed4b5c0cf5df87c');
   // Excluding the Piaśnicka globe removes its grid prop collider; tree-site pins above remain unchanged.
   assert.equal(digest(grid.propColliders), '8a252787a188a84d17ce25a6f5ac2c95df54c514b249f1d7a3c82c17e57bb75c');
   // Street-details colliders also reflect relocated or dropped lamps and reduced-fixture tree placement.
-  assert.equal(digest(details.colliders), 'af76dee2666e1bf0503d91ad48861d98cf75b1677c7706b3a1210c96c432d896');
+  assert.equal(digest(details.colliders), '157d5f324295e34141e076a2d4e6e974e4cb9140020510cb5da626f5dd1b3ebd');
   // The box-edge rows stop at the satellite malls (2026-11-19): no LED mast centre and no procedural street tree
   // stands inside a satellite footprint or within the same small keep. Mapped OSM trees are real data and are not
   // trimmed by this rule.
@@ -160,7 +161,8 @@ test('seeded species assignment preserves the full built city tree sites and col
   // 32,742 -> 32,755.
   // Restored SCC roads + 0.8 m tilted-zebra keepout margin drop 68 mapped trees (32,868 -> 32,800).
   // Shelter clearance (2026-11-17) preserves every previously accepted OSM tree.
-  assert.equal(osm.length, 32800);
+  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees -> 32,805.
+  assert.equal(osm.length, 32805);
   assert.ok(osm.some((t) => t.x === -647.4 && t.z === 45.6), 'Teatr Polski keeps the mapped curb-row tree and pit');
   assert.ok(sites.some((t) => t.source === 'site' && t.x === -658 && t.z === 45),
     'Teatr Polski keeps the mapped garden tree beside the shelter');
