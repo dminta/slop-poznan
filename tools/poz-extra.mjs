@@ -235,6 +235,8 @@ const LANDMARK_ELEMENTS = {
   'Bazylika św. Józefa': ['way/129682750'],
   'Nowa Synagoga': ['way/118031186'],
   'Collegium Novum': ['way/34239935'],
+  'Pałac Arcybiskupi': ['way/442010243'],
+  'Psałteria': ['way/50350284'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -267,7 +269,11 @@ const LANDMARK_H = {
   // Collegium Novum UAM: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) Blok A roof 26.3 m, Blok B 22.5 m, Blok C 5.3/7.0 m, entrance link 6.5/4.2 m, Blok A penthouse summit 29.92 m (29.87 m vs ±20 m NMT median)
   'Collegium Novum': 29.9,
   // Bazylika św. Józefa (Karmelici Bosi): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) nave/transept ridge 26.9 m (no sygnaturka since 1945), transept gables 27.9 m, east facade pediment 29.0 m + cross summit 31.11 m (31.25 m vs ±20 m NMT median)
-  'Bazylika św. Józefa': 31.2
+  'Bazylika św. Józefa': 31.2,
+  // Pałac Arcybiskupi (Ostrów Tumski 1): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) main west wing eaves 12.8 m, hipped copper ridge 16.0 m, chimney summit 17.96 m (17.70 m vs ±20 m site NMT median); north & east-north wings eaves 9.2 m, ridge 12.0/11.4 m; east-south annex eaves 4.0 m, ridge 6.0 m
+  'Pałac Arcybiskupi': 17.9,
+  // Psałteria (Ostrów Tumski 9): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) 3-storey brick eaves 12.0 m, steep red-tile ridge 20.0 m, stepped gables 21.1 m, ridge chimneys / weathervane summit 21.44 m (21.19 m vs ±20 m site NMT median)
+  'Psałteria': 21.4
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights

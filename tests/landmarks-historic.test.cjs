@@ -55,7 +55,9 @@ const HISTORIC_LANDMARKS = [
   { name: 'Kościół Najświętszego Zbawiciela', targetH: 62.6, id: 'kosciolzbawiciela', district: 'Centrum' },
   { name: 'Kościół św. Marcina', targetH: 29.4, id: 'kosciolswmarcina', district: 'Stare Miasto' },
   { name: 'Nowa Synagoga', targetH: 32.7, id: 'nowasynagoga', district: 'Stare Miasto' },
-  { name: 'Bazylika św. Józefa', targetH: 31.2, id: 'bazylikaswjozefa', district: 'Stare Miasto' }
+  { name: 'Bazylika św. Józefa', targetH: 31.2, id: 'bazylikaswjozefa', district: 'Stare Miasto' },
+  { name: 'Pałac Arcybiskupi', targetH: 17.9, id: 'palacarcybiskupi', district: 'Ostrów Tumski' },
+  { name: 'Psałteria', targetH: 21.4, id: 'psalteria', district: 'Ostrów Tumski' }
 ];
 
 test('all 14 historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
@@ -77,7 +79,7 @@ test('historic landmarks build and match documented LiDAR elevations within 0.2 
   const colliders = [];
   historic.buildHistoricLandmarks({ group, colliders, M });
 
-  assert.equal(group.children.length, 15, 'emits 15 landmark building groups');
+  assert.equal(group.children.length, 17, 'emits 17 landmark building groups');
 
   for (const { name, targetH } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
@@ -100,11 +102,12 @@ test('historic landmarks build and match documented LiDAR elevations within 0.2 
       `'${name}' top elevation ${box.max.y.toFixed(2)} m matches target ${targetH} m`
     );
 
-    // Colliders on site
+    // Colliders on site (bounded by each landmark's own half-diagonal so neighbouring Ostrów Tumski sites don't bleed in)
+    const siteRadius = Math.min(55, Math.hypot(site.w, site.d) * 0.65);
     const siteColliders = colliders.filter((c) => {
       const cx = (c.minX + c.maxX) / 2;
       const cz = (c.minZ + c.maxZ) / 2;
-      return Math.hypot(cx - site.x, cz - site.z) < 55;
+      return Math.hypot(cx - site.x, cz - site.z) < siteRadius;
     });
     assert.ok(siteColliders.length > 0, `'${name}' has at least one player collider on site`);
     const maxY = Math.max(...siteColliders.map((c) => c.maxY));
@@ -358,6 +361,17 @@ test('generic building blocks do not generate inside any historic landmark footp
     }
   }
   assert.equal(collisions, 0, 'zero collisions between landmark colliders and generic building colliders');
+
+  // Post-subdivision reserve guard (Pałac Arcybiskupi & Psałteria): untouched neighbouring lots on block 412 must
+  // retain their exact 7a64ac3 baseline footprints without being reshaped by pre-subdivision lot cuts.
+  const expectNeighbour = (cx, cz, hx, hz, maxY, label) => {
+    const m = city.colliders.find((c) => c.obb && Math.hypot(c.obb.cx - cx, c.obb.cz - cz) < 0.01);
+    assert.ok(m, `${label}: untouched baseline building at (${cx}, ${cz}) must remain intact`);
+    assert.ok(Math.abs(m.obb.hx - hx) < 1e-4 && Math.abs(m.obb.hz - hz) < 1e-4 && Math.abs(m.maxY - maxY) < 1e-4,
+      `${label}: baseline extents (${hx}×${hz}, h=${maxY}) must stay byte-identical`);
+  };
+  expectNeighbour(857.1211, -230.1915, 7.25, 6.9531, 7.6, 'Generic lot south of Psałteria');
+  expectNeighbour(1005.6363, -293.3131, 5.4365, 8.8089, 3.7, 'Generic frontage west of Pałac Arcybiskupi');
 });
 
 test('no historic landmark mesh or player collider penetrates any roadway', () => {
@@ -498,8 +512,8 @@ test('lit window panes carry a per-pane seed in UV (all vertices of a pane share
     }
   });
 
-  assert.equal(totalPanes, 1272, 'all 1272 modelled window panes are identified');
-  assert.equal(seenSeeds.size, 1272, 'every pane has a distinct seed');
+  assert.equal(totalPanes, 1432, 'all 1432 modelled window panes are identified');
+  assert.equal(seenSeeds.size, 1432, 'every pane has a distinct seed');
 });
 
 test('createLitWindowMaterial uses uInteriorGlow, UV per-pane hash and vertex lit probability', () => {

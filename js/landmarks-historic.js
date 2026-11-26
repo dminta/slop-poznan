@@ -38,6 +38,10 @@ const MARCIN = { top: 29.4 };
 const SYNAGOGA = { top: 32.7 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): nave/transept ridge 26.9 m (no sygnaturka since 1945), transept gables 27.9 m, east facade pediment 29.0 m + cross summit 31.11 m pointwise (31.25 m vs ±20 m NMT median)
 const JOZEF = { top: 31.2 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1): main west wing eaves 12.8 m, hipped copper ridge 16.0 m, chimney summit 17.96 m pointwise (17.70 m vs ±20 m site NMT median); north & east-north wings eaves 9.2 m, ridge 11.8 m; east-south annex eaves 4.0 m, ridge 6.0 m
+const PALAC_ARC = { top: 17.9 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1): 3-storey brick eaves 12.0 m, steep red-tile ridge 20.0 m, stepped gables 21.1 m, ridge chimneys / weathervane summit 21.44 m pointwise (21.19 m vs ±20 m site NMT median)
+const PSALTERIA = { top: 21.4 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -3132,7 +3136,512 @@ function buildSwJozef(group, colliders, M) {
   }
 }
 
-function buildHistoricLandmarks({ group, colliders, M }) {
+// -------------------------------------------------------------------------------------------------------------------
+// Pałac Arcybiskupi (ul. Ostrów Tumski 1, way/442010243): three-wing late-Classical residence on Ostrów Tumski
+// (1852–1854 main west wing attributed by NID to Juliusz Salkowski or Gustaw Schulz, authorship uncertain, with older
+// north gate wing, east wing, low dark-grey-roofed south annex and adjoining southern outbuilding way/238042132).
+// Warm yellow-ochre plaster (M.plasterOchre) with off-white quoins, cornices, window surrounds and Ionic porticos
+// (M.plasterWhite) under verdigris patinated green copper roofs (M.copper) on the three main wings and dark-grey
+// M.slate on the low east-south annex and southern outbuilding (per GUGiK orthophoto).
+// Exact local footprint matching OSM way/442010243 (w = 56.9, d = 52.7, h = 17.9, ang = +0.2627 rad):
+//   x ∈ [-28.45, +28.45] (+x = ENE, -x = WSW toward Cathedral), z ∈ [-26.35, +26.35] (-z = NNW ul. Ostrów Tumski).
+// -------------------------------------------------------------------------------------------------------------------
+function buildPalacArcybiskupi(group, colliders, M, entranceClearances = null) {
+  const sSite = site('Pałac Arcybiskupi');
+  if (!sSite) return;
+  const obj = new THREE.Group();
+  const c0 = colliders.length;
+  const b = parts(0.35);
+
+  const plaster = M.plasterOchre;
+  const white = M.plasterWhite;
+  const copper = M.copper;
+  const slate = M.slate;
+  const clinker = M.clinker;
+  const metal = M.darkMetal;
+  const wood = M.wood;
+  const granite = M.granite;
+
+  // --- 1. West Main Wing (x ∈ [-25.90, -7.50], z ∈ [-21.80, +25.48], eaves 12.80 m, hipped copper ridge 16.00 m) ---
+  const WX0 = -25.90, WX1 = -7.50, WZ0 = -21.80, WZ1 = 25.48;
+  const W_CX = (WX0 + WX1) * 0.5; // -16.70
+  const W_CZ = (WZ0 + WZ1) * 0.5; // +1.84
+  const W_W = WX1 - WX0; // 18.40
+  const W_D = WZ1 - WZ0; // 47.28
+  const W_EAVE = 12.80;
+  const W_RIDGE = 16.00;
+
+  // Main plaster wall body (no top/bottom faces — hipped copper roof closes y = 12.80 flush on [WX0..WX1]×[WZ0..WZ1])
+  put(b, plaster, [W_W, W_EAVE, W_D, W_CX, 0, W_CZ, SIDES]);
+
+  // Subtle central avant-corps on west facade (z ∈ [-2.50, +8.10], 0.22 m proud to x = -26.12)
+  const AV_Z0 = -2.50, AV_Z1 = 8.10;
+  const AV_CZ = (AV_Z0 + AV_Z1) * 0.5; // +2.80
+  put(b, plaster, [0.22, W_EAVE - 0.55, AV_Z1 - AV_Z0, WX0 - 0.11, 0, AV_CZ, NX | PZ | NZ]);
+  // Closed top strip of avant-corps wall behind cornice (x ∈ [-26.12, -25.90] at y = 12.80)
+  put(b, white, [0.22, 0.55, AV_Z1 - AV_Z0, WX0 - 0.11, W_EAVE - 0.55, AV_CZ, PZ | NZ | PY | NY]);
+
+  const fWest = face('x', WX0, -1);
+  const fWestAv = face('x', WX0 - 0.22, -1);
+  const fEast = face('x', WX1, 1);
+  const fNorthW = face('z', WZ0, -1);
+  const fSouthW = face('z', WZ1, 1);
+
+  // Dark clinker plinth, white string course (y = 6.00) and closed-top dentil eave cornice (y = 12.25..12.80, SIDES|PY|NY)
+  for (const [f, u0, u1] of [
+    [fWest, WZ0, AV_Z0], [fWest, AV_Z1, WZ1], [fWestAv, AV_Z0, AV_Z1],
+    [fEast, -14.60, WZ1], [fNorthW, WX0, WX1], [fSouthW, WX0, WX1]
+  ]) {
+    band(b, clinker, f, u0, u1, 0, 0.85, 0.08, SIDES | PY);
+    band(b, white, f, u0, u1, 6.00, 0.30, 0.14, SIDES | PY | NY);
+    band(b, white, f, u0, u1, W_EAVE - 0.55, 0.55, 0.24, SIDES | PY | NY);
+  }
+  // Upper east wall above north wing roof (z = -21.80..-14.60, cornice only)
+  band(b, white, fEast, WZ0, -14.60, W_EAVE - 0.55, 0.55, 0.24, SIDES | PY | NY);
+
+  // White rusticated corner quoins on west main wing & avant-corps edges
+  const addQuoins = (f, u, h) => {
+    pilaster(b, white, f, u, 0.85, h - 1.40, 0.85, 0.14);
+  };
+  addQuoins(fWest, WZ0 + 0.45, W_EAVE);
+  addQuoins(fWest, WZ1 - 0.45, W_EAVE);
+  addQuoins(fWestAv, AV_Z0 + 0.45, W_EAVE);
+  addQuoins(fWestAv, AV_Z1 - 0.45, W_EAVE);
+  addQuoins(fNorthW, WX0 + 0.45, W_EAVE);
+  addQuoins(fNorthW, WX1 - 0.45, W_EAVE);
+  addQuoins(fSouthW, WX0 + 0.45, W_EAVE);
+  addQuoins(fSouthW, WX1 - 0.45, W_EAVE);
+  addQuoins(fEast, WZ1 - 0.45, W_EAVE);
+
+  // West entrance Ionic portico (x ∈ [-28.45, -26.12], z ∈ [-0.80, +6.34], flat balcony deck at y = 6.00 m)
+  const PT_X0 = -28.45, PT_X1 = WX0 - 0.22; // -28.45 .. -26.12
+  const PT_Z0 = -0.80, PT_Z1 = 6.34;
+  const PT_CX = (PT_X0 + PT_X1) * 0.5;
+  const PT_CZ = (PT_Z0 + PT_Z1) * 0.5; // +2.77
+  const PT_W = PT_X1 - PT_X0; // 2.33
+  const PT_D = PT_Z1 - PT_Z0; // 7.14
+  // Single non-overlapping stepped granite entrance solid (zero coplanar faces: lower step x ∈ [-28.45, -27.90],
+  // upper platform x ∈ [-27.90, -26.12] with exposed NX riser only for y ∈ [0.38, 0.75])
+  const ST_X = -27.90, ST_Z0 = PT_CZ - 1.80, ST_Z1 = PT_CZ + 1.80;
+  put(b, granite, [ST_X - PT_X0, 0.38, ST_Z1 - ST_Z0, (PT_X0 + ST_X) * 0.5, 0, PT_CZ, NX | PZ | NZ | PY]);
+  put(b, granite, [PT_X1 - ST_X, 0.75, ST_Z1 - ST_Z0, (ST_X + PT_X1) * 0.5, 0, PT_CZ, PZ | NZ | PY]);
+  put(b, granite, { poly: [[ST_X, 0.38, ST_Z0], [ST_X, 0.38, ST_Z1], [ST_X, 0.75, ST_Z1], [ST_X, 0.75, ST_Z0]], n: [-1, 0, 0] });
+  // Recessed dark-wood arched main portal on west avant-corps
+  panel(b, wood, fWestAv, archOutline(2.10, 4.10), PT_CZ, 0.75, 0.03);
+  // 4 Ionic white columns along x = -28.05 supporting the balcony entablature (y = 0.75..5.10)
+  const portColZs = [-0.35, 1.50, 4.04, 5.89];
+  for (const cz of portColZs) {
+    put(b, clinker, [0.76, 0.75, 0.76, -28.05, 0, cz, SIDES | PY]);
+    column(b, white, -28.05, 0.75, cz, 4.35, 0.27, 8);
+  }
+  // Portico flat entablature slab (y = 5.10..6.00 m, matching LiDAR 6.0 m)
+  put(b, white, [PT_W, 0.90, PT_D, PT_CX, 5.10, PT_CZ, SIDES | PY | NY]);
+  // Wrought-iron balcony railing atop portico (y = 6.00..7.05 m)
+  put(b, metal, [0.08, 1.05, PT_D, PT_X0 + 0.06, 6.00, PT_CZ, SIDES | PY]);
+  put(b, metal, [PT_W, 1.05, 0.08, PT_CX, 6.00, PT_Z0 + 0.06, SIDES | PY]);
+  put(b, metal, [PT_W, 1.05, 0.08, PT_CX, 6.00, PT_Z1 - 0.06, SIDES | PY]);
+
+  // Piano nobile above portico: 3 tall arched windows + 2 arched niches with white marble statues of Sts. Peter & Paul
+  for (const wz of [-0.15, PT_CZ, 5.69]) {
+    win(b, M, fWestAv, wz, 6.45, 1.55, 4.45, { shape: 'arch', trim: white, jambs: true, sill: false });
+  }
+  for (const nz of [1.31, 4.23]) {
+    panel(b, M.plasterCream, fWestAv, archOutline(0.95, 2.75), nz, 7.20, 0.03);
+    statue(b, white, WX0 - 0.32, 7.25, nz, 1.85);
+  }
+
+  // Flanking west facade windows (4 bays north, 3 bays south, 2 storeys) + ground-floor flanking windows under portico
+  win(b, M, fWestAv, -0.35, 1.65, 1.25, 2.60, { trim: white, jambs: true });
+  win(b, M, fWestAv, 5.89, 1.65, 1.25, 2.60, { trim: white, jambs: true });
+  windowGrid(b, M, fWest, spread(-18.2, -6.4, 4), [1.65, 7.15], 1.30, 2.75, { trim: white, jambs: true, hood: true });
+  windowGrid(b, M, fWest, spread(11.4, 21.8, 3), [1.65, 7.15], 1.30, 2.75, { trim: white, jambs: true, hood: true });
+
+  // North end of west wing (3 bays + central wrought-iron balcony, matching 2025 photo)
+  const northEndXs = [-22.20, -16.70, -11.20];
+  windowGrid(b, M, fNorthW, northEndXs, [7.15], 1.45, 3.05, { trim: white, jambs: true, hood: true });
+  windowGrid(b, M, fNorthW, [-22.20, -11.20], [1.65], 1.45, 2.80, { trim: white, jambs: true });
+  put(b, white, [3.20, 0.24, 0.90, -16.70, 6.20, WZ0 - 0.45, SIDES | PY | NY]);
+  put(b, metal, [3.10, 0.95, 0.08, -16.70, 6.44, WZ0 - 0.84, SIDES | PY]);
+
+  // South end & east courtyard facade of west wing
+  windowGrid(b, M, fSouthW, northEndXs, [1.65, 7.15], 1.35, 2.75, { trim: white, jambs: true, hood: true });
+  windowGrid(b, M, fEast, spread(-11.8, 22.0, 8), [1.65, 7.15], 1.30, 2.70, { trim: white, jambs: true });
+
+  // Hipped green copper roof on West Main Wing (meets exact wall perimeter [WX0..WX1]×[WZ0..WZ1] at y = 12.80;
+  // projecting cornices carry their own unique PY tops strictly outside the roof footprint -> zero coplanar overlap)
+  const WR_Z0 = -14.00, WR_Z1 = 17.50;
+  put(b, copper, { poly: [[WX0, W_EAVE, WZ0], [WX0, W_EAVE, WZ1], [W_CX, W_RIDGE, WR_Z1], [W_CX, W_RIDGE, WR_Z0]], n: [-1, 1, 0] });
+  put(b, copper, { poly: [[WX1, W_EAVE, WZ1], [WX1, W_EAVE, WZ0], [W_CX, W_RIDGE, WR_Z0], [W_CX, W_RIDGE, WR_Z1]], n: [1, 1, 0] });
+  put(b, copper, { poly: [[WX1, W_EAVE, WZ0], [WX0, W_EAVE, WZ0], [W_CX, W_RIDGE, WR_Z0]], n: [0, 1, -1] });
+  put(b, copper, { poly: [[WX0, W_EAVE, WZ1], [WX1, W_EAVE, WZ1], [W_CX, W_RIDGE, WR_Z1]], n: [0, 1, 1] });
+
+  // Four brick roof chimneys on West Main Wing (summit at u = -14.86, w = +12.66 -> 17.90 m matching 2024 LiDAR)
+  const addChimney = (cx, cz, topY, w = 1.0, d = 1.1) => {
+    const baseY = 14.0;
+    put(b, clinker, [w, topY - baseY - 0.20, d, cx, baseY, cz, SIDES]);
+    put(b, metal, [w + 0.12, 0.20, d + 0.12, cx, topY - 0.20, cz, SIDES | PY | NY]);
+  };
+  addChimney(-14.86, 12.66, PALAC_ARC.top, 1.05, 1.20); // 17.90 m summit
+  addChimney(-14.74, -14.75, 17.20, 1.00, 1.10);
+  addChimney(-15.50, -6.15, 16.50, 0.90, 1.00);
+  addChimney(-15.81, 18.10, 16.60, 0.90, 1.00);
+
+  // --- 2. North Gate Wing (x ∈ [-7.50, +19.75], z ∈ [-25.10, -14.60], eaves 9.20 m, ridge 11.80 m) ---
+  const NX0 = WX1, NX1 = 19.75, NZ0 = -25.10, NZ1 = -14.60;
+  const N_EAVE = 9.20, N_RIDGE = 11.80;
+  // Wall body omits PX (flush into east wing) and PY/NY; west end z ∈ [-25.10, -21.80] projects 3.3 m north of the
+  // west wing so its west wall return and west roof gable are explicitly closed (zero sky gap from NW oblique views).
+  put(b, plaster, [NX1 - NX0, N_EAVE, NZ1 - NZ0, (NX0 + NX1) * 0.5, 0, (NZ0 + NZ1) * 0.5, NZ | PZ]);
+  put(b, plaster, { poly: [[NX0, 0, WZ0], [NX0, 0, NZ0], [NX0, N_EAVE, NZ0], [NX0, N_EAVE, WZ0]], n: [-1, 0, 0] });
+  put(b, plaster, { poly: [[NX0, N_EAVE, NZ1], [NX0, N_EAVE, NZ0], [NX0, N_RIDGE, (NZ0 + NZ1) * 0.5]], n: [-1, 0, 0] });
+
+  const fNorthG = face('z', NZ0, -1);
+  const fSouthG = face('z', NZ1, 1);
+  band(b, clinker, fNorthG, NX0, NX1, 0, 0.65, 0.08, SIDES | PY);
+  band(b, white, fNorthG, NX0, NX1, N_EAVE - 0.40, 0.40, 0.18, SIDES | PY | NY);
+  band(b, clinker, fSouthG, NX0, NX1, 0, 0.65, 0.08, SIDES | PY);
+  band(b, white, fSouthG, NX0, NX1, N_EAVE - 0.40, 0.40, 0.18, SIDES | PY | NY);
+
+  // Monumental North Gate Portal (two giant two-storey white columns + entablature + stepped attic + coat of arms)
+  const GX = 5.50;
+  for (const gx of [GX - 2.90, GX + 2.90]) {
+    put(b, clinker, [1.05, 0.65, 0.95, gx, 0, NZ0 - 0.35, SIDES | PY]);
+    column(b, white, gx, 0.65, NZ0 - 0.35, 7.65, 0.42, 8);
+  }
+  put(b, white, [7.20, 1.15, 1.05, GX, 8.30, NZ0 - 0.35, SIDES | PY | NY]);
+  put(b, white, [6.40, 0.95, 0.70, GX, 9.45, NZ0 - 0.25, SIDES | PY]);
+  // Sculpted white coat-of-arms cartouche atop the gate attic (y = 10.40..11.80 m)
+  put(b, white, [2.80, 0.85, 0.50, GX, 10.40, NZ0 - 0.20, SIDES | PY]);
+  put(b, white, [1.50, 0.55, 0.45, GX, 11.25, NZ0 - 0.20, SIDES | PY]);
+  // Arched dark-wood carriage gate & upper window between the giant columns
+  panel(b, wood, fNorthG, archOutline(3.20, 4.30), GX, 0, 0.03);
+  win(b, M, fNorthG, GX, 5.55, 1.40, 2.05, { trim: white, jambs: true });
+
+  // Flanking north facade windows (2 bays west of gate, 4 bays east with side door + granite steps)
+  windowGrid(b, M, fNorthG, [-4.40, -0.60], [1.40, 5.55], 1.25, 2.25, { trim: white, jambs: true });
+  windowGrid(b, M, fNorthG, [10.80, 13.50, 16.20, 18.40], [5.55], 1.25, 2.25, { trim: white, jambs: true });
+  windowGrid(b, M, fNorthG, [13.50, 16.20, 18.40], [1.40], 1.25, 2.35, { trim: white, jambs: true });
+  // Side door & steps at x = +10.80
+  put(b, granite, [1.90, 0.65, 0.90, 10.80, 0, NZ0 - 0.45, SIDES | PY]);
+  panel(b, wood, fNorthG, rectOutline(1.25, 2.75), 10.80, 0.65, 0.03);
+  // Courtyard (south) facade of north wing
+  windowGrid(b, M, fSouthG, spread(-4.2, 16.5, 6), [1.40, 5.55], 1.25, 2.20, { trim: white, jambs: true });
+
+  // --- 3. East Wing — North Section (x ∈ [+19.75, +28.21], z ∈ [-26.11, -1.80]; 0.24 m window sills reach exact +28.45 / -26.35) ---
+  const EX0 = 19.75, EX1 = 28.21, EZ0 = -26.11, EZ1 = -1.80;
+  const E_CX = (EX0 + EX1) * 0.5; // +23.98
+  put(b, plaster, [EX1 - EX0, N_EAVE, EZ1 - EZ0, E_CX, 0, (EZ0 + EZ1) * 0.5, SIDES]);
+
+  const fEastOut = face('x', EX1, 1);
+  const fEastIn = face('x', EX0, -1);
+  const fEastN = face('z', EZ0, -1);
+  const fEastS = face('z', EZ1, 1);
+  for (const [f, u0, u1] of [[fEastOut, EZ0, EZ1], [fEastIn, NZ1, EZ1], [fEastN, EX0, EX1], [fEastS, EX0, EX1]]) {
+    band(b, clinker, f, u0, u1, 0, 0.65, 0.08, SIDES | PY);
+    band(b, white, f, u0, u1, N_EAVE - 0.40, 0.40, 0.18, SIDES | PY | NY);
+  }
+  addQuoins(fEastOut, EZ0 + 0.45, N_EAVE);
+  addQuoins(fEastN, EX1 - 0.45, N_EAVE);
+  windowGrid(b, M, fEastOut, spread(-23.2, -4.8, 6), [1.40, 5.55], 1.25, 2.20, { trim: white, jambs: true });
+  windowGrid(b, M, fEastIn, spread(-12.2, -4.4, 3), [1.40, 5.55], 1.25, 2.20, { trim: white, jambs: true });
+  windowGrid(b, M, fEastN, [22.2, 26.0], [1.40, 5.55], 1.25, 2.20, { trim: white, jambs: true });
+
+  // Watertight shared-vertex L-mitred copper roofs over North Wing + East-North Wing (all eaves 9.20 m, ridges 11.80 m)
+  const NR_Z = (NZ0 + NZ1) * 0.5; // -19.85
+  const ER_Z1 = -5.50;
+  put(b, copper, { poly: [[NX0, N_EAVE, NZ0], [EX0, N_EAVE, NZ0], [E_CX, N_RIDGE, NR_Z], [NX0, N_RIDGE, NR_Z]], n: [0, 1, -1] });
+  put(b, copper, { poly: [[EX0, N_EAVE, NZ1], [NX0, N_EAVE, NZ1], [NX0, N_RIDGE, NR_Z], [E_CX, N_RIDGE, NR_Z]], n: [0, 1, 1] });
+  put(b, copper, { poly: [[EX1, N_EAVE, EZ0], [EX0, N_EAVE, EZ0], [E_CX, N_RIDGE, NR_Z]], n: [0, 1, -1] });
+  put(b, copper, { poly: [[EX0, N_EAVE, EZ0], [EX0, N_EAVE, NZ0], [E_CX, N_RIDGE, NR_Z]], n: [-1, 1, 0] });
+  put(b, copper, { poly: [[EX1, N_EAVE, EZ1], [EX1, N_EAVE, EZ0], [E_CX, N_RIDGE, NR_Z], [E_CX, N_RIDGE, ER_Z1]], n: [1, 1, 0] });
+  put(b, copper, { poly: [[EX0, N_EAVE, NZ1], [EX0, N_EAVE, EZ1], [E_CX, N_RIDGE, ER_Z1], [E_CX, N_RIDGE, NR_Z]], n: [-1, 1, 0] });
+  put(b, copper, { poly: [[EX0, N_EAVE, EZ1], [EX1, N_EAVE, EZ1], [E_CX, N_RIDGE, ER_Z1]], n: [0, 1, 1] });
+
+  // Two brick chimneys on north wing ridge (y = 11.2..12.6 m / 12.5 m)
+  put(b, clinker, [0.85, 1.40, 0.85, 12.2, 11.2, NR_Z, SIDES | PY]);
+  put(b, clinker, [0.85, 1.30, 0.85, -1.5, 11.2, NR_Z, SIDES | PY]);
+
+  // --- 4. East Wing — South Low Annex (x ∈ [+21.35, +28.21], z ∈ [-1.80, +26.21], eaves 4.00 m, dark-grey M.slate ridge 6.00 m) ---
+  const AX0 = 21.35, AX1 = 28.21, AZ0 = -1.80, AZ1 = 26.21;
+  const A_CX = (AX0 + AX1) * 0.5; // +24.78
+  const A_EAVE = 4.00, A_RIDGE = 6.00;
+  put(b, plaster, [AX1 - AX0, A_EAVE, AZ1 - AZ0, A_CX, 0, (AZ0 + AZ1) * 0.5, PX | NX | PZ]);
+  const fAnnE = face('x', AX1, 1);
+  const fAnnW = face('x', AX0, -1);
+  const fAnnS = face('z', AZ1, 1);
+  for (const [f, u0, u1] of [[fAnnE, AZ0, AZ1], [fAnnW, AZ0, AZ1], [fAnnS, AX0, AX1]]) {
+    band(b, clinker, f, u0, u1, 0, 0.45, 0.06, SIDES | PY);
+    band(b, white, f, u0, u1, A_EAVE - 0.25, 0.25, 0.14, SIDES | PY | NY);
+  }
+  windowGrid(b, M, fAnnE, spread(1.5, 23.0, 6), [1.30], 1.15, 1.65, { trim: white, jambs: true });
+  windowGrid(b, M, fAnnW, [2.0, 6.5, 15.5, 20.0, 23.8], [1.30], 1.15, 1.65, { trim: white, jambs: true });
+  panel(b, wood, fAnnW, rectOutline(2.80, 2.95), 11.0, 0, 0.025);
+  // Dark-grey M.slate hipped roof on South Annex (matching GUGiK orthophoto material boundary at z = -1.80)
+  const AR_Z1 = 23.20;
+  put(b, slate, { poly: [[AX1, A_EAVE, AZ1], [AX1, A_EAVE, AZ0], [A_CX, A_RIDGE, AZ0], [A_CX, A_RIDGE, AR_Z1]], n: [1, 1, 0] });
+  put(b, slate, { poly: [[AX0, A_EAVE, AZ0], [AX0, A_EAVE, AZ1], [A_CX, A_RIDGE, AR_Z1], [A_CX, A_RIDGE, AZ0]], n: [-1, 1, 0] });
+  put(b, slate, { poly: [[AX0, A_EAVE, AZ1], [AX1, A_EAVE, AZ1], [A_CX, A_RIDGE, AR_Z1]], n: [0, 1, 1] });
+
+  emit(obj, b);
+
+  // --- Colliders (tight to rendered solids: avant-corps, stepped entrance, column bases/shafts, slab, 3 railings,
+  //     both north chimneys, 4-band sloped annex roof) ---
+  // West Main Wing walls + projecting avant-corps + 3-band hipped roof + 4 chimneys
+  collider(colliders, WX0, WX1, WZ0, WZ1, W_EAVE);
+  collider(colliders, WX0 - 0.22, WX0, AV_Z0, AV_Z1, W_EAVE);
+  collider(colliders, WX0 + 2.4, WX1 - 2.4, WZ0 + 2.4, WZ1 - 2.4, 13.90);
+  collider(colliders, WX0 + 5.2, WX1 - 5.2, WZ0 + 5.0, WZ1 - 5.0, 15.00);
+  collider(colliders, WX0 + 7.8, WX1 - 7.8, WR_Z0, WR_Z1, W_RIDGE);
+  collider(colliders, -15.45, -14.27, 12.00, 13.32, PALAC_ARC.top);
+  collider(colliders, -15.30, -14.18, -15.35, -14.15, 17.20);
+  collider(colliders, -16.00, -15.00, -6.70, -5.60, 16.50);
+  collider(colliders, -16.30, -15.30, 17.55, 18.65, 16.60);
+  // West entrance stepped granite platform (0..0.38 lower step, 0..0.75 upper platform; walkable atop at y >= 0.75
+  // and beside platform at y = 0)
+  collider(colliders, PT_X0, ST_X, ST_Z0, ST_Z1, 0.38);
+  collider(colliders, ST_X, PT_X1, ST_Z0, ST_Z1, 0.75);
+  // 4 Ionic portico columns: 0.76 m plinths (0..0.75) + tight 0.54 m shafts (0.75..5.10)
+  for (const cz of portColZs) {
+    collider(colliders, -28.43, -27.67, cz - 0.38, cz + 0.38, 0.75);
+    colliders.push({ minX: -28.32, maxX: -27.78, minZ: cz - 0.27, maxZ: cz + 0.27, minY: 0.75, maxY: 5.10 });
+  }
+  // Portico overhead balcony slab (5.10..6.00) + 3 separate thin railing colliders (6.00..7.05; open air between!)
+  colliders.push({ minX: PT_X0, maxX: PT_X1, minZ: PT_Z0, maxZ: PT_Z1, minY: 5.10, maxY: 6.00 });
+  colliders.push({ minX: PT_X0, maxX: PT_X0 + 0.12, minZ: PT_Z0, maxZ: PT_Z1, minY: 6.00, maxY: 7.05 });
+  colliders.push({ minX: PT_X0, maxX: PT_X1, minZ: PT_Z0, maxZ: PT_Z0 + 0.12, minY: 6.00, maxY: 7.05 });
+  colliders.push({ minX: PT_X0, maxX: PT_X1, minZ: PT_Z1 - 0.12, maxZ: PT_Z1, minY: 6.00, maxY: 7.05 });
+  // North Gate Wing walls + 2-band roof + both ridge chimneys + monumental gate columns/attic
+  collider(colliders, NX0, NX1, NZ0, NZ1, N_EAVE);
+  collider(colliders, NX0, NX1, NZ0 + 2.2, NZ1 - 2.2, 10.50);
+  collider(colliders, NX0, NX1, NZ0 + 4.2, NZ1 - 4.2, N_RIDGE);
+  colliders.push({ minX: 11.77, maxX: 12.63, minZ: NR_Z - 0.43, maxZ: NR_Z + 0.43, minY: 11.20, maxY: 12.60 });
+  colliders.push({ minX: -1.93, maxX: -1.07, minZ: NR_Z - 0.43, maxZ: NR_Z + 0.43, minY: 11.20, maxY: 12.50 });
+  collider(colliders, GX - 3.45, GX - 2.35, NZ0 - 0.85, NZ0, 9.45);
+  collider(colliders, GX + 2.35, GX + 3.45, NZ0 - 0.85, NZ0, 9.45);
+  colliders.push({ minX: GX - 3.60, maxX: GX + 3.60, minZ: NZ0 - 0.88, maxZ: NZ0, minY: 8.30, maxY: 11.80 });
+  // East-North Wing walls + 2-band roof
+  collider(colliders, EX0, EX1, EZ0, EZ1, N_EAVE);
+  collider(colliders, EX0 + 1.8, EX1 - 1.8, EZ0 + 2.4, EZ1 - 2.2, 10.50);
+  collider(colliders, EX0 + 3.4, EX1 - 3.4, EZ0 + 5.2, ER_Z1, N_RIDGE);
+  // East-South Low Annex walls + 4-band sloped roof colliders strictly inside the 4.0..6.0 m pitch
+  collider(colliders, AX0, AX1, AZ0, AZ1, A_EAVE);
+  const aHalf = (AX1 - AX0) * 0.5;
+  for (let k = 1; k <= 4; k++) {
+    const yTop = A_EAVE + k * 0.5;
+    const hx = Math.max(0.25, aHalf * (1 - k / 4));
+    const zMax = AZ1 - (AZ1 - AR_Z1) * (k / 4);
+    collider(colliders, A_CX - hx, A_CX + hx, AZ0, zMax, yTop);
+  }
+
+  fitToSite([obj], sSite, colliders, c0, { height: PALAC_ARC.top });
+
+  // Register north carriage-gate approach clearance so procedural street trees shift clear of the portal
+  const cs = Math.cos(sSite.ang), sn = Math.sin(sSite.ang);
+  if (entranceClearances) {
+    const gu = GX, gw = NZ0 - 2.6;
+    entranceClearances.push({
+      cx: obj.position.x + gu * cs + gw * sn,
+      cz: obj.position.z - gu * sn + gw * cs,
+      hx: 4.2, hz: 2.8, cs, sn
+    });
+  }
+
+  // Adjoining southern outbuilding (OSM way/238042132, connected across the 1.87 m SE seam where 2024 LiDAR reads
+  // 2.6–3.7 m and NID describes connected southern outbuildings; appended after fitToSite so the palace keeps exact
+  // scale = 1.000 and site origin). Simple ochre-plaster 1-storey mass (eaves 3.8 m) with dark-grey M.slate hipped
+  // roof (5.4 m, matching 2024 LiDAR p50 4.52 m / p90 5.20 m) and a 3.2 m masonry connector wall flush to the annex.
+  {
+    const out = new THREE.Group();
+    out.userData.outbuilding = true;
+    const bo = parts(0.20);
+    const OX0 = 0.95, OX1 = 19.55, OZ0 = 26.40, OZ1 = 35.90;
+    const O_CX = (OX0 + OX1) * 0.5, O_CZ = (OZ0 + OZ1) * 0.5;
+    const O_EAVE = 3.80, O_RIDGE = 5.40;
+    put(bo, plaster, [OX1 - OX0, O_EAVE, OZ1 - OZ0, O_CX, 0, O_CZ, SIDES]);
+    // Dark-grey hipped roof matching GUGiK orthophoto
+    const OR_X0 = OX0 + 4.5, OR_X1 = OX1 - 4.5;
+    put(bo, slate, { poly: [[OX0, O_EAVE, OZ0], [OX1, O_EAVE, OZ0], [OR_X1, O_RIDGE, O_CZ], [OR_X0, O_RIDGE, O_CZ]], n: [0, 1, -1] });
+    put(bo, slate, { poly: [[OX1, O_EAVE, OZ1], [OX0, O_EAVE, OZ1], [OR_X0, O_RIDGE, O_CZ], [OR_X1, O_RIDGE, O_CZ]], n: [0, 1, 1] });
+    put(bo, slate, { poly: [[OX0, O_EAVE, OZ1], [OX0, O_EAVE, OZ0], [OR_X0, O_RIDGE, O_CZ]], n: [-1, 1, 0] });
+    put(bo, slate, { poly: [[OX1, O_EAVE, OZ0], [OX1, O_EAVE, OZ1], [OR_X1, O_RIDGE, O_CZ]], n: [1, 1, 0] });
+    // 1.87 m masonry connector wall spanning from outbuilding NE corner (19.55, 26.40) flush to palace annex (21.35, 25.80)
+    put(bo, plaster, [AX0 - OX1, 3.20, 0.65, (OX1 + AX0) * 0.5, 0, 26.10, SIDES | PY]);
+    emit(out, bo);
+    obj.add(out);
+
+    const pushOutObb = (x0, x1, z0, z1, maxY) => {
+      const u = (x0 + x1) * 0.5, w = (z0 + z1) * 0.5;
+      const cx = obj.position.x + u * cs + w * sn;
+      const cz = obj.position.z - u * sn + w * cs;
+      const hx = (x1 - x0) * 0.5, hz = (z1 - z0) * 0.5;
+      const ex = Math.abs(cs) * hx + Math.abs(sn) * hz;
+      const ez = Math.abs(sn) * hx + Math.abs(cs) * hz;
+      colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, maxY, obb: { cx, cz, hx, hz, cs, sn } });
+    };
+    pushOutObb(OX0, OX1, OZ0, OZ1, O_EAVE);
+    pushOutObb(OX0 + 2.4, OX1 - 2.4, OZ0 + 2.2, OZ1 - 2.2, 4.60);
+    pushOutObb(OR_X0, OR_X1, O_CZ - 1.2, O_CZ + 1.2, O_RIDGE);
+    pushOutObb(OX1, AX0, 25.77, 26.43, 3.20);
+  }
+
+  group.add(obj);
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// Psałteria (ul. Ostrów Tumski 9, way/50350284): early-16th-century (1518, Bp. Jan Lubrański) late-Gothic brick house
+// of the cathedral psalmists, rebuilt 1948 and restored 2016. Today's building has NO open ground-floor arcade: it is
+// a 3-storey rectangular house (11.1 × 26.5 m) in warm buff/tan weathered brickwork (M.sandstone, clearly distinct
+// from the terracotta M.tileRed roof, with M.brick window arches/hoods and blendes matching 2018–2019 photos), a
+// pointed-arch east Gothic portal and pointed central windows facing Kościół NMP in Summo / Cathedral, two 4-tier
+// stepped Gothic gables (21.1 m masonry + 21.4 m weathervane finials) and two crenellated ridge chimneys (21.4/21.2 m).
+// Exact local footprint: x ∈ [-5.55, +5.55] (+x = ENE), z ∈ [-13.25, +13.25] (-z = NNW).
+// -------------------------------------------------------------------------------------------------------------------
+function buildPsalteria(group, colliders, M) {
+  const sSite = site('Psałteria');
+  if (!sSite) return;
+  const obj = new THREE.Group();
+  const c0 = colliders.length;
+  const b = parts(0.40);
+
+  // Warm buff/tan weathered brickwork distinct from the red clay-tile roof (matching 2018/2019 Wikimedia Commons photos)
+  const wallBrick = M.sandstone;
+  const trimBrick = M.brick;
+  const tile = M.tileRed;
+  const wood = M.wood;
+  const metal = M.darkMetal;
+
+  const X0 = -5.50, X1 = 5.50; // 11.00 m walls (roof eaves overhang 5 cm to ±5.55 -> exact w = 11.10 m)
+  const Z0 = -13.25, Z1 = 13.25; // exact d = 26.50 m
+  const EAVE = 12.00;
+  const RIDGE = 20.00;
+  const GT = 0.45; // gable wall thickness (z ∈ [-13.25, -12.80] and [+12.80, +13.25])
+
+  // Main 3-storey rectangular brick body (omits PY/NY so zero coplanar overlap with roof & gables)
+  put(b, wallBrick, [X1 - X0, EAVE, Z1 - Z0, 0, 0, 0, SIDES]);
+
+  const fEast = face('x', X1, 1); // ENE facing Kościół NMP & Cathedral
+  const fWest = face('x', X0, -1); // WSW facing Warta
+  const fNorth = face('z', Z0, -1);
+  const fSouth = face('z', Z1, 1);
+
+  // Subtle brick plinth & eave string course
+  for (const [f, u0, u1] of [[fEast, Z0, Z1], [fWest, Z0, Z1], [fNorth, X0, X1], [fSouth, X0, X1]]) {
+    band(b, trimBrick, f, u0, u1, 0, 0.70, 0.05, SIDES | PY);
+  }
+  band(b, trimBrick, fEast, Z0, Z1, EAVE - 0.25, 0.25, 0.08, SIDES | NY);
+  band(b, trimBrick, fWest, Z0, Z1, EAVE - 0.25, 0.25, 0.08, SIDES | NY);
+
+  // East long facade (7 bays): central pointed Gothic portal + pointed windows on 2nd/3rd floors, 3+3 rectangular bays
+  const sideZs = [-10.20, -6.80, -3.40, 3.40, 6.80, 10.20];
+  panel(b, trimBrick, fEast, pointOutline(2.15, 3.80), 0, 0, 0.015);
+  panel(b, wood, fEast, pointOutline(1.65, 3.35), 0, 0, 0.03);
+  win(b, M, fEast, 0, 4.70, 1.25, 2.55, { shape: 'point', trim: trimBrick, sill: true });
+  win(b, M, fEast, 0, 8.55, 1.25, 2.50, { shape: 'point', trim: trimBrick, sill: true });
+  windowGrid(b, M, fEast, sideZs, [1.20, 5.00, 8.80], 1.15, 2.15, { trim: trimBrick, sill: true, hood: true });
+
+  // West long facade (7 rectangular window bays across 3 storeys)
+  windowGrid(b, M, fWest, [-10.20, -6.80, -3.40, 0, 3.40, 6.80, 10.20], [1.20, 5.00, 8.80], 1.15, 2.15, { trim: trimBrick, sill: true, hood: true });
+
+  // Short NNW & SSE end walls below gables (2 ground windows + 2 outer upper windows flanking blind central panels)
+  for (const f of [fNorth, fSouth]) {
+    windowGrid(b, M, f, [-2.25, 1.95], [1.20], 1.20, 2.20, { trim: trimBrick, sill: true, hood: true });
+    windowGrid(b, M, f, [-3.35, 3.35], [5.00, 8.80], 1.20, 2.15, { trim: trimBrick, sill: true, hood: true });
+    for (const vy of [5.00, 8.80]) {
+      panel(b, trimBrick, f, rectOutline(1.25, 2.15), 0, vy, 0.03);
+    }
+    band(b, trimBrick, f, X0, X1, EAVE - 0.22, 0.22, 0.08, SIDES | PY | NY);
+  }
+
+  // Steep red clay-tile gabled roof (eaves x = ±5.55 at y = 12.00, ridge x = 0 at y = 20.00, z ∈ [-12.80, +12.80])
+  const RZ0 = Z0 + GT, RZ1 = Z1 - GT;
+  const EX = 5.55;
+  put(b, tile, { poly: [[EX, EAVE, RZ1], [EX, EAVE, RZ0], [0, RIDGE, RZ0], [0, RIDGE, RZ1]], n: [8, 5.55, 0] });
+  put(b, tile, { poly: [[-EX, EAVE, RZ0], [-EX, EAVE, RZ1], [0, RIDGE, RZ1], [0, RIDGE, RZ0]], n: [-8, 5.55, 0] });
+  // Closed 5 cm eave soffits (NY) so looking up from street level shows zero gap
+  put(b, wallBrick, [0.05, 0.04, RZ1 - RZ0, X1 + 0.025, EAVE - 0.04, 0, PX | NY]);
+  put(b, wallBrick, [0.05, 0.04, RZ1 - RZ0, X0 - 0.025, EAVE - 0.04, 0, NX | NY]);
+
+  // Two 4-tier stepped Gothic brick gables (z ∈ [-13.25, -12.80] and [+12.80, +13.25]) with blind arches & pinnacles
+  const pinnacleSpecs = [[5.15, 15.20, 0.75], [3.65, 17.60, 0.70], [2.15, 19.70, 0.65], [0.85, 20.45, 0.45]];
+  const addSteppedGable = (sg) => {
+    const zc = sg * (Z1 - GT * 0.5); // ±13.025
+    const fOut = face('z', sg * Z1, sg);
+    const tiers = [
+      [11.00, 12.00, 15.20],
+      [8.00, 15.20, 17.60],
+      [5.00, 17.60, 19.70],
+      [2.20, 19.70, 20.45],
+      [0.90, 20.45, 21.10]
+    ];
+    for (const [tw, y0, y1] of tiers) {
+      put(b, wallBrick, [tw, y1 - y0, GT, 0, y0, zc, SIDES | PY]);
+    }
+    for (const [px, py, ph] of pinnacleSpecs) {
+      for (const sx of [-1, 1]) {
+        put(b, wallBrick, [0.55, ph, GT, sx * px, py, zc, SIDES | PY]);
+      }
+    }
+    for (const bx of [-3.75, -1.25, 1.25, 3.75]) {
+      panel(b, trimBrick, fOut, pointOutline(1.70, 2.55), bx, 12.35, 0.03);
+    }
+    win(b, M, fOut, -1.25, 12.60, 0.65, 1.05, { shape: 'arch', trim: trimBrick, sill: false });
+    win(b, M, fOut, 1.25, 12.60, 0.65, 1.05, { shape: 'arch', trim: trimBrick, sill: false });
+    for (const bx of [-2.40, 0, 2.40]) {
+      panel(b, trimBrick, fOut, pointOutline(1.60, 1.85), bx, 15.45, 0.03);
+    }
+    for (const bx of [-1.15, 1.15]) {
+      panel(b, trimBrick, fOut, pointOutline(1.45, 1.55), bx, 17.85, 0.03);
+    }
+    // Iron weathervane finial atop gable peak (y = 21.10..21.40 m)
+    put(b, metal, [0.06, 0.30, 0.06, 0, 21.10, zc, SIDES | PY]);
+    put(b, metal, [0.55, 0.06, 0.05, 0, 21.28, zc, SIDES | PY | NY]);
+  };
+  addSteppedGable(-1);
+  addSteppedGable(1);
+
+  // Two tall brick ridge chimneys (matching 2024 LiDAR peaks 21.44 m at w = -5.46 & 21.23 m at w = +7.65)
+  const addRidgeChimney = (cx, cz, topY) => {
+    const baseY = 18.60;
+    put(b, wallBrick, [0.90, topY - baseY - 0.35, 1.50, cx, baseY, cz, SIDES]);
+    put(b, trimBrick, [0.98, 0.35, 1.58, cx, topY - 0.35, cz, SIDES | PY | NY]);
+  };
+  addRidgeChimney(0.10, -5.45, PSALTERIA.top); // 21.40 m summit
+  addRidgeChimney(-0.35, 7.65, 21.20);
+
+  emit(obj, b);
+
+  // --- Colliders (3-storey body, 8 fine 1 m roof bands, stepped gable tiers + all 8 pinnacles + separate 21.10..21.40
+  //     finial, and 2 ridge chimneys) ---
+  collider(colliders, X0, X1, Z0, Z1, EAVE);
+  for (let k = 1; k <= 8; k++) {
+    const yTop = EAVE + k;
+    const hx = Math.max(0.18, EX * (1 - k / 8));
+    collider(colliders, -hx, hx, RZ0, RZ1, yTop);
+  }
+  for (const sg of [-1, 1]) {
+    const gz0 = sg < 0 ? Z0 : Z1 - GT;
+    const gz1 = sg < 0 ? Z0 + GT : Z1;
+    collider(colliders, -5.50, 5.50, gz0, gz1, 15.20);
+    collider(colliders, -4.00, 4.00, gz0, gz1, 17.60);
+    collider(colliders, -2.50, 2.50, gz0, gz1, 19.70);
+    collider(colliders, -1.10, 1.10, gz0, gz1, 20.45);
+    collider(colliders, -0.45, 0.45, gz0, gz1, 21.10);
+    for (const [px, py, ph] of pinnacleSpecs) {
+      for (const sx of [-1, 1]) {
+        colliders.push({ minX: sx * px - 0.275, maxX: sx * px + 0.275, minZ: gz0, maxZ: gz1, minY: py, maxY: py + ph });
+      }
+    }
+    // Separate thin weathervane finial collider above 21.10 m masonry
+    colliders.push({ minX: -0.275, maxX: 0.275, minZ: gz0 + 0.18, maxZ: gz1 - 0.18, minY: 21.10, maxY: PSALTERIA.top });
+  }
+  collider(colliders, -0.39, 0.59, -6.24, -4.66, PSALTERIA.top);
+  collider(colliders, -0.84, 0.14, 6.86, 8.44, 21.20);
+
+  fitToSite([obj], sSite, colliders, c0, { height: PSALTERIA.top });
+  group.add(obj);
+}
+
+function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
   buildRaczynski(group, colliders, M);
@@ -3150,6 +3659,8 @@ function buildHistoricLandmarks({ group, colliders, M }) {
   buildSwMarcin(group, colliders, M);
   buildNowaSynagoga(group, colliders, M);
   buildSwJozef(group, colliders, M);
+  buildPalacArcybiskupi(group, colliders, M, entranceClearances);
+  buildPsalteria(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

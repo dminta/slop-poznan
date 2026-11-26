@@ -23,8 +23,9 @@ function buildLandmarks(scene) {
   const dynamic = new THREE.Group();
   dynamic.name = 'LandmarksDynamic';
   const colliders = [];
+  const entranceClearances = [];
   const M = createLandmarkMaterials();
-  const ctx = { group, dynamic, colliders, M };
+  const ctx = { group, dynamic, colliders, entranceClearances, M };
 
   const updates = [
     buildRynekLandmarks(ctx),
@@ -59,7 +60,7 @@ function buildLandmarks(scene) {
   const update = (dt, elapsed, presetId) => {
     for (const u of updates) u(dt, elapsed, presetId);
   };
-  return { group, colliders, update };
+  return { group, colliders, entranceClearances, update };
 }
 
 export { buildLandmarks };

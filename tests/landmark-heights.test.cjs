@@ -1702,3 +1702,381 @@ test('Bazylika św. Józefa: 2024 LiDAR heights (31.2 m cross, 26.9 m ridge, no 
     }
   }
 });
+
+test('Pałac Arcybiskupi: 2024 LiDAR heights (17.9 m chimney, 16.0 m main ridge, 11.8 m north/east, 6.0 m annex), scale 1.000, open portico & courtyard OBB colliders, unique roofs, closed joints', () => {
+  const historicSource = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const historic = loadModule(historicSource, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console }
+  });
+  const controllersSource = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const ctrlMatch = controllersSource.match(/function buildingContact[\s\S]*?\n\}/);
+  assert.ok(ctrlMatch, 'buildingContact helper found in js/controllers.js');
+  const buildingContact = new Function(`${ctrlMatch[0]}; return buildingContact;`)();
+
+  const group = new THREE.Group();
+  const colliders = [];
+  historic.buildHistoricLandmarks({ group, colliders, M });
+
+  const s = LANDMARK_SITES['Pałac Arcybiskupi'];
+  assert.ok(s, 'Pałac Arcybiskupi exists in LANDMARK_SITES');
+  assert.equal(s.h, 17.9, 'Pałac Arcybiskupi curated height is 17.9 m');
+
+  const pin = cityConfig.CITY_LANDMARKS.find((p) => p.id === 'palacarcybiskupi');
+  assert.ok(pin && pin.name === 'Pałac Arcybiskupi' && pin.district === 'Ostrów Tumski', 'CITY_LANDMARKS contains Polish pin for Pałac Arcybiskupi');
+
+  const lm = findBySite(group, 'Pałac Arcybiskupi');
+  lm.updateMatrixWorld(true);
+
+  lm.traverse((n) => {
+    if (n === lm) return;
+    assert.ok(Math.abs(n.rotation.x) < 1e-6 && Math.abs(n.rotation.y) < 1e-6 && Math.abs(n.rotation.z) < 1e-6,
+      'Pałac Arcybiskupi child meshes must have zero local rotation');
+    assert.ok(Math.abs(n.position.x) < 1e-6 && Math.abs(n.position.y) < 1e-6 && Math.abs(n.position.z) < 1e-6,
+      'Pałac Arcybiskupi child meshes must sit at local origin');
+  });
+  assert.ok(Math.hypot(lm.position.x - s.x, lm.position.z - s.z) < 0.05,
+    `Pałac Arcybiskupi fitted origin (${lm.position.x.toFixed(2)}, ${lm.position.z.toFixed(2)}) must match site (${s.x}, ${s.z})`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 1e-3 && Math.abs(lm.scale.y - 1) < 1e-3 && Math.abs(lm.scale.z - 1) < 1e-3,
+    `Pałac Arcybiskupi runtime scale (${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)}) must be 1.000`);
+
+  const box = new THREE.Box3().setFromObject(lm);
+  assert.ok(Math.abs(box.max.y - 17.9) < 0.05, `Pałac Arcybiskupi chimney summit ${box.max.y.toFixed(2)} m must be 17.9 m`);
+
+  const siteColls = colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5;
+    const cz = (c.minZ + c.maxZ) * 0.5;
+    return Math.hypot(cx - s.x, cz - s.z) < 50;
+  });
+  assert.ok(siteColls.length >= 20 && siteColls.every((c) => c.obb), 'all Pałac Arcybiskupi colliders are turned OBBs');
+
+  const invRoot = lm.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-4) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((x, y) => x.t - y.t);
+    return hits;
+  };
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(lm.position.x + u * cs + w * sn, y, lm.position.z - u * sn + w * cs);
+  const R = 0.48;
+  const walker = { radius: R, extX: R, extZ: R, bottom: 0, top: 1.9 };
+  const contact = { nx: 0, nz: 0, depth: 0 };
+  const blockedAt = (u, y, w) => {
+    const p = toWorld(u, w, y);
+    return siteColls.some((c) => buildingContact(c, p.x, y, p.z, walker, contact));
+  };
+
+  // Ray-hit derived both-sides boundary probes (R ± 0.04 m)
+  for (const ep of [
+    { o: [-35, 1.5, -12], d: [1, 0, 0], label: 'West main wing outer facade (w=-12)' },
+    { o: [-35, 1.2, 14], d: [1, 0, 0], label: 'West main wing south flank (w=14)' },
+    { o: [-16, 1.2, -30], d: [0, 0, 1], label: 'West main wing north end (u=-16)' },
+    { o: [-16, 1.2, 34], d: [0, 0, -1], label: 'West main wing south end (u=-16)' },
+    { o: [-2, 1.2, -34], d: [0, 0, 1], label: 'North gate wing outer facade (u=-2)' },
+    { o: [36, 1.2, -14], d: [-1, 0, 0], label: 'East-north wing outer facade (w=-14)' },
+    { o: [36, 1.0, 12], d: [-1, 0, 0], label: 'East-south annex outer facade (w=12)' },
+    { o: [5, 1.2, 5], d: [-1, 0, 0], label: 'Courtyard west wing inner wall (w=5)' },
+    { o: [5, 1.2, 5], d: [0, 0, -1], label: 'Courtyard north wing inner wall (u=5)' },
+    { o: [5, 1.0, 12], d: [1, 0, 0], label: 'Courtyard east-south annex inner wall (w=12)' }
+  ]) {
+    const orig = new THREE.Vector3(...ep.o);
+    const dir = new THREE.Vector3(...ep.d).normalize();
+    const hits = rayHits(localTris, orig, dir);
+    assert.ok(hits.length > 0, `${ep.label}: ray must hit visible surface`);
+    const hitPt = orig.clone().addScaledVector(dir, hits[0].t);
+    const freePt = hitPt.clone().addScaledVector(dir, -(R + 0.04));
+    const blkPt = hitPt.clone().addScaledVector(dir, -(R - 0.04));
+    assert.equal(blockedAt(freePt.x, ep.o[1], freePt.z), false, `${ep.label}: FREE at R+0.04m`);
+    assert.equal(blockedAt(blkPt.x, ep.o[1], blkPt.z), true, `${ep.label}: BLOCKED at R-0.04m`);
+  }
+
+  // Height-band, open portico canopy, stepped platform, column shafts, railings, north chimneys, annex slope, outbuilding & courtyard probes
+  for (const [u, y, w, expected, label] of [
+    [-27.10, 0.40, 2.77, true, 'Inside visible 0.75 m granite entrance platform'],
+    [-27.10, 0.80, 2.77, false, 'Walkable space atop entrance platform under 5.10 m Ionic portico canopy'],
+    [-27.10, 0.20, 0.30, false, 'Walkable ground under portico beside entrance platform'],
+    [-26.56, 1.20, 2.77, true, 'West projecting avant-corps wall at u=-26.12'],
+    [-28.05, 1.00, 1.50, true, 'West portico Ionic column shaft'],
+    [-28.84, 2.00, 1.50, false, 'Air 0.52 m outside visible octagonal column shaft at y=2.0'],
+    [-27.10, 5.50, 2.77, true, 'West portico overhead balcony slab (5.10..6.00 m)'],
+    [-27.10, 6.10, 2.77, false, 'Open air between portico balcony railings (y=6.10 m)'],
+    [-28.40, 6.50, 2.77, true, 'West portico balcony railing'],
+    [12.20, 12.30, -19.85, true, 'North wing east ridge chimney'],
+    [-1.50, 12.20, -19.85, true, 'North wing west ridge chimney'],
+    [26.15, 5.90, 10.00, false, 'Air clearing east-south annex sloped roof'],
+    [24.78, 5.50, 10.00, true, 'Inside east-south annex roof ridge band'],
+    [5.0, 1.0, 5.0, false, 'Open central courtyard'],
+    [25.0, 6.5, 10.0, false, 'Air above 6.0 m east-south annex roof'],
+    [25.0, 2.0, 10.0, true, 'Inside east-south annex'],
+    [5.0, 12.5, -19.85, false, 'Air above 11.8 m north wing ridge'],
+    [-14.86, 17.5, 12.66, true, 'Main wing summit chimney (17.9 m)'],
+    [-14.86, 18.2, 12.66, false, 'Air above 17.9 m chimney summit'],
+    [-24.5, 15.0, 0.0, false, 'Air outside hipped main copper roof slope'],
+    [10.0, 2.0, 31.0, true, 'Adjoining southern outbuilding (way/238042132)'],
+    [20.4, 2.0, 26.1, true, 'Masonry connector wall between annex and southern outbuilding'],
+    [10.0, 6.0, 31.0, false, 'Air above 5.4 m southern outbuilding roof']
+  ]) {
+    assert.equal(blockedAt(u, y, w), expected, `${label} at (${u}, ${y}, ${w}) must be ${expected ? 'BLOCKED' : 'FREE'}`);
+  }
+
+  // Downward front-face ray uniqueness probes (zero coplanar z-fighting, closed cornice tops & dark-grey annex roof)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [-21.0, 0.0, 14.0, 15.0, M.copper, 'West wing west copper slope'],
+    [-12.0, 0.0, 14.0, 15.0, M.copper, 'West wing east copper slope'],
+    [-26.28, 2.66, 12.78, 12.82, M.plasterWhite, 'West avant-corps closed cornice crown'],
+    [28.30, -13.0, 9.18, 9.22, M.plasterWhite, 'East-north wing closed cornice crown'],
+    [-27.1, 2.77, 5.98, 6.02, M.plasterWhite, 'West portico balcony deck'],
+    [5.0, -22.5, 10.2, 11.0, M.copper, 'North wing north copper slope'],
+    [24.0, -12.0, 11.6, 11.9, M.copper, 'East-north wing ridge'],
+    [25.00, 10.0, 5.7, 6.0, M.slate, 'East-south annex dark-grey slate slope'],
+    [10.0, 32.0, 5.0, 5.4, M.slate, 'Southern outbuilding dark-grey slate slope']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 30, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 30 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+  // Horizontal uniqueness probe on granite entrance step at (-30, 0.25, 2.66): exactly one face at x = -28.45 (t = 1.55 m)
+  {
+    const hits = rayHits(localTris, new THREE.Vector3(-30, 0.25, 2.66), new THREE.Vector3(1, 0, 0));
+    assert.ok(hits.length > 0, 'Granite entrance step horizontal ray must hit');
+    assert.ok(Math.abs(hits[0].t - 1.55) < 0.02, `Step hit at t=${hits[0].t.toFixed(3)} expected 1.55`);
+    assert.equal(hits[0].mat, M.granite, 'Step nearest hit must be granite');
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `Coplanar step faces detected (gap ${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Grazing 3D ray probes at eave & wing joints
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.35) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  const camNW = toWorld(-45, -40, 2.0);
+  for (const w of [-12, 12]) {
+    assertJointClosed(camNW, toWorld(-26.14, w, 12.6), `West wing eave at w=${w}`);
+  }
+  assertJointClosed(camNW, toWorld(-26.36, 2.8, 12.6), 'West avant-corps eave at w=2.8');
+  // Closed west return wall & gable where North Gate Wing projects north of West Main Wing (u = -7.50, w ∈ [-25.10, -21.80])
+  const camNWClose = toWorld(-18, -42, 6.0);
+  assertJointClosed(camNWClose, toWorld(-7.50, -23.5, 5.0), 'North wing projecting west return wall');
+  assertJointClosed(camNWClose, toWorld(-7.50, -23.5, 9.6), 'North wing projecting west roof gable');
+  const camNE = toWorld(5, -42, 2.0);
+  for (const u of [-2, 12]) {
+    assertJointClosed(camNE, toWorld(u, -25.28, 9.0), `North wing eave at u=${u}`);
+  }
+  assertJointClosed(camNE, toWorld(24, -26.29, 9.0), 'East-north wing eave at u=24');
+});
+
+test('Psałteria: 2024 LiDAR heights (21.4 m chimneys/finial, 21.1 m stepped gables, 20.0 m ridge, 12.0 m eaves), scale 1.000, OBB colliders, unique roofs, closed joints', () => {
+  const historicSource = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const historic = loadModule(historicSource, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console }
+  });
+  const controllersSource = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const ctrlMatch = controllersSource.match(/function buildingContact[\s\S]*?\n\}/);
+  assert.ok(ctrlMatch, 'buildingContact helper found in js/controllers.js');
+  const buildingContact = new Function(`${ctrlMatch[0]}; return buildingContact;`)();
+
+  const group = new THREE.Group();
+  const colliders = [];
+  historic.buildHistoricLandmarks({ group, colliders, M });
+
+  const s = LANDMARK_SITES['Psałteria'];
+  assert.ok(s, 'Psałteria exists in LANDMARK_SITES');
+  assert.equal(s.h, 21.4, 'Psałteria curated height is 21.4 m');
+
+  const pin = cityConfig.CITY_LANDMARKS.find((p) => p.id === 'psalteria');
+  assert.ok(pin && pin.name === 'Psałteria' && pin.district === 'Ostrów Tumski', 'CITY_LANDMARKS contains Polish pin for Psałteria');
+
+  const lm = findBySite(group, 'Psałteria');
+  lm.updateMatrixWorld(true);
+
+  lm.traverse((n) => {
+    if (n === lm) return;
+    assert.ok(Math.abs(n.rotation.x) < 1e-6 && Math.abs(n.rotation.y) < 1e-6 && Math.abs(n.rotation.z) < 1e-6,
+      'Psałteria child meshes must have zero local rotation');
+    assert.ok(Math.abs(n.position.x) < 1e-6 && Math.abs(n.position.y) < 1e-6 && Math.abs(n.position.z) < 1e-6,
+      'Psałteria child meshes must sit at local origin');
+  });
+  assert.ok(Math.hypot(lm.position.x - s.x, lm.position.z - s.z) < 0.05,
+    `Psałteria fitted origin (${lm.position.x.toFixed(2)}, ${lm.position.z.toFixed(2)}) must match site (${s.x}, ${s.z})`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 1e-3 && Math.abs(lm.scale.y - 1) < 1e-3 && Math.abs(lm.scale.z - 1) < 1e-3,
+    `Psałteria runtime scale (${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)}) must be 1.000`);
+
+  const box = new THREE.Box3().setFromObject(lm);
+  assert.ok(Math.abs(box.max.y - 21.4) < 0.05, `Psałteria summit ${box.max.y.toFixed(2)} m must be 21.4 m`);
+
+  const siteColls = colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5;
+    const cz = (c.minZ + c.maxZ) * 0.5;
+    return Math.hypot(cx - s.x, cz - s.z) < 25;
+  });
+  assert.ok(siteColls.length >= 16 && siteColls.every((c) => c.obb), 'all Psałteria colliders are turned OBBs');
+
+  const invRoot = lm.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-4) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((x, y) => x.t - y.t);
+    return hits;
+  };
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(lm.position.x + u * cs + w * sn, y, lm.position.z - u * sn + w * cs);
+  const R = 0.48;
+  const walker = { radius: R, extX: R, extZ: R, bottom: 0, top: 1.9 };
+  const contact = { nx: 0, nz: 0, depth: 0 };
+  const blockedAt = (u, y, w) => {
+    const p = toWorld(u, w, y);
+    return siteColls.some((c) => buildingContact(c, p.x, y, p.z, walker, contact));
+  };
+
+  for (const ep of [
+    { o: [15, 1.5, 0], d: [-1, 0, 0], label: 'East Gothic portal facade (w=0)' },
+    { o: [15, 1.5, 6.8], d: [-1, 0, 0], label: 'East facade south bays (w=6.8)' },
+    { o: [-15, 1.5, 0], d: [1, 0, 0], label: 'West facade (w=0)' },
+    { o: [0, 1.5, -22], d: [0, 0, 1], label: 'North gable end wall (u=0)' },
+    { o: [0, 1.5, 22], d: [0, 0, -1], label: 'South gable end wall (u=0)' }
+  ]) {
+    const orig = new THREE.Vector3(...ep.o);
+    const dir = new THREE.Vector3(...ep.d).normalize();
+    const hits = rayHits(localTris, orig, dir);
+    assert.ok(hits.length > 0, `${ep.label}: ray must hit visible surface`);
+    const hitPt = orig.clone().addScaledVector(dir, hits[0].t);
+    const freePt = hitPt.clone().addScaledVector(dir, -(R + 0.04));
+    const blkPt = hitPt.clone().addScaledVector(dir, -(R - 0.04));
+    assert.equal(blockedAt(freePt.x, ep.o[1], freePt.z), false, `${ep.label}: FREE at R+0.04m`);
+    assert.equal(blockedAt(blkPt.x, ep.o[1], blkPt.z), true, `${ep.label}: BLOCKED at R-0.04m`);
+  }
+
+  for (const [u, y, w, expected, label] of [
+    [3.85, 13.90, 0, true, 'Inside steep red-tile roof slope (surface at 14.45 m)'],
+    [4.80, 15.00, 0, false, 'Air outside steep red-tile roof slope'],
+    [1.0, 16.0, 0, true, 'Inside steep red-tile roof'],
+    [5.15, 15.40, 13.025, true, 'South stepped gable outer brick pinnacle'],
+    [3.65, 17.90, -13.025, true, 'North stepped gable tier 2 brick pinnacle'],
+    [0.83, 21.20, 13.025, false, 'Air above 21.10 m gable masonry clear of thin finial'],
+    [0.0, 21.20, 13.025, true, 'South gable weathervane finial at y=21.20'],
+    [0.10, 20.8, -5.45, true, 'North ridge chimney (21.4 m)'],
+    [0.10, 21.8, -5.45, false, 'Air above 21.4 m north chimney'],
+    [1.20, 20.8, -5.45, false, 'Air beside north ridge chimney'],
+    [0, 20.8, 13.02, true, 'South stepped gable apex'],
+    [3.5, 20.0, 13.02, false, 'Air beside upper stepped gable']
+  ]) {
+    assert.equal(blockedAt(u, y, w), expected, `${label} at (${u}, ${y}, ${w}) must be ${expected ? 'BLOCKED' : 'FREE'}`);
+  }
+
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [2.75, 0, 15.8, 16.2, M.tileRed, 'East steep red-tile roof slope'],
+    [-2.75, 0, 15.8, 16.2, M.tileRed, 'West steep red-tile roof slope'],
+    [0.25, -5.30, 21.38, 21.42, M.brick, 'North ridge chimney cap'],
+    [-0.20, 7.80, 21.18, 21.22, M.brick, 'South ridge chimney cap'],
+    [4.5, 13.08, 15.18, 15.22, M.sandstone, 'South stepped gable tier 1 shoulder (buff/tan masonry)']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 30, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 30 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.25) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  const camSE = toWorld(22, 22, 2.0);
+  for (const w of [-6, 0, 6]) {
+    assertJointClosed(camSE, toWorld(5.52, w, 11.9), `East eave joint at w=${w}`);
+  }
+  const camE = toWorld(22, 0, 12.0);
+  assertJointClosed(camE, toWorld(2.5, 12.78, 16.3), 'South gable-to-roof joint');
+});

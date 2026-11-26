@@ -405,7 +405,7 @@ function createWalkSignalMaterial(clock, isAvenue, figureTex, stateTexture) {
 }
 
 function buildStreetDetails(scene, opts = {}) {
-  const { buildingColliders = [], grid, propColliders = grid?.propColliders, layoutTramInfrastructure = null } = opts;
+  const { buildingColliders = [], grid, propColliders = grid?.propColliders, layoutTramInfrastructure = null, entranceClearances = [] } = opts;
   const group = new THREE.Group();
   group.name = 'StreetDetails';
 
@@ -2298,6 +2298,15 @@ function buildStreetDetails(scene, opts = {}) {
     }
   }
 
+  const clearOfEntrances = (x, z, r = 0.5) => {
+    for (let i = 0; i < entranceClearances.length; i++) {
+      const e = entranceClearances[i];
+      const ox = x - e.cx, oz = z - e.cz;
+      const lx = ox * e.cs - oz * e.sn, lz = ox * e.sn + oz * e.cs;
+      if (Math.abs(lx) < e.hx + r && Math.abs(lz) < e.hz + r) return false;
+    }
+    return true;
+  };
   const streetTreeCandidates = [];
   const TREE_SP = 15;
   for (const edge of curbEdges) {
@@ -2324,6 +2333,7 @@ function buildStreetDetails(scene, opts = {}) {
       const squeeze = narrow ? 0.7 : 0.82;
 
       if (!onSidewalk(x, z) || inPlaza(x, z, 1.5) || !isClearOfPoles(x, z, 2.2) ||
+          !clearOfEntrances(x, z, 0.4 * scale) ||
           satelliteClearance(x, z, SATELLITE_KEEP) < SATELLITE_KEEP ||
           nearOsmTree(x, z) || !clearOfRails(x, z, 0.4 * scale, streetTreeShape(x, z, scale, species, acrossX, squeeze))) continue;
 
@@ -2335,6 +2345,7 @@ function buildStreetDetails(scene, opts = {}) {
           const sx = p0.x + dx * su + inx * inset;
           const sz = p0.z + dz * su + inz * inset;
           if (!onSidewalk(sx, sz) || inPlaza(sx, sz, 1.5) || !isClearOfPoles(sx, sz, 2.2) ||
+              !clearOfEntrances(sx, sz, 0.4 * scale) ||
               satelliteClearance(sx, sz, SATELLITE_KEEP) < SATELLITE_KEEP ||
               nearOsmTree(sx, sz) || !clearOfRails(sx, sz, 0.4 * scale, streetTreeShape(sx, sz, scale, species, acrossX, squeeze))) continue;
           if (!isClearOfWalls(sx, sz, scale, species, squeeze, SIDEWALK_Y, tier)) continue;
@@ -2372,7 +2383,7 @@ function buildStreetDetails(scene, opts = {}) {
         const sx = p0.x + dx * su + inx * inset;
         const sz = p0.z + dz * su + inz * inset;
         if (!clearOfTrees(sx, sz) || !clearStreetTree(sx, sz, scale) || !clearStreetTreePit(sx, sz, pitRot, narrow) ||
-            !onSidewalk(sx, sz) || inPlaza(sx, sz, 1.5) ||
+            !onSidewalk(sx, sz) || inPlaza(sx, sz, 1.5) || !clearOfEntrances(sx, sz, 0.4 * scale) ||
             satelliteClearance(sx, sz, SATELLITE_KEEP) < SATELLITE_KEEP ||
             nearOsmTree(sx, sz) || !isClearOfPoles(sx, sz, 2.2) || !clearOfRails(sx, sz, 0.4 * scale, streetTreeShape(sx, sz, scale, species, acrossX, squeeze)) ||
             !isClearOfWalls(sx, sz, scale, species, squeeze, SIDEWALK_Y, tier)) continue;

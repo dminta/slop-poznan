@@ -1034,15 +1034,56 @@ function buildCityBlocks(scene) {
     for (let i = 0; i < r.length; i += 2) pts.push({ x: r[i], z: r[i + 1] });
     return pts;
   });
+  // Post-subdivision landmark suppression (same RNG-preserving rewind as campusRings): suppresses only individual
+  // generic buildings whose footprint overlaps these landmark rings without cutting pre-subdivision lot strips or
+  // reshaping untouched neighbouring lots on the same frontage frame.
+  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria'].map((name) => {
+    const t = LANDMARK_SITES[name];
+    if (!t || !t.ring || t.ring.length < 6) return null;
+    const pts = [];
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i + 1 < t.ring.length; i += 2) {
+      const x = t.ring[i], z = t.ring[i + 1];
+      pts.push({ x, z });
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    return { pts, x0: x0 - 0.5, x1: x1 + 0.5, z0: z0 - 0.5, z1: z1 + 0.5 };
+  }).filter(Boolean);
+  const hitsCommitReserve = (parts) => commitLandmarkReserves.some((r) => parts.some((p) => {
+    const mx = (p.x0 + p.x1) * 0.5, mz = (p.z0 + p.z1) * 0.5;
+    const samples = [
+      [mx, mz], [p.x0, p.z0], [p.x1, p.z0], [p.x1, p.z1], [p.x0, p.z1],
+      [mx, p.z0], [mx, p.z1], [p.x0, mz], [p.x1, mz]
+    ];
+    let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+    for (const [lx, lz] of samples) {
+      const [wx, wz] = toWorld(lx, lz);
+      if (wx < bx0) bx0 = wx;
+      if (wx > bx1) bx1 = wx;
+      if (wz < bz0) bz0 = wz;
+      if (wz > bz1) bz1 = wz;
+      if (wx >= r.x0 && wx <= r.x1 && wz >= r.z0 && wz <= r.z1 && inPts(r.pts, wx, wz)) return true;
+    }
+    if (bx1 < r.x0 || bx0 > r.x1 || bz1 < r.z0 || bz0 > r.z1) return false;
+    return r.pts.some(({ x, z }) => {
+      const lx = xf ? xf.px + (x - xf.px) * xf.cs - (z - xf.pz) * xf.sn : x;
+      const lz = xf ? xf.pz + (x - xf.px) * xf.sn + (z - xf.pz) * xf.cs : z;
+      return lx >= p.x0 && lx <= p.x1 && lz >= p.z0 && lz <= p.z1;
+    });
+  }));
 
-  // Consume the original layout's draws and density budget before discarding campus buildings. Cutting lot
-  // rectangles against a campus AABB would change mixed-block neighbours and every later house's random tone.
+  // Consume the original layout's draws and density budget before discarding campus or post-subdivision reserve
+  // buildings. Cutting lot rectangles against an AABB would change mixed-block neighbours and later houses' random tone.
   function commit(blk, b, o = {}) {
     const campus = campusRings.some(r => b.parts.some(p => {
       const [x, z] = toWorld((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
       return x > 850 && x < 1380 && z > 120 && z < 1005 && inPts(r, x, z);
     }));
-    if (!campus) return commitBuilding(blk, b, o);
+    const reserved = !campus && hitsCommitReserve(b.parts);
+    if (!campus && !reserved) return commitBuilding(blk, b, o);
     const lists = Object.values(blk).filter(Array.isArray);
     const marks = lists.map(a => a.length);
     const bucketMarks = buckets.map(a => a.length);

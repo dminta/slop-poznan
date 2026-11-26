@@ -222,7 +222,8 @@ async function initApp() {
 
   // the building walls carry the street name plates at the signalised corners
   const streetDetails = buildStreetDetails(scene, {
-    buildingColliders: allColliders, grid: cityGrid, layoutTramInfrastructure, canopyFixtureSites: canopies.fixtureSites
+    buildingColliders: allColliders, grid: cityGrid, layoutTramInfrastructure, canopyFixtureSites: canopies.fixtureSites,
+    entranceClearances: landmarks.entranceClearances
   });
   markInit('streetDetails');
   // Buildings turned along non-grid streets have oriented colliders whose world bounds reach past their lots: they stay

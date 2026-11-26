@@ -13945,6 +13945,262 @@
         "wikimedia_commons": "File:Karmelici_bosi_Poznan.jpg",
         "wikipedia": "pl:Bazylika św. Józefa i klasztor karmelitów bosych w Poznaniu"
       }
+    },
+    {
+      "type": "way",
+      "id": 442010243,
+      "bounds": {
+        "minlat": 52.4109701,
+        "minlon": 16.9492552,
+        "maxlat": 52.4115454,
+        "maxlon": 16.9502077
+      },
+      "geometry": [
+        {
+          "lat": 52.4113336,
+          "lon": 16.9500997
+        },
+        {
+          "lat": 52.4114624,
+          "lon": 16.9500435
+        },
+        {
+          "lat": 52.4115339,
+          "lon": 16.9500017
+        },
+        {
+          "lat": 52.4115348,
+          "lon": 16.950005
+        },
+        {
+          "lat": 52.4115454,
+          "lon": 16.9499989
+        },
+        {
+          "lat": 52.411542,
+          "lon": 16.9499819
+        },
+        {
+          "lat": 52.4115406,
+          "lon": 16.9499825
+        },
+        {
+          "lat": 52.4115052,
+          "lon": 16.9497905
+        },
+        {
+          "lat": 52.411497,
+          "lon": 16.9497495
+        },
+        {
+          "lat": 52.4114836,
+          "lon": 16.9496882
+        },
+        {
+          "lat": 52.4114726,
+          "lon": 16.9496391
+        },
+        {
+          "lat": 52.4114334,
+          "lon": 16.9495078
+        },
+        {
+          "lat": 52.4114081,
+          "lon": 16.949409
+        },
+        {
+          "lat": 52.4113738,
+          "lon": 16.9492552
+        },
+        {
+          "lat": 52.4111979,
+          "lon": 16.9493335
+        },
+        {
+          "lat": 52.4111918,
+          "lon": 16.9492968
+        },
+        {
+          "lat": 52.4111731,
+          "lon": 16.9493054
+        },
+        {
+          "lat": 52.4111523,
+          "lon": 16.9493148
+        },
+        {
+          "lat": 52.4111301,
+          "lon": 16.9493246
+        },
+        {
+          "lat": 52.411136,
+          "lon": 16.9493601
+        },
+        {
+          "lat": 52.4110064,
+          "lon": 16.9494173
+        },
+        {
+          "lat": 52.4109701,
+          "lon": 16.9494333
+        },
+        {
+          "lat": 52.4109804,
+          "lon": 16.9494964
+        },
+        {
+          "lat": 52.4109851,
+          "lon": 16.9495254
+        },
+        {
+          "lat": 52.410993,
+          "lon": 16.949574
+        },
+        {
+          "lat": 52.4109976,
+          "lon": 16.9496025
+        },
+        {
+          "lat": 52.4110088,
+          "lon": 16.9496715
+        },
+        {
+          "lat": 52.4110123,
+          "lon": 16.9496932
+        },
+        {
+          "lat": 52.4110464,
+          "lon": 16.949679
+        },
+        {
+          "lat": 52.411111,
+          "lon": 16.949652
+        },
+        {
+          "lat": 52.4112077,
+          "lon": 16.9496082
+        },
+        {
+          "lat": 52.4112376,
+          "lon": 16.9495954
+        },
+        {
+          "lat": 52.4113568,
+          "lon": 16.9495414
+        },
+        {
+          "lat": 52.4113857,
+          "lon": 16.9496958
+        },
+        {
+          "lat": 52.411393,
+          "lon": 16.9497346
+        },
+        {
+          "lat": 52.4113994,
+          "lon": 16.9497687
+        },
+        {
+          "lat": 52.4114127,
+          "lon": 16.9498398
+        },
+        {
+          "lat": 52.4114179,
+          "lon": 16.9498675
+        },
+        {
+          "lat": 52.4114288,
+          "lon": 16.9499256
+        },
+        {
+          "lat": 52.4113813,
+          "lon": 16.9499465
+        },
+        {
+          "lat": 52.4113625,
+          "lon": 16.9499553
+        },
+        {
+          "lat": 52.4113133,
+          "lon": 16.9499769
+        },
+        {
+          "lat": 52.4113171,
+          "lon": 16.9499991
+        },
+        {
+          "lat": 52.4110725,
+          "lon": 16.9501075
+        },
+        {
+          "lat": 52.411089,
+          "lon": 16.9502077
+        },
+        {
+          "lat": 52.4113336,
+          "lon": 16.9500997
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:housenumber": "1",
+        "addr:street": "Ostrów Tumski",
+        "building": "yes",
+        "building:levels": "3",
+        "name": "Pałac Arcybiskupi",
+        "source:addr": "EMUiA (emuia.geoportal.gov.pl)",
+        "wikidata": "Q33049858",
+        "wikipedia": "pl:Pałac arcybiskupi w Poznaniu"
+      }
+    },
+    {
+      "type": "way",
+      "id": 50350284,
+      "bounds": {
+        "minlat": 52.4108654,
+        "minlon": 16.9464958,
+        "maxlat": 52.4111224,
+        "maxlon": 16.9467818
+      },
+      "geometry": [
+        {
+          "lat": 52.4108654,
+          "lon": 16.9466288
+        },
+        {
+          "lat": 52.4110884,
+          "lon": 16.9464958
+        },
+        {
+          "lat": 52.4111224,
+          "lon": 16.9466489
+        },
+        {
+          "lat": 52.4108988,
+          "lon": 16.9467818
+        },
+        {
+          "lat": 52.4108654,
+          "lon": 16.9466288
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:housenumber": "9",
+        "addr:street": "Ostrów Tumski",
+        "building": "yes",
+        "building:levels": "3",
+        "building:name": "Psałteria",
+        "image": "https://photos.app.goo.gl/dX7HLuHFw8g2fxBd9",
+        "name": "Psałteria",
+        "roof:colour": "red",
+        "roof:shape": "gabled",
+        "source:addr": "EMUiA (emuia.geoportal.gov.pl)",
+        "url": "https://fotopolska.eu/52183,obiekt.html?map_z=19",
+        "url:0": "https://polska-org.pl/7524064,Poznan,Psalteria.html",
+        "wikidata": "Q11830593",
+        "wikipedia": "pl:Psałteria w Poznaniu"
+      }
     }
   ]
 }
