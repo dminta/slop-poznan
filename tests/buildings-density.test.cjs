@@ -658,11 +658,14 @@ test('park blocks with mapped buildings are built while unmapped park blocks sta
 
 test('park sports facilities keep their mapped OSM footprint', async () => {
   const { config, city } = await buildCity();
-  // OSM envelopes from tools/data/poz_buildings.json (way 279682863 Arena, relation 8512283 Enea Stadion, way
-  // 183357024 Lodowisko Chwiałka). Before the park carve-out parkFreeCells cleared their park cells to lawn and the
-  // district profile left 0 %, 0 % and 4 % of these outlines under any building.
+  // OSM envelopes from tools/data/poz_buildings.json (way 279682863 Arena, relation 8512283 Stadion Szyca, way
+  // 183357024 Lodowisko Chwiałka). Hala Arena is now hand-modelled in landmarks-stadium.js and suppressed from the
+  // generic generator via commitLandmarkReserves (0 % generic coverage); the other park sports facilities keep their
+  // mapped OSM footprints.
+  const arenaEnv = [-2903.6, -2803.4, 1157.1, 1257.1];
+  assert.ok(config.BLOCKS[927].park > 0 && config.BLOCKS[927].parkFootprints.length, 'Hala Arena: block 927 carries park footprints');
+  assert.equal(footprintCoverage(city, arenaEnv).share, 0, 'Hala Arena: generic facility suppressed for hand-modelled landmark');
   const targets = [
-    ['Hala Arena', 927, [-2903.6, -2803.4, 1157.1, 1257.1]],
     ['Enea Stadion', 939, [-442.1, -193.1, 1231.6, 1510.5]],
     ['Lodowisko Chwiałka', 939, [-376.3, -322.3, 1759.7, 1847.1]]
   ];

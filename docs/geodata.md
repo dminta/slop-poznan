@@ -25,7 +25,7 @@ GEO_DATA=/some/dir node ... tools/build-poznan.mjs                # read inputs 
   EDTs are large.
 - The output is deterministic. A rebuild from the committed `tools/data` reproduces the committed `js/geodata.js` byte for byte (verified for the west-expansion output on 2026-11-08). After any change to tools/, build to a temporary path and `cmp` it against the committed file: an unexpected diff means a behaviour change.
 - `tests/geodata.test.mjs` compares its fresh offline build byte for byte with the committed file, including the
-  deterministic header. It also checks the exact 50 landmark names and validates their placement and footprints,
+  deterministic header. It also checks the exact 51 landmark names and validates their placement and footprints,
   so a missing site cannot pass through the map tests unnoticed.
 - `js/geodata.js` is GENERATED: its header says "do not edit by hand", and its single JSON line is about 4.6 MB. To change any geodata value, change the tools or the inputs and rebuild. Commit the regenerated file together with the tool change.
 - Read the build's `[geodata]` log lines (counts, the frame, the per-key KB at the end). They are the quickest sanity check after a change.
@@ -67,8 +67,8 @@ tools/overpass.sh tools/data/poz_landmarks.json tools/data/q_poz_landmarks.overp
   Galeria Miejska Arsenał), `way/45838061` (Kościół pw. Najświętszego Zbawiciela, added 2026-11-25), `way/110367675`
   (Kościół pw. Świętego Marcina, added 2026-11-26), `way/118031186` (Nowa Synagoga, added 2026-11-26),
   `way/34239935` (Collegium Novum, added 2026-11-26), `way/129682750` (Bazylika Świętego Józefa Oblubieńca
-  Najświętszej Maryi Panny, added 2026-11-26), `way/442010243` (Pałac Arcybiskupi, added 2026-11-26), and
-  `way/50350284` (Psałteria, added 2026-11-26) were copied
+  Najświętszej Maryi Panny, added 2026-11-26), `way/442010243` (Pałac Arcybiskupi, added 2026-11-26),
+  `way/50350284` (Psałteria, added 2026-11-26), and `way/279682863` (Hala Arena, added 2026-11-26) were copied
   into `tools/data/poz_landmarks.json` from the committed `poz_buildings.json` snapshot (identical geometry and tags)
   rather than refetching via Overpass, keeping the core OSM snapshot frozen and reproducible offline.
 - The build logs `WARNING landmark query name "…" matches nothing` for every name in the query's `["name"~…]` / `["name"=…]` filters that no snapshot element carries: an OSM rename otherwise drops the landmark silently. Unnamed footprints (Domki Budnicze, Bałtyk) are fetched by id or by another tag.
@@ -231,7 +231,7 @@ western strip was fetched (OSM base 2026-11-08T17:54Z) and merged into the commi
 | `poz_tram_routes.json` | `q_poz_tram_routes.overpassql` | padded box | 46 `route=tram` relations (members only) | 0.2 MB |
 | `poz_water.json` | `q_poz_water.overpassql` | city | 1,571 (1,543 ways, 28 relations) | 2.4 MB |
 | `poz_parks.json` | `q_poz_parks.overpassql` | city + padded box | 8,345 (8,181 ways, 164 relations) | 11 MB |
-| `poz_landmarks.json` | `q_poz_landmarks.overpassql` | D3 | 58 (49 ways, 8 relations, 1 node) | 0.2 MB |
+| `poz_landmarks.json` | `q_poz_landmarks.overpassql` | D3 | 59 (50 ways, 8 relations, 1 node) | 0.2 MB |
 | `poz_admin.json` | `q_poz_admin.overpassql` | city | 344 (148 relations, 26 ways, 170 nodes) | 2.1 MB |
 | `poz_buildings.json` | `q_poz_buildings.overpassql` | padded box | 43,344 (43,161 ways, 183 relations) | 24 MB |
 | `poz_industry.json` | `q_poz_industry.overpassql` | padded box | 476 (473 ways, 3 relations): substations, storage tanks, works, chimneys, silos and plants | 0.3 MB |
@@ -241,7 +241,7 @@ western strip was fetched (OSM base 2026-11-08T17:54Z) and merged into the commi
 The 2026-11-08 west expansion fetched the new padded strip and merged it into these committed snapshots; the file sizes
 are the compact `JSON.stringify` output of `tools/merge-extent.mjs`, not the raw Overpass pretty print.
 `q_poz_landmarks.overpassql` carries the Etap 2 D3 (16.800 E) but `poz_landmarks.json` was not refetched: none of its
-47 named sites (50 total including Piotrowo) lies west of 16.85686 E, so the landmark snapshot stays frozen. It carries
+48 named sites (51 total including Piotrowo) lies west of 16.85686 E, so the landmark snapshot stays frozen. It carries
 `man_made=cooling_tower|chimney|storage_tank|silo|works` and `power=plant|substation`. Only one chimney and no cooling
 tower fall inside the detail box (Karolin's two cooling towers
 and 204 m chimney are outside it and already in `js/satellite-sites.js`); EC Garbary's towers are a curated runtime fallback.
@@ -504,7 +504,7 @@ The build reads only the committed `poz_*.json` snapshots. The current output co
 
 ## Tests
 - The same fresh build must match the committed `js/geodata.js` byte for byte. Landmark coverage requires the exact
-  36 site names, finite placement and dimensions, positive sizes and area, positions inside the detail box and
+  51 site names, finite placement and dimensions, positive sizes and area, positions inside the detail box and
   non-degenerate polygon footprints.
 - `tests/geodata.test.mjs` copies `tools/*.mjs` into a temporary directory whose path contains spaces and non-ASCII characters (`'Poznań Zażółć 東京 '`), symlinks `tools/data` into it, runs the build with GEO_DATA unset, the default output path and `--max-old-space-size=8192`, then imports the output and checks the version, ≥ 3 land rings, the Warta, a bridge link, link flags within bits 0-4 with the tram-strip bits only on tram links (> 300 of them), > 100 signals, plausible link speed limits (values, the 50 and ≤ 30 km/h shares, a 70 km/h artery), the Ratusz, > 500 blocks, `blockStats` (one per block, shares in 0..1, programmes 0-12, the blocks within 150 m of the Ratusz over 40 % built, an area-weighted share of 12-35 %), `blockFootprints` (the Hala Arena, Enea Stadion and Chwiałka envelopes in blocks 929/941), `blockAnchors` (≥ 30 anchored blocks; Posnania 959, Castorama 21, ZNTK 851, Hala Arena 929 and the Głogowska depot 1259; every entry seven finite values with a positive envelope and use 1–5), `blockObjects` (≥ 250 blocks; MTP Pawilon 5 in 771 and education/sacral/health objects with use 6/7/8), `blockFallbackLots` (≥ 150 blocks, six finite values each including the long-axis angle, no shrunk lot reaches a pedestrian-street corridor), `industry` (the snapshot's structures in the detail box, with chimney, tank and plant entries), `canopies` (≥ 140 records, finite oriented rectangles, 4.5–6.5 m roofs above their undersides, ≥ 8 platform and ≥ 5 fuel canopies, the long Poznań Główny platform canopy), `aeroway` (the runway, ≥ 80 taxiways, ≥ 20 aprons, ≥ 6 terminals, ≥ 3 helipads and no block over the runway centreline; `tests/airport.test.cjs`), that `frame.ll` puts the Ratusz at the origin, that the tram track closed for rebuilding is kept (every Most Chrobrego, Most Mieszka I and Most Teatralny link carries the tram bit with a track on the deck; the Katedra, Rondo Śródka, Fredry, Most Teatralny and Małe Garbary stop nodes lie on a track), and the tram routes (≥ 30, valid `routes` indices on every tram chain, over 90% of the tram track length on a route (by length: the Głogowska depot yard is many short chains on no route), lines 7, 8 and 17 over Most Chrobrego). It guards path handling: resolve paths with `fileURLToPath(new URL(..., import.meta.url))`, never `URL.pathname`. New tool modules must be `.mjs` files directly in `tools/`, or the test will not copy them. It takes about 90 s (timeout 180 s).
 - `tests/overpass.test.mjs` replaces `curl` and `sleep` with stubs on PATH and checks the keep-old-data-on-failure guarantees above, including that all 3 endpoints are tried and no temp files are left behind. If you change the retry or endpoint logic, update the expected call counts.

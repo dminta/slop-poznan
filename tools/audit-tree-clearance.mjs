@@ -290,7 +290,7 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
     }
   }
 
-  // Exact distance from tree t to collider c (AABB or OBB), respecting height band
+  // Exact distance from tree t to collider c (circle, OBB or AABB), respecting height band
   function distToCollider(t, c) {
     const treeY = t.y || 0.22;
     const topY = treeY + 14.0 * t.scale;
@@ -298,6 +298,9 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
       return Infinity;
     }
     const tx = t.x, tz = t.z;
+    if (c.circle) {
+      return Math.hypot(tx - c.circle.cx, tz - c.circle.cz) - c.circle.r;
+    }
     const o = c.obb;
     const cs = o ? o.cs : 1, sn = o ? o.sn : 0;
     const hx = o ? o.hx : (c.maxX - c.minX) * 0.5;

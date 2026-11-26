@@ -2080,3 +2080,271 @@ test('Psałteria: 2024 LiDAR heights (21.4 m chimneys/finial, 21.1 m stepped gab
   const camE = toWorld(22, 0, 12.0);
   assertJointClosed(camE, toWorld(2.5, 12.78, 16.3), 'South gable-to-roof joint');
 });
+
+test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders, unique surfaces, closed joints, and arenaBlock preservation', () => {
+  const s = LANDMARK_SITES['Hala Arena'];
+  assert.ok(s, 'Hala Arena site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 32.6) < 0.05, `site height ${s.h} should be 32.6 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'halaarena');
+  assert.ok(pin, 'Hala Arena map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Hala Arena');
+  assert.equal(pin.district, 'Łazarz');
+  assert.equal(pin.x, s.x);
+  assert.equal(pin.z, s.z);
+
+  const stadiumSrc = readFileSync(join(__dirname, '../js/landmarks-stadium.js'), 'utf8');
+  const stadium = loadModule(stadiumSrc, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './tsl-materials.js': { ...tslStub, createPitchTurfMaterial: () => new THREE.MeshStandardNodeMaterial({ color: 0x2d6a30 }) }
+    },
+    globals: { Math, console }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  stadium.buildStadiumLandmarks({ group, colliders, M });
+
+  const lm = findBySite(group, 'Hala Arena');
+  lm.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(lm);
+  assert.ok(Math.abs(box.max.y - 32.6) < 0.05, `Hala Arena top ${box.max.y.toFixed(3)} m matches 32.6 m`);
+  assert.ok(Math.abs(box.min.y) < 0.05, `Hala Arena base ${box.min.y.toFixed(3)} m stands on ground`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 1e-4 && Math.abs(lm.scale.y - 1) < 1e-4 && Math.abs(lm.scale.z - 1) < 1e-4,
+    `exact scale 1.000 (got ${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)})`);
+  assert.ok(Math.abs(lm.position.x - s.x) < 0.05 && Math.abs(lm.position.z - s.z) < 0.05,
+    `fitted origin (${lm.position.x.toFixed(2)}, ${lm.position.z.toFixed(2)}) matches site (${s.x}, ${s.z})`);
+
+  // Zero rotated inner meshes + unique lit-window pane seeds
+  const seenSeeds = new Set();
+  lm.traverse((n) => {
+    if (n === lm) return;
+    assert.ok(Math.abs(n.rotation.x) < 1e-6 && Math.abs(n.rotation.y) < 1e-6 && Math.abs(n.rotation.z) < 1e-6,
+      'no rotated inner meshes or groups inside Hala Arena');
+    if (n.isMesh && n.material === M.glassLit) {
+      const uv = n.geometry.attributes.uv.array;
+      for (let i = 0; i < uv.length; i += 2) seenSeeds.add(uv[i]);
+    }
+  });
+  assert.ok(seenSeeds.size >= 144, `Hala Arena has at least 144 unique lit-window panes (got ${seenSeeds.size})`);
+
+  const siteColls = colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5;
+    const cz = (c.minZ + c.maxZ) * 0.5;
+    return Math.hypot(cx - s.x, cz - s.z) < 75;
+  });
+  assert.ok(siteColls.length >= 200 && siteColls.every((c) => c.obb || c.circle),
+    'all Hala Arena colliders are round circles or buttress-aligned OBBs');
+
+  const invRoot = lm.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const count = pos.count;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-4) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((x, y) => x.t - y.t);
+    return hits;
+  };
+
+  const ctrlSrc = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const bcStart = ctrlSrc.indexOf('function buildingContact(');
+  const bcEnd = ctrlSrc.indexOf('\n// The taxi\'s side stripe', bcStart);
+  assert.ok(bcStart > 0 && bcEnd > bcStart, 'Slice buildingContact from js/controllers.js');
+  const buildingContact = require('node:vm').runInNewContext(`(${ctrlSrc.slice(bcStart, bcEnd)})`, { Math });
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(lm.position.x + u * cs + w * sn, y, lm.position.z - u * sn + w * cs);
+  const R = 0.48;
+  const walker = { radius: R, extX: R, extZ: R, bottom: 0, top: 1.9 };
+  const contact = { nx: 0, nz: 0, depth: 0 };
+  const blockedAt = (u, y, w) => {
+    const p = toWorld(u, w, y);
+    return siteColls.some((c) => buildingContact(c, p.x, y, p.z, walker, contact));
+  };
+
+  // Paired ray-derived FREE/BLOCKED probes on foyer boundary at vertices, mid-chords, and entrance bays
+  const phi0 = (-13 * Math.PI) / 180 + s.ang;
+  const step = (Math.PI * 2) / 48;
+  const midBayPhi = phi0 + step;
+  for (const [ang, label] of [
+    [phi0 + 0.5 * step, 'Foyer mid-chord bay 0'],
+    [phi0 + 14.375 * step, 'South entrance door leaf'],
+    [phi0 + 38.375 * step, 'North entrance door leaf'],
+    [Math.atan2(38.0, 22.6), 'Foyer oblique (review strip-edge angle)'],
+    [Math.atan2(43.5, 14.0), 'Foyer oblique (review overshoot angle)']
+  ]) {
+    const orig = new THREE.Vector3(52 * Math.cos(ang), 1.5, 52 * Math.sin(ang));
+    const dir = new THREE.Vector3(-Math.cos(ang), 0, -Math.sin(ang));
+    const hits = rayHits(localTris, orig, dir);
+    assert.ok(hits.length > 0, `${label}: inward ray must hit foyer surface`);
+    const hitR = 52 - hits[0].t;
+    const rBlk = hitR + R - 0.10;
+    const rFree = hitR + R + 0.10;
+    assert.equal(blockedAt(rBlk * Math.cos(ang), 0, rBlk * Math.sin(ang)), true, `${label}: BLOCKED at hitR+R-0.10`);
+    assert.equal(blockedAt(rFree * Math.cos(ang), 0, rFree * Math.sin(ang)), false, `${label}: FREE at hitR+R+0.10`);
+  }
+
+  // Exact review-cited coordinates + buttress slope continuity + roof slope clearance + overhang walkability
+  for (const [u, y, w, expected, label] of [
+    [22.60, 0.0, 38.00, true, 'Inside round foyer drum at (22.60, 0, 38.00)'],
+    [14.00, 0.0, 43.50, false, 'Just outside foyer wall under overhang at (14.00, 0, 43.50)'],
+    [47.5 * Math.cos(midBayPhi), 0.0, 47.5 * Math.sin(midBayPhi), false, 'Walkable mid-bay under gallery overhang (r=47.5 m)'],
+    [47.5 * Math.cos(midBayPhi), 5.2, 47.5 * Math.sin(midBayPhi), true, 'Blocked by overhanging gallery slab at y=5.2 m'],
+    [46.5 * Math.cos(midBayPhi), 7.5, 46.5 * Math.sin(midBayPhi), false, 'Open air above gallery terrace outside dome (r=46.5 m, y=7.5 m)'],
+    [61.8 * Math.cos(phi0), 0.0, 61.8 * Math.sin(phi0), true, 'Blocked by grounded buttress anchor foot (r=61.8 m)'],
+    [61.8 * Math.cos(midBayPhi), 0.0, 61.8 * Math.sin(midBayPhi), false, 'Walkable between buttress anchor feet (r=61.8 m mid-bay)'],
+    [58.0 * Math.cos(phi0), 1.40, 58.0 * Math.sin(phi0), true, 'Continuous buttress slope at r=58 m, y=1.40 m'],
+    [52.8 * Math.cos(phi0), 0.0, 52.8 * Math.sin(phi0), false, 'Walkable underneath high inner buttress span (r=52.8 m, y=0)'],
+    [52.8 * Math.cos(phi0), 3.8, 52.8 * Math.sin(phi0), true, 'Blocked by sloped buttress beam at y=3.8 m (r=52.8 m)'],
+    [38.0 * Math.cos(phi0), 14.20, 38.0 * Math.sin(phi0), false, 'Open air above rendered valley roof at r=38 m, y=14.20 m'],
+    [38.0 * Math.cos(phi0), 11.50, 38.0 * Math.sin(phi0), true, 'Inside dome below valley roof at r=38 m, y=11.50 m'],
+    [20.0, 19.0, 0.0, true, 'Inside spherical-cap dome (r=20 m, y=19 m)'],
+    [20.0, 24.5, 0.0, false, 'Open air above dome slope (r=20 m, y=24.5 m)'],
+    [0.0, 28.0, 0.0, true, 'Central crown lantern / sign ring (y=28 m)'],
+    [0.0, 31.0, 0.0, true, 'Central flagpole mast (y=31 m)'],
+    [1.5, 31.0, 0.0, false, 'Open air beside central flagpole mast (r=1.5 m, y=31 m)']
+  ]) {
+    assert.equal(blockedAt(u, y, w), expected, `${label} at (${u.toFixed(1)}, ${y}, ${w.toFixed(1)}) must be ${expected ? 'BLOCKED' : 'FREE'}`);
+  }
+
+  // Unique top surfaces (zero coplanar z-fighting) via downward ray probes (offset slightly from meridian seams)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  const probePhi = midBayPhi + 0.04;
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [20.0 * Math.cos(probePhi), 20.0 * Math.sin(probePhi), 23.0, 23.8, M.stoneGrey, 'Pleated dome slope at r=20 m (matte weathered aluminium)'],
+    [47.0 * Math.cos(probePhi), 47.0 * Math.sin(probePhi), 5.95, 6.05, M.concrete, 'Gallery terrace deck at r=47 m'],
+    [49.74 * Math.cos(probePhi), 49.74 * Math.sin(probePhi), 6.80, 6.92, M.stoneGrey, 'Gallery perimeter handrail at r=49.74 m'],
+    [49.85 * Math.cos(probePhi), 49.85 * Math.sin(probePhi), 6.38, 6.42, M.concrete, 'Gallery perimeter parapet top at r=49.85 m'],
+    [1.2, 0.5, 27.95, 28.05, M.stoneGrey, 'Crown lantern top deck at r=1.3 m'],
+    [55.0 * Math.cos(phi0 + 0.002), 55.0 * Math.sin(phi0 + 0.002), 3.8, 4.7, M.concrete, 'Inclined concrete buttress top at r=55 m']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 36, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 36 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Crown-to-dome seam seal at BOTH vertices and mid-chords (zero open crescent gap at r = 3.53..3.56 m)
+  for (const [rProbe, ang, label] of [
+    [3.530, phi0 + 0.5 * step, 'Lantern cap inside mid-chord (r=3.530 m)'],
+    [3.555, phi0 + 0.5 * step, 'Dome opening outside mid-chord (r=3.555 m)'],
+    [3.540, phi0, 'Lantern cap inside vertex (r=3.540 m)'],
+    [3.560, phi0, 'Dome opening outside vertex (r=3.560 m)']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(rProbe * Math.cos(ang), 36, rProbe * Math.sin(ang)), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit sealed crown/dome surface (no open seam)`);
+  }
+
+  // Grazing joint probes (sealed overhangs and exact y = 26.74 m crown seam, zero sky slivers)
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.5) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  const camMid = toWorld(72 * Math.cos(midBayPhi), 72 * Math.sin(midBayPhi), 2.0);
+  assertJointClosed(camMid, toWorld(44.5 * Math.cos(midBayPhi), 44.5 * Math.sin(midBayPhi), 4.9), 'Foyer-to-gallery soffit joint');
+  assertJointClosed(camMid, toWorld(40.8 * Math.cos(midBayPhi), 40.8 * Math.sin(midBayPhi), 12.8), 'Clerestory-to-dome peak soffit joint');
+  const midChordCrown = phi0 + 0.5 * step;
+  const camHigh = toWorld(20 * Math.cos(midChordCrown), 20 * Math.sin(midChordCrown), 29.5);
+  assertJointClosed(camHigh, toWorld(3.55 * Math.cos(midChordCrown), 3.55 * Math.sin(midChordCrown), 26.74), 'Lantern-to-dome seam at mid-chord (y=26.74 m)', 0.25);
+
+  // Park Kasprowicza tree-crown-to-buttress clearance: the 3 south procedural trees whose foliage crowns intersect
+  // buttresses k=6,7,8 in 3D (-1.69 m, -1.23 m, -1.03 m) are rejected by isClearOfWalls, while the closest surviving
+  // trees around the remaining buttresses (k=9, 10, 19) clear all ribs and stay placed.
+  const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
+  for (const [tx, tz, sp, sc, label] of [
+    [-2843.28, 1267.77, 2, 0.98, 'South tree k=6 (3D crown overlap -1.69 m)'],
+    [-2860.64, 1267.35, 2, 1.02, 'South tree k=7 (3D crown overlap -1.23 m)'],
+    [-2868.16, 1264.96, 0, 1.02, 'South tree k=8 (3D crown overlap -1.03 m)']
+  ]) {
+    assert.equal(isClearOfWalls(tx, tz, sc, sp, 1.0, 0.41, 1), false, `${label} must be rejected to prevent crown-buttress intersection`);
+  }
+  for (const [tx, tz, sp, sc, label] of [
+    [-2892.24, 1257.43, 1, 0.99, 'Closest surviving tree k=9 (+2.60 m 3D clearance)'],
+    [-2904.72, 1245.86, 1, 1.06, 'Closest surviving tree k=10 (+3.27 m 3D clearance)'],
+    [-2846.03, 1143.60, 0, 0.97, 'Closest surviving tree k=19 (+3.62 m 3D clearance)']
+  ]) {
+    assert.equal(isClearOfWalls(tx, tz, sc, sp, 1.0, 0.41, 1), true, `${label} must stay placed`);
+  }
+  assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Hala Arena footprint is rejected');
+
+  // Verify generic building suppression: zero generic colliders on Hala Arena, while other arena-kind blocks (50, 215)
+  // match their exact efb7299 baseline digests byte-for-byte.
+  const { createHash } = require('node:crypto');
+  const inert = () => {
+    const fn = function () {};
+    const proxy = new Proxy(fn, {
+      get(_t, key) {
+        if (key === Symbol.toPrimitive) return () => 0;
+        if (key === Symbol.iterator || key === 'then') return undefined;
+        return proxy;
+      },
+      set: () => true, apply: () => proxy, construct: () => proxy
+    });
+    return proxy;
+  };
+  const stub = inert();
+  const { GEO } = require('../js/geodata.js');
+  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
+  const { buildCityBlocks } = loadModule(bldSrc, {
+    imports: {
+      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
+      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
+      './city-config.js': cityConfig, './geodata.js': { GEO },
+      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
+    },
+    globals: {
+      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
+      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
+    },
+    filename: 'buildings.js'
+  });
+  const city = buildCityBlocks(stub);
+  assert.equal(city.colliders.length, 51726, 'exact city-wide generic collider count (51,729 -> 51,726: 3 removed on Hala Arena, 0 reshaped)');
+  const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
+  assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
+  for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
+    const payload = JSON.stringify(city.allBlocks.filter((b) => b.srcBlockId === bid));
+    const digest = createHash('sha256').update(payload).digest('hex').slice(0, 16);
+    assert.equal(digest, expectedDigest, `other arena-kind block ${bid} is byte-identical to efb7299 baseline`);
+  }
+});

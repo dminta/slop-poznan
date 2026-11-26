@@ -1718,6 +1718,7 @@ const CITY_LANDMARKS = [
   ['collegiumnovum', 'Collegium Novum', 'Collegium Novum', 'Collegium Novum', 'Centrum'],
   ['palacarcybiskupi', 'Pałac Arcybiskupi', 'Pałac Arcybiskupi', 'Pałac Arcybiskupi', 'Ostrów Tumski'],
   ['psalteria', 'Psałteria', 'Psałteria', 'Psałteria', 'Ostrów Tumski'],
+  ['halaarena', 'Hala Arena', 'Hala Arena', 'Hala Arena', 'Łazarz'],
   ['stadium', 'Enea Stadion', 'Enea Stadion', 'Enea Stadion', 'Grunwald Południe']
 ].filter((r) => LANDMARK_SITES[r[3]]).map(([id, name, short, osm, district]) => {
   const s = site(osm, { x: 0, z: 0 });
@@ -2303,7 +2304,11 @@ function createTreeWallChecker(buildingColliders = [], speciesCrownR = null) {
           seen.add(c);
           if ((c.maxY !== undefined && c.maxY < treeY) || (c.minY !== undefined && c.minY > topY)) continue;
           let d;
-          if (c.obb) {
+          if (c.circle) {
+            const dist = Math.hypot(x - c.circle.cx, z - c.circle.cz);
+            if (dist <= c.circle.r) return false;
+            d = dist - c.circle.r;
+          } else if (c.obb) {
             const { cx, cz, hx, hz, cs, sn } = c.obb;
             const ox = x - cx, oz = z - cz;
             const lx = ox * cs - oz * sn, lz = ox * sn + oz * cs;

@@ -12,6 +12,8 @@
   way(363880964);
   // Galeria Miejska Arsenał (Stary Rynek 6) is an unnamed building way.
   way(35273661);
+  // Hala Arena (ul. Wyspiańskiego 33, Park Kasprowicza) carries generic name="Arena".
+  way(279682863);
   // The Poznański Czerwiec 1956 crosses are mapped as a single memorial node.
   node["historic"="memorial"]["name"="Poznański Czerwiec 1956"](52.405,16.914,52.410,16.920);
 )->.found;
