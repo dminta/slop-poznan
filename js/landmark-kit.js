@@ -211,6 +211,16 @@ function createLandmarkMaterials() {
     bronze: std(0x5a4632, 0.42, 0.75),
     glass: std(0x1c2a36, 0.08, 0.6), // plain dark window panes on non-facade parts
     glassLit: createLitWindowMaterial(), // warm interior glow at night
+    // Translucent greenish-clear botanical glasshouse glazing: low metalness and moderate roughness avoid mirror SSR
+    // and solar-panel specular hot spots in daylight while showing interior foliage and keeping the warm night glow.
+    greenhouseGlass: createLitWindowMaterial({
+      color: 0x9ec4b8,
+      roughness: 0.42,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false
+    }),
     wood: std(0x4e3424, 0.8),
     hedge: std(0x3d5a2c, 0.95), // clipped box and privet in planters
     // Lit at night: clock faces and lanterns

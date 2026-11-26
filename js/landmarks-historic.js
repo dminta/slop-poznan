@@ -42,6 +42,8 @@ const JOZEF = { top: 31.2 };
 const PALAC_ARC = { top: 17.9 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1): 3-storey brick eaves 12.0 m, steep red-tile ridge 20.0 m, stepped gables 21.1 m, ridge chimneys / weathervane summit 21.44 m pointwise (21.19 m vs ±20 m site NMT median)
 const PSALTERIA = { top: 21.4 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1): central palm hall ridge 18.7 m (18.89 m pointwise, 18.65 m vs ±20 m summit NMT median), flanking tall pavilions 14.8–15.0 m, connectors 8.3–11.4 m, end pavilions 8.4–8.9 m, north wing 6.15 m, entrance vestibule 4.15 m
+const PALMIARNIA = { top: 18.7 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -3641,6 +3643,408 @@ function buildPsalteria(group, colliders, M) {
   group.add(obj);
 }
 
+// -------------------------------------------------------------------------------------------------------------------
+// Palmiarnia Poznańska (ul. Jana Matejki 18, Park Wilsona, Łazarz; OSM way/35270118, 177.6 × 48.2 m, ang +9.66°).
+// Explicit time-slice decision: models the intact pre-construction 1982–1992 exterior (as surveyed in the 2024-09-17
+// GUGiK NMPT − NMT LiDAR, sheet N-33-130-D-d-1-1) rather than the temporary construction site of the KPO modernisation
+// that began in November 2026 (PIM update 2026-11-19: demolition of entrance/cloakroom/rear cultivation pavilions and
+// old boiler chimney while exhibition halls retain their collections). Ten interconnected modular ~22–24° pitched-roof
+// glazed pavilions use translucent greenish-clear M.greenhouseGlass (low metalness, moderate roughness, warm night
+// glow) with slim non-overlapping matte white/concrete framing and low-poly interior botanical planting/palm crowns
+// (batched M.hedge, M.wood, M.copper) visible through the panes, plus the buff-brick south entrance vestibule (4.15 m
+// parapet, 4.01 m slate deck) and the attached single-storey north cafe ("7 kontynentów", OSM way/505114890, flush to
+// Tall 1's north wall).
+// -------------------------------------------------------------------------------------------------------------------
+const PALMIARNIA_PAVILIONS = [
+  // { u0, u1, w0 (north), w1 (south), yN, wR, yR, yS, railS, litShare }
+  { u0: -88.78, u1: -66.72, w0: -11.33, w1: 6.70, yN: 4.80, wR: -2.30, yR: 8.90, yS: 4.80, railS: true, litShare: 0.60 },
+  { u0: -66.72, u1: -48.10, w0: -21.27, w1: 15.57, yN: 9.60, wR: -9.00, yR: 15.00, yS: 4.80, railS: true, litShare: 0.68 },
+  { u0: -48.10, u1: -31.78, w0: -20.08, w1: -2.69, yN: 7.60, wR: -11.40, yR: 11.40, yS: 7.60, railS: true, litShare: 0.62 },
+  { u0: -31.78, u1: -9.10, w0: -21.42, w1: 9.19, yN: 14.40, wR: -13.00, yR: 18.70, yS: 9.60, railS: true, litShare: 0.72 },
+  { u0: -9.10, u1: 7.80, w0: -20.28, w1: -2.91, yN: 7.60, wR: -11.60, yR: 11.40, yS: 7.60, railS: true, litShare: 0.62 },
+  { u0: 7.80, u1: 26.19, w0: -21.62, w1: 15.70, yN: 9.60, wR: -9.00, yR: 15.00, yS: 4.80, railS: true, litShare: 0.68 },
+  { u0: 29.70, u1: 59.83, w0: -24.09, w1: -15.05, yN: 4.10, wR: -19.60, yR: 6.15, yS: 4.10, railS: false, litShare: 0.45 },
+  { u0: 26.19, u1: 48.66, w0: -11.72, w1: 6.97, yN: 4.60, wR: -2.40, yR: 8.30, yS: 4.60, railS: true, litShare: 0.60 },
+  { u0: 48.66, u1: 66.53, w0: -13.11, w1: 24.09, yN: 9.60, wR: -0.50, yR: 14.80, yS: 4.80, railS: true, litShare: 0.68 },
+  { u0: 66.53, u1: 88.78, w0: -15.35, w1: 3.26, yN: 4.60, wR: -6.00, yR: 8.40, yS: 4.60, railS: true, litShare: 0.58 }
+];
+
+function buildPalmiarnia(group, colliders, M) {
+  const sSite = site('Palmiarnia');
+  if (!sSite) return;
+  const c0 = colliders.length;
+  const obj = new THREE.Group();
+  const b = parts(0.65);
+
+  const addQuad = (mat, p0, p1, p2, p3, n, uv) => put(b, mat, { poly: [p0, p1, p2, p3], n, uv });
+  const addBox = (mat, x0, x1, y0, y1, z0, z1, mask = 63) => {
+    if (x1 - x0 <= 1e-4 || y1 - y0 <= 1e-4 || z1 - z0 <= 1e-4) return;
+    put(b, mat, [x1 - x0, y1 - y0, z1 - z0, (x0 + x1) * 0.5, y0, (z0 + z1) * 0.5, mask]);
+  };
+
+  // Raised structural bar lying parallel to a sloped roof plane (offset outward along the slope normal so it never
+  // sits coplanar with the glass).
+  const addSlopeBar = (mat, u0, u1, wA, yA, wB, yB, nx, ny, nz, lift = 0.035) => {
+    if (u1 - u0 <= 1e-4) return;
+    const ox = nx * lift, oy = ny * lift, oz = nz * lift;
+    addQuad(mat, [u0 + ox, yA + oy, wA + oz], [u1 + ox, yA + oy, wA + oz], [u1 + ox, yB + oy, wB + oz], [u0 + ox, yB + oy, wB + oz], [nx, ny, nz]);
+  };
+
+  const PLINTH_H = 1.25;
+  const RIDGE_DROP = 0.12;
+  const BAR_HALF = 0.035; // slim 7 cm framing bars so roofs read as airy greenhouse glazing, not PV modules
+  const BAR_PROUD = 0.045;
+  const gMat = M.greenhouseGlass || M.glassLit;
+
+  const pavYAtW = (pv, w) => {
+    const yGR = pv.yR - RIDGE_DROP;
+    return w <= pv.wR
+      ? pv.yN + (yGR - pv.yN) * ((w - pv.w0) / (pv.wR - pv.w0))
+      : pv.yS + (yGR - pv.yS) * ((pv.w1 - w) / (pv.w1 - pv.wR));
+  };
+
+  // Find an adjacent pavilion sharing an exact u interface (to omit buried shared wall/plinth faces).
+  const findNeighbor = (pv, isEast) => {
+    const uEdge = isEast ? pv.u1 : pv.u0;
+    return PALMIARNIA_PAVILIONS.find((o) => o !== pv && Math.abs((isEast ? o.u0 : o.u1) - uEdge) < 0.05 && o.w1 > pv.w0 && o.w0 < pv.w1) || null;
+  };
+
+  // Emit a low-poly stylised interior palm/tree inside a pavilion (batched M.wood trunk + tiered M.hedge / M.copper
+  // foliage crowns) strictly below the sloped roof so interior greenery reads through the translucent glass panes.
+  const addInteriorPalm = (u, w, trunkH, crownR, crownH, matCrown = M.hedge) => {
+    put(b, M.wood, { ring: [0.22, 0.14, trunkH, 6, u, 0.2, w], cap: false });
+    put(b, matCrown, { ring: [crownR, crownR * 0.65, crownH * 0.55, 7, u, trunkH - 0.3, w], cap: true });
+    put(b, matCrown, { ring: [crownR * 0.72, 0.0, crownH * 0.60, 7, u, trunkH + crownH * 0.45, w], cap: false });
+  };
+
+  for (let pi = 0; pi < PALMIARNIA_PAVILIONS.length; pi++) {
+    const pv = PALMIARNIA_PAVILIONS[pi];
+    const { u0, u1, w0, w1, yN, wR, yR, yS, railS, litShare } = pv;
+    const lenU = u1 - u0;
+    const lenW = w1 - w0;
+    const nU = Math.max(2, Math.round(lenU / 4.6));
+    const du = lenU / nU;
+    const yGlassR = yR - RIDGE_DROP;
+    const westNb = findNeighbor(pv, false);
+    const eastNb = findNeighbor(pv, true);
+
+    // 1. Low plastered concrete plinth + thin brick coping band (omit buried faces where pavilions abut)
+    const plinthMask = PZ | NZ | (westNb ? 0 : NX) | (eastNb ? 0 : PX);
+    addBox(M.concrete, u0, u1, 0, PLINTH_H - 0.12, w0, w1, plinthMask);
+    addBox(M.brick, u0 - (westNb ? 0 : 0.03), u1 + (eastNb ? 0 : 0.03), PLINTH_H - 0.12, PLINTH_H + 0.02, w0 - 0.03, w1 + 0.03, plinthMask);
+    // Exposed segments of plinth on partially overlapping east/west ends
+    for (const [isEast, nb] of [[false, westNb], [true, eastNb]]) {
+      if (!nb) continue;
+      const ux0 = isEast ? u1 - 0.15 : u0, ux1 = isEast ? u1 : u0 + 0.15;
+      const fm = isEast ? PX : NX;
+      if (nb.w0 > w0 + 0.05) {
+        addBox(M.concrete, ux0, ux1, 0, PLINTH_H - 0.12, w0, nb.w0, fm);
+        addBox(M.brick, ux0, ux1, PLINTH_H - 0.12, PLINTH_H + 0.02, w0 - 0.03, nb.w0, fm);
+      }
+      if (nb.w1 < w1 - 0.05) {
+        addBox(M.concrete, ux0, ux1, 0, PLINTH_H - 0.12, nb.w1, w1, fm);
+        addBox(M.brick, ux0, ux1, PLINTH_H - 0.12, PLINTH_H + 0.02, nb.w1, w1 + 0.03, fm);
+      }
+    }
+
+    // 2. Corner portal columns (matte concrete, ground to eave)
+    const cSz = 0.22;
+    addBox(M.concrete, u0 - 0.03, u0 + cSz - 0.03, 0, yN, w0 - 0.03, w0 + cSz - 0.03, SIDES);
+    addBox(M.concrete, u1 - cSz + 0.03, u1 + 0.03, 0, yN, w0 - 0.03, w0 + cSz - 0.03, SIDES);
+    addBox(M.concrete, u0 - 0.03, u0 + cSz - 0.03, 0, yS, w1 - cSz + 0.03, w1 + 0.03, SIDES);
+    addBox(M.concrete, u1 - cSz + 0.03, u1 + 0.03, 0, yS, w1 - cSz + 0.03, w1 + 0.03, SIDES);
+
+    // 3. North & South glazed walls (translucent M.greenhouseGlass) + non-overlapping slim white mullions & transoms
+    for (let i = 0; i < nU; i++) {
+      const xa = u0 + i * du;
+      const xb = u0 + (i + 1) * du;
+      addQuad(gMat, [xb, PLINTH_H, w0], [xa, PLINTH_H, w0], [xa, yN, w0], [xb, yN, w0], [0, 0, -1], [++_litPaneId, litShare]);
+      addQuad(gMat, [xa, PLINTH_H, w1], [xb, PLINTH_H, w1], [xb, yS, w1], [xa, yS, w1], [0, 0, 1], [++_litPaneId, litShare]);
+      if (i > 0) {
+        addBox(M.plasterWhite, xa - BAR_HALF, xa + BAR_HALF, PLINTH_H, yN, w0 - BAR_PROUD, w0, NZ | PX | NX);
+        addBox(M.plasterWhite, xa - BAR_HALF, xa + BAR_HALF, PLINTH_H, yS, w1, w1 + BAR_PROUD, PZ | PX | NX);
+      }
+      // Trimmed horizontal transoms strictly between adjacent vertical mullions / corner posts (zero crossing overlap!)
+      const tx0 = i === 0 ? u0 + cSz - 0.03 : xa + BAR_HALF;
+      const tx1 = i === nU - 1 ? u1 - cSz + 0.03 : xb - BAR_HALF;
+      for (const ty of [3.2, 6.2, 9.2, 12.2]) {
+        if (ty < yN - 0.7) addBox(M.plasterWhite, tx0, tx1, ty - BAR_HALF, ty + BAR_HALF, w0 - BAR_PROUD, w0, NZ | PY | NY);
+        if (ty < yS - 0.7) addBox(M.plasterWhite, tx0, tx1, ty - BAR_HALF, ty + BAR_HALF, w1, w1 + BAR_PROUD, PZ | PY | NY);
+      }
+    }
+
+    // 4. East & West glazed gable walls (clipped against abutting neighbour so zero buried shared faces are emitted)
+    const nW = Math.max(3, Math.round(lenW / 4.4));
+    const dw = lenW / nW;
+    const rawBreaks = [w0, wR, w1];
+    for (let j = 1; j < nW; j++) {
+      const wj = w0 + j * dw;
+      if (Math.abs(wj - wR) > 0.7) rawBreaks.push(wj);
+    }
+    for (const nb of [westNb, eastNb]) {
+      if (!nb) continue;
+      if (nb.w0 > w0 + 0.25 && nb.w0 < w1 - 0.25) rawBreaks.push(nb.w0);
+      if (nb.w1 > w0 + 0.25 && nb.w1 < w1 - 0.25) rawBreaks.push(nb.w1);
+    }
+    rawBreaks.sort((a, b2) => a - b2);
+    const wBreaks = [rawBreaks[0]];
+    for (let j = 1; j < rawBreaks.length; j++) {
+      if (rawBreaks[j] - wBreaks[wBreaks.length - 1] > 0.2) wBreaks.push(rawBreaks[j]);
+    }
+
+    for (const [isEast, nb] of [[false, westNb], [true, eastNb]]) {
+      const uFace = isEast ? u1 : u0;
+      const nx = isEast ? 1 : -1;
+      const fMask = isEast ? PX : NX;
+      const bx0 = isEast ? uFace : uFace - BAR_PROUD;
+      const bx1 = isEast ? uFace + BAR_PROUD : uFace;
+      for (let j = 0; j < wBreaks.length - 1; j++) {
+        const wa = wBreaks[j], wb = wBreaks[j + 1];
+        const wm = (wa + wb) * 0.5;
+        const ya = pavYAtW(pv, wa), yb = pavYAtW(pv, wb);
+        let yBotA = PLINTH_H, yBotB = PLINTH_H;
+        if (nb && wm > nb.w0 && wm < nb.w1) {
+          yBotA = Math.max(PLINTH_H, pavYAtW(nb, Math.max(nb.w0, Math.min(nb.w1, wa))));
+          yBotB = Math.max(PLINTH_H, pavYAtW(nb, Math.max(nb.w0, Math.min(nb.w1, wb))));
+        }
+        if (ya <= yBotA + 0.08 && yb <= yBotB + 0.08) continue;
+        const loA = Math.min(ya, yBotA), loB = Math.min(yb, yBotB);
+        if (isEast) {
+          addQuad(gMat, [uFace, loB, wb], [uFace, loA, wa], [uFace, ya, wa], [uFace, yb, wb], [nx, 0, 0], [++_litPaneId, litShare]);
+        } else {
+          addQuad(gMat, [uFace, loA, wa], [uFace, loB, wb], [uFace, yb, wb], [uFace, ya, wa], [nx, 0, 0], [++_litPaneId, litShare]);
+        }
+        // Vertical gable mullion on exposed upper portion
+        if (j > 0 && ya > loA + 0.25) {
+          addBox(M.plasterWhite, bx0, bx1, loA, ya, wa - BAR_HALF, wa + BAR_HALF, fMask | PZ | NZ);
+        }
+        // Trimmed horizontal transoms strictly between gable mullions (zero crossing overlap!)
+        const tz0 = j === 0 ? w0 + cSz - 0.03 : wa + BAR_HALF;
+        const tz1 = j === wBreaks.length - 2 ? w1 - cSz + 0.03 : wb - BAR_HALF;
+        for (const ty of [3.2, 6.2, 9.2, 12.2, 15.2]) {
+          if (ty > Math.max(loA, loB) + 0.25 && ty < Math.min(ya, yb) - 0.4) {
+            addBox(M.plasterWhite, bx0, bx1, ty - BAR_HALF, ty + BAR_HALF, tz0, tz1, fMask | PY | NY);
+          }
+        }
+      }
+    }
+
+    // 5. Pitched glazed roof slopes (M.greenhouseGlass) + slim non-overlapping rafters & sparse purlins
+    const dyN = yGlassR - yN, dzN = wR - w0, lN = Math.hypot(dyN, dzN);
+    const nNorth = [0, dzN / lN, -dyN / lN];
+    const dyS = yGlassR - yS, dzS = w1 - wR, lS = Math.hypot(dyS, dzS);
+    const nSouth = [0, dzS / lS, dyS / lS];
+
+    const nPurlinN = Math.max(1, Math.round(lN / 5.2));
+    const nPurlinS = Math.max(1, Math.round(lS / 5.2));
+
+    for (let i = 0; i < nU; i++) {
+      const xa = u0 + i * du;
+      const xb = u0 + (i + 1) * du;
+      addQuad(gMat, [xb, yN, w0], [xa, yN, w0], [xa, yGlassR, wR], [xb, yGlassR, wR], nNorth, [++_litPaneId, litShare * 0.85]);
+      addQuad(gMat, [xa, yS, w1], [xb, yS, w1], [xb, yGlassR, wR], [xa, yGlassR, wR], nSouth, [++_litPaneId, litShare * 0.85]);
+      if (i > 0) {
+        addSlopeBar(M.plasterWhite, xa - BAR_HALF, xa + BAR_HALF, w0, yN, wR, yGlassR, nNorth[0], nNorth[1], nNorth[2], 0.035);
+        addSlopeBar(M.plasterWhite, xa - BAR_HALF, xa + BAR_HALF, wR, yGlassR, w1, yS, nSouth[0], nSouth[1], nSouth[2], 0.035);
+      }
+      // Trimmed horizontal purlins strictly between adjacent rafters/bargeboards (zero crossing overlap!)
+      const pu0 = i === 0 ? u0 + 0.12 : xa + BAR_HALF;
+      const pu1 = i === nU - 1 ? u1 - 0.12 : xb - BAR_HALF;
+      for (let k = 1; k < nPurlinN; k++) {
+        const dt = 0.035 / lN;
+        const t = k / nPurlinN;
+        addSlopeBar(M.plasterWhite, pu0, pu1, w0 + dzN * (t - dt), yN + dyN * (t - dt), w0 + dzN * (t + dt), yN + dyN * (t + dt), nNorth[0], nNorth[1], nNorth[2], 0.035);
+      }
+      for (let k = 1; k < nPurlinS; k++) {
+        const dt = 0.035 / lS;
+        const t = k / nPurlinS;
+        addSlopeBar(M.plasterWhite, pu0, pu1, wR + dzS * (t - dt), yGlassR - dyS * (t - dt), wR + dzS * (t + dt), yGlassR - dyS * (t + dt), nSouth[0], nSouth[1], nSouth[2], 0.035);
+      }
+    }
+    // End bargeboard rafters at u0 and u1
+    addSlopeBar(M.plasterWhite, u0, u0 + 0.11, w0, yN, wR, yGlassR, nNorth[0], nNorth[1], nNorth[2], 0.04);
+    addSlopeBar(M.plasterWhite, u1 - 0.11, u1, w0, yN, wR, yGlassR, nNorth[0], nNorth[1], nNorth[2], 0.04);
+    addSlopeBar(M.plasterWhite, u0, u0 + 0.11, wR, yGlassR, w1, yS, nSouth[0], nSouth[1], nSouth[2], 0.04);
+    addSlopeBar(M.plasterWhite, u1 - 0.11, u1, wR, yGlassR, w1, yS, nSouth[0], nSouth[1], nSouth[2], 0.04);
+
+    // 6. Ridge cap beam (seals north/south roof apex cleanly; top reaches exact yR)
+    addBox(M.plasterWhite, u0 - 0.03, u1 + 0.03, yGlassR - 0.04, yR, wR - 0.11, wR + 0.11, SIDES | PY);
+
+    // 7. Eave gutter beams & south maintenance catwalk rail
+    addBox(M.plasterWhite, u0 - 0.04, u1 + 0.04, yN - 0.14, yN + 0.06, w0 - 0.12, w0 + 0.06, SIDES | PY);
+    addBox(M.plasterWhite, u0 - 0.04, u1 + 0.04, yS - 0.14, yS + 0.06, w1 - 0.06, w1 + 0.12, SIDES | PY);
+    if (railS) {
+      addBox(M.plasterWhite, u0, u1, yS + 0.82, yS + 0.89, w1 + 0.05, w1 + 0.11, SIDES | PY);
+      for (let i = 0; i <= nU; i++) {
+        const px = u0 + i * du;
+        addBox(M.plasterWhite, px - 0.025, px + 0.025, yS + 0.06, yS + 0.82, w1 + 0.055, w1 + 0.105, SIDES);
+      }
+    }
+
+    // 8. Interior botanical planting beds & palm crowns (batched M.hedge, M.wood, M.copper) visible through the glass
+    const padU = 1.4, padW = 1.4;
+    const iu0 = u0 + padU, iu1 = u1 - padU, iw0 = w0 + padW, iw1 = w1 - padW;
+    if (iu1 - iu0 > 2 && iw1 - iw0 > 2) {
+      // Lush perimeter foliage mounds inside the glazed walls
+      const bedH = Math.min(2.6, Math.min(yN, yS) - 1.3);
+      addBox(M.hedge, iu0, iu1, 0.2, bedH, iw0, iw1, SIDES | PY);
+      // Secondary stepped foliage canopy mound near the ridge
+      const midW0 = Math.max(iw0 + 1.2, wR - lenW * 0.26);
+      const midW1 = Math.min(iw1 - 1.2, wR + lenW * 0.26);
+      const midH = Math.min(yGlassR - 2.6, Math.max(bedH + 0.8, yGlassR * 0.42));
+      if (midW1 - midW0 > 1.5 && midH > bedH + 0.3) {
+        addBox(M.hedge, iu0 + 1.0, iu1 - 1.0, bedH, midH, midW0, midW1, SIDES | PY);
+      }
+      // Tall palm crowns inside the main halls (strictly below the sloped glass roof)
+      if (yR >= 14.0) {
+        const nPalms = yR >= 18.0 ? 5 : 4;
+        for (let k = 0; k < nPalms; k++) {
+          const pu = iu0 + 2.2 + ((iu1 - iu0 - 4.4) * (k + 0.5)) / nPalms;
+          const pw = wR + ((k % 2 === 0 ? 1 : -1) * Math.min(3.5, lenW * 0.12));
+          const roofClamped = pavYAtW(pv, pw) - 1.6;
+          const totalH = Math.min(roofClamped, yR >= 18.0 ? (k === 2 ? 14.5 : 12.2) : (9.5 + (k % 2) * 1.4));
+          const crownH = 3.2;
+          const trunkH = Math.max(3.5, totalH - crownH);
+          addInteriorPalm(pu, pw, trunkH, 2.3 + (k % 2) * 0.4, crownH, k % 2 === 0 ? M.hedge : M.copper);
+        }
+      } else if (yR >= 8.0) {
+        const nClumps = 3;
+        for (let k = 0; k < nClumps; k++) {
+          const pu = iu0 + 2.0 + ((iu1 - iu0 - 4.0) * (k + 0.5)) / nClumps;
+          const pw = wR + ((k % 2 === 0 ? 0.9 : -0.9));
+          const totalH = Math.min(pavYAtW(pv, pw) - 1.4, yR * 0.68);
+          if (totalH > 3.8) addInteriorPalm(pu, pw, totalH - 2.2, 1.8, 2.2, k === 1 ? M.copper : M.hedge);
+        }
+      }
+    }
+
+    // 9. Colliders: wall volume to lower eave + tightly fitted stepped roof bands (~0.45 m vertical steps, sampled at
+    // 70% up each step so colliders never protrude into open air above the sloped glass roofs)
+    const yMinEave = Math.min(yN, yS);
+    collider(colliders, u0, u1, w0, w1, yMinEave);
+    const roofSpan = yR - yMinEave;
+    const steps = Math.max(4, Math.ceil(roofSpan / 0.45));
+    const stepH = roofSpan / steps;
+    for (let s = 0; s < steps; s++) {
+      const yLo = yMinEave + s * stepH;
+      const yHi = s === steps - 1 ? yR : yMinEave + (s + 1) * stepH;
+      const ySample = yLo + 0.7 * (yHi - yLo);
+      const wLoN = ySample <= yN ? w0 : w0 + (wR - w0) * ((ySample - yN) / (yR - yN));
+      const wLoS = ySample <= yS ? w1 : w1 - (w1 - wR) * ((ySample - yS) / (yR - yS));
+      if (wLoS - wLoN > 0.20) {
+        colliders.push({ minX: u0, maxX: u1, minZ: wLoN, maxZ: wLoS, minY: yLo, maxY: yHi });
+      }
+    }
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // North Wing glazed link neck (connects Tall 3 east wall at u = 26.19 to North Wing west wall at u = 29.70)
+  // -----------------------------------------------------------------------------------------------------------------
+  {
+    const u0 = 26.19, u1 = 29.70, w0 = -20.94, w1 = -16.76, h = 4.10;
+    addBox(M.concrete, u0, u1, 0, PLINTH_H, w0, w1, PZ | NZ);
+    addQuad(gMat, [u1, PLINTH_H, w0], [u0, PLINTH_H, w0], [u0, h - 0.15, w0], [u1, h - 0.15, w0], [0, 0, -1], [++_litPaneId, 0.45]);
+    addQuad(gMat, [u0, PLINTH_H, w1], [u1, PLINTH_H, w1], [u1, h - 0.15, w1], [u0, h - 0.15, w1], [0, 0, 1], [++_litPaneId, 0.45]);
+    addBox(M.stoneGrey, u0, u1, h - 0.15, h, w0, w1, PZ | NZ | PY);
+    collider(colliders, u0, u1, w0, w1, h);
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Main Entrance Vestibule (south of Tall 2 Central Palm Hall, flush at w = 9.19, projecting to w = 19.20, h = 4.15 m)
+  // Warm buff/ochre brick facade with recessed central 4-leaf glazed double entrance doors and flanking vertical windows.
+  // -----------------------------------------------------------------------------------------------------------------
+  {
+    const u0 = -26.80, u1 = -12.40, w0 = 9.19, w1 = 19.20, h = 4.15, yDeck = h - 0.14;
+    const d0 = -22.20, d1 = -17.00, wRec = 18.00, hDoor = 3.00;
+    // West & east flanking brick wings (omit buried NZ face abutting Tall 2)
+    addBox(M.plasterOchre, u0, d0, 0, 3.25, w0, w1, PX | NX | PZ);
+    addBox(M.plasterOchre, d1, u1, 0, 3.25, w0, w1, PX | NX | PZ);
+    // Recessed central core behind doorway
+    addBox(M.plasterOchre, d0, d1, 0, 3.25, w0, wRec, PZ);
+    // Upper brick frieze & narrow perimeter parapet coping rim (leaves single M.slate flat roof unobstructed)
+    addBox(M.brick, u0, u1, 3.25, h - 0.12, w0, w1, PX | NX | PZ);
+    addBox(M.plasterCream, u0 - 0.05, u1 + 0.05, h - 0.12, h, w0, w1 + 0.05, PX | NX | PZ);
+    addBox(M.plasterCream, u0 - 0.05, u0 + 0.25, h - 0.12, h, w0, w1 + 0.05, PY);
+    addBox(M.plasterCream, u1 - 0.25, u1 + 0.05, h - 0.12, h, w0, w1 + 0.05, PY);
+    addBox(M.plasterCream, u0 + 0.25, u1 - 0.25, h - 0.12, h, w1 - 0.25, w1 + 0.05, PY);
+    // Canopy soffit above recessed doorway
+    addQuad(M.plasterCream, [d0, hDoor, w1], [d1, hDoor, w1], [d1, hDoor, wRec], [d0, hDoor, wRec], [0, -1, 0]);
+    // Recessed doorway front fascia above door
+    addBox(M.plasterCream, d0, d1, hDoor, 3.25, wRec, w1, PZ);
+    // Unique matte dark flat roof surface recessed inside parapet (y = 4.01 m)
+    addQuad(M.slate, [u0 + 0.25, yDeck, w1 - 0.25], [u1 - 0.25, yDeck, w1 - 0.25], [u1 - 0.25, yDeck, w0], [u0 + 0.25, yDeck, w0], [0, 1, 0]);
+    // 4-leaf white-framed glazed entrance doors at w = wRec
+    const nLeaf = 4;
+    const lw = (d1 - d0) / nLeaf;
+    for (let i = 0; i < nLeaf; i++) {
+      const xa = d0 + i * lw + 0.07;
+      const xb = d0 + (i + 1) * lw - 0.07;
+      addQuad(M.glassLit, [xa, 0.18, wRec + 0.03], [xb, 0.18, wRec + 0.03], [xb, hDoor - 0.14, wRec + 0.03], [xa, hDoor - 0.14, wRec + 0.03], [0, 0, 1], [++_litPaneId, 0.85]);
+      addBox(M.plasterWhite, xa - 0.07, xa, 0.12, hDoor - 0.14, wRec, wRec + 0.08, PZ | PX | NX);
+    }
+    addBox(M.plasterWhite, d1 - 0.07, d1, 0.12, hDoor - 0.14, wRec, wRec + 0.08, PZ | PX | NX);
+    addBox(M.plasterWhite, d0, d1, hDoor - 0.14, hDoor, wRec, wRec + 0.08, PZ | PY | NY);
+    addBox(M.concrete, d0 - 0.3, d1 + 0.3, 0, 0.14, wRec, w1 + 0.35, SIDES | PY);
+    // Flanking narrow vertical recessed windows (4 on west wing, 4 on east wing)
+    for (const [wx0, wx1] of [[u0 + 0.45, d0 - 0.45], [d1 + 0.45, u1 - 0.45]]) {
+      const span = wx1 - wx0;
+      for (let i = 0; i < 4; i++) {
+        const cx = wx0 + ((i + 0.5) * span) / 4;
+        addQuad(M.glassLit, [cx - 0.28, 0.85, w1 + 0.03], [cx + 0.28, 0.85, w1 + 0.03], [cx + 0.28, 2.75, w1 + 0.03], [cx - 0.28, 2.75, w1 + 0.03], [0, 0, 1], [++_litPaneId, 0.70]);
+        addBox(M.darkMetal, cx - 0.32, cx + 0.32, 0.78, 0.85, w1, w1 + 0.05, PZ | PX | NX | PY);
+        addBox(M.darkMetal, cx - 0.32, cx + 0.32, 2.75, 2.82, w1, w1 + 0.05, PZ | PX | NX | NY);
+      }
+    }
+    // Side windows on east & west vestibule walls
+    for (let i = 0; i < 3; i++) {
+      const wz = w0 + 1.8 + i * 2.8;
+      addQuad(M.glassLit, [u0 - 0.03, 1.0, wz - 0.55], [u0 - 0.03, 1.0, wz + 0.55], [u0 - 0.03, 2.65, wz + 0.55], [u0 - 0.03, 2.65, wz - 0.55], [-1, 0, 0], [++_litPaneId, 0.65]);
+      addQuad(M.glassLit, [u1 + 0.03, 1.0, wz + 0.55], [u1 + 0.03, 1.0, wz - 0.55], [u1 + 0.03, 2.65, wz - 0.55], [u1 + 0.03, 2.65, wz + 0.55], [1, 0, 0], [++_litPaneId, 0.65]);
+    }
+    // Entrance colliders: main deck volumes stop at exact slate deck height (4.01 m) so air above the deck is FREE,
+    // while the narrow perimeter parapet rim occupies [4.01, 4.15]; recessed doorway [18.00..19.20, y<3.00] stays FREE.
+    collider(colliders, u0, d0, w0, w1, yDeck);
+    collider(colliders, d1, u1, w0, w1, yDeck);
+    collider(colliders, d0, d1, w0, wRec, yDeck);
+    colliders.push({ minX: d0, maxX: d1, minZ: wRec, maxZ: w1, minY: hDoor, maxY: yDeck });
+    colliders.push({ minX: u0, maxX: u0 + 0.30, minZ: w0, maxZ: w1, minY: yDeck, maxY: h });
+    colliders.push({ minX: u1 - 0.30, maxX: u1, minZ: w0, maxZ: w1, minY: yDeck, maxY: h });
+    colliders.push({ minX: u0 + 0.30, maxX: u1 - 0.30, minZ: w1 - 0.30, maxZ: w1, minY: yDeck, maxY: h });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Shared-wall OSM neighbour: "7 kontynentów" cafe (OSM way/505114890), connected flush to Tall 1's north wall
+  // (w = -21.27) via its 3.9 × 4.0 m neck. Simple stylised 1-storey mass (h = 4.80 m from 2024 GUGiK LiDAR).
+  // -----------------------------------------------------------------------------------------------------------------
+  {
+    const nu0 = -59.21, nu1 = -55.31, nw0 = -25.28, nw1 = -21.27, nh = 4.20;
+    addBox(M.plasterCream, nu0, nu1, 0, nh - 0.12, nw0, nw1, PX | NX);
+    addBox(M.stoneGrey, nu0, nu1, nh - 0.12, nh, nw0, nw1, PX | NX | PY);
+    collider(colliders, nu0, nu1, nw0, nw1, nh);
+    const cu0 = -66.12, cu1 = -45.71, cw0 = -35.45, cw1 = -25.28, ch = 4.80;
+    addBox(M.concrete, cu0, cu1, 0, 0.85, cw0, cw1, SIDES);
+    addBox(M.plasterCream, cu0, cu1, 0.85, ch - 0.14, cw0, cw1, SIDES);
+    addBox(M.stoneGrey, cu0, cu1, ch - 0.14, ch, cw0, cw1, SIDES | PY);
+    for (let i = 0; i < 5; i++) {
+      const cx = cu0 + 2.0 + i * 4.1;
+      addQuad(M.glassLit, [cx + 0.9, 1.15, cw0 - 0.03], [cx - 0.9, 1.15, cw0 - 0.03], [cx - 0.9, 3.25, cw0 - 0.03], [cx + 0.9, 3.25, cw0 - 0.03], [0, 0, -1], [++_litPaneId, 0.55]);
+    }
+    collider(colliders, cu0, cu1, cw0, cw1, ch);
+  }
+
+  emit(obj, b);
+  // Let sunlight pass through the translucent greenhouse glazing onto the interior palms and foliage
+  for (const ch of obj.children) {
+    if (ch.isMesh && ch.material === gMat) ch.castShadow = false;
+  }
+
+  // Compensate for the north cafe's asymmetric z-extent so local (0, 0) lands on the exact OSM site centre (sSite.x, sSite.z)
+  const bb = new THREE.Box3().setFromObject(obj);
+  const bc = bb.getCenter(new THREE.Vector3());
+  fitToSite([obj], sSite, colliders, c0, { height: PALMIARNIA.top, horizontal: 1, offset: [bc.x, bc.z] });
+  group.add(obj);
+}
+
 function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -3661,6 +4065,7 @@ function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   buildSwJozef(group, colliders, M);
   buildPalacArcybiskupi(group, colliders, M, entranceClearances);
   buildPsalteria(group, colliders, M);
+  buildPalmiarnia(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

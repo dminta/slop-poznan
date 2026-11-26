@@ -238,6 +238,7 @@ const LANDMARK_ELEMENTS = {
   'Pałac Arcybiskupi': ['way/442010243'],
   'Psałteria': ['way/50350284'],
   'Hala Arena': ['way/279682863'],
+  'Palmiarnia': ['way/35270118'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -276,7 +277,9 @@ const LANDMARK_H = {
   // Psałteria (Ostrów Tumski 9): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) 3-storey brick eaves 12.0 m, steep red-tile ridge 20.0 m, stepped gables 21.1 m, ridge chimneys / weathervane summit 21.44 m (21.19 m vs ±20 m site NMT median)
   'Psałteria': 21.4,
   // Hala Arena (ul. Wyspiańskiego 33, Park Kasprowicza): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1) circular gallery terrace 6.0 m, 24-fold pleated dome eaves 10.8–13.3 m, dome apex 26.8 m, lantern drum 28.0 m, ARENA crown ring 29.3 m, central flagpole summit 32.61 m (32.62 m vs ±20 m site NMT median)
-  'Hala Arena': 32.6
+  'Hala Arena': 32.6,
+  // Palmiarnia Poznańska (ul. Jana Matejki 18, Park Wilsona): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1) central palm hall ridge 18.7 m (18.89 m pointwise, 18.65 m vs ±20 m summit NMT median), flanking tall pavilions 14.8–15.0 m, connectors 8.3–11.4 m, end pavilions 8.4–8.9 m, north wing 6.15 m, entrance vestibule 4.15 m
+  'Palmiarnia': 18.7
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights

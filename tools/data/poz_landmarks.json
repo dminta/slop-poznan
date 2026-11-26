@@ -14383,6 +14383,256 @@
         "wikidata": "Q2742223",
         "wikipedia": "pl:Hala widowiskowo-sportowa Arena"
       }
+    },
+    {
+      "type": "way",
+      "id": 35270118,
+      "bounds": {
+        "minlat": 52.4016278,
+        "minlon": 16.8999469,
+        "maxlat": 52.4021698,
+        "maxlon": 16.9025551
+      },
+      "geometry": [
+        {
+          "lat": 52.4019383,
+          "lon": 16.9022387
+        },
+        {
+          "lat": 52.4017537,
+          "lon": 16.9022904
+        },
+        {
+          "lat": 52.4017262,
+          "lon": 16.9020263
+        },
+        {
+          "lat": 52.4018779,
+          "lon": 16.9019838
+        },
+        {
+          "lat": 52.401844,
+          "lon": 16.901658
+        },
+        {
+          "lat": 52.4017666,
+          "lon": 16.9016797
+        },
+        {
+          "lat": 52.4017391,
+          "lon": 16.9014158
+        },
+        {
+          "lat": 52.401904,
+          "lon": 16.9013697
+        },
+        {
+          "lat": 52.4018784,
+          "lon": 16.9011241
+        },
+        {
+          "lat": 52.4017713,
+          "lon": 16.9011542
+        },
+        {
+          "lat": 52.4017625,
+          "lon": 16.9010699
+        },
+        {
+          "lat": 52.4017466,
+          "lon": 16.9009178
+        },
+        {
+          "lat": 52.401737,
+          "lon": 16.9008253
+        },
+        {
+          "lat": 52.4018423,
+          "lon": 16.9007958
+        },
+        {
+          "lat": 52.4018178,
+          "lon": 16.9005615
+        },
+        {
+          "lat": 52.4016561,
+          "lon": 16.9006068
+        },
+        {
+          "lat": 52.4016278,
+          "lon": 16.9003351
+        },
+        {
+          "lat": 52.4017065,
+          "lon": 16.900313
+        },
+        {
+          "lat": 52.4016729,
+          "lon": 16.8999916
+        },
+        {
+          "lat": 52.4018325,
+          "lon": 16.8999469
+        },
+        {
+          "lat": 52.4018656,
+          "lon": 16.9002643
+        },
+        {
+          "lat": 52.4019537,
+          "lon": 16.9002397
+        },
+        {
+          "lat": 52.4019652,
+          "lon": 16.9003508
+        },
+        {
+          "lat": 52.4019711,
+          "lon": 16.9004073
+        },
+        {
+          "lat": 52.4019815,
+          "lon": 16.9005071
+        },
+        {
+          "lat": 52.401971,
+          "lon": 16.9005101
+        },
+        {
+          "lat": 52.40199,
+          "lon": 16.9006931
+        },
+        {
+          "lat": 52.4019959,
+          "lon": 16.9007491
+        },
+        {
+          "lat": 52.4020077,
+          "lon": 16.9007458
+        },
+        {
+          "lat": 52.4020135,
+          "lon": 16.9008008
+        },
+        {
+          "lat": 52.4020362,
+          "lon": 16.901019
+        },
+        {
+          "lat": 52.402042,
+          "lon": 16.9010742
+        },
+        {
+          "lat": 52.4020318,
+          "lon": 16.901077
+        },
+        {
+          "lat": 52.4020572,
+          "lon": 16.9013208
+        },
+        {
+          "lat": 52.4020691,
+          "lon": 16.9013175
+        },
+        {
+          "lat": 52.4020971,
+          "lon": 16.9015862
+        },
+        {
+          "lat": 52.4020911,
+          "lon": 16.9015879
+        },
+        {
+          "lat": 52.4020964,
+          "lon": 16.9016396
+        },
+        {
+          "lat": 52.4021243,
+          "lon": 16.9016318
+        },
+        {
+          "lat": 52.4021698,
+          "lon": 16.902068
+        },
+        {
+          "lat": 52.4020898,
+          "lon": 16.9020905
+        },
+        {
+          "lat": 52.4020448,
+          "lon": 16.9016593
+        },
+        {
+          "lat": 52.40206,
+          "lon": 16.901655
+        },
+        {
+          "lat": 52.4020541,
+          "lon": 16.9015989
+        },
+        {
+          "lat": 52.4020094,
+          "lon": 16.9016114
+        },
+        {
+          "lat": 52.4020433,
+          "lon": 16.9019363
+        },
+        {
+          "lat": 52.4020556,
+          "lon": 16.9019328
+        },
+        {
+          "lat": 52.402082,
+          "lon": 16.9021862
+        },
+        {
+          "lat": 52.4021018,
+          "lon": 16.9021807
+        },
+        {
+          "lat": 52.402136,
+          "lon": 16.902509
+        },
+        {
+          "lat": 52.4019832,
+          "lon": 16.9025518
+        },
+        {
+          "lat": 52.4019712,
+          "lon": 16.9025551
+        },
+        {
+          "lat": 52.4019383,
+          "lon": 16.9022387
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:housenumber": "18",
+        "addr:postcode": "60-767",
+        "addr:street": "Jana Matejki",
+        "building": "greenhouse",
+        "contact:facebook": "https://www.facebook.com/PalmiarniaPoznanska/",
+        "garden:type": "botanical",
+        "heritage": "2",
+        "heritage:operator": "nid",
+        "historic": "building",
+        "image": "https://photos.app.goo.gl/sgz3YUHFP1ujRZbm8",
+        "leisure": "garden",
+        "name": "Palmiarnia Poznańska",
+        "name:en": "Poznań Palm House",
+        "opening_hours": "Mo closed; Tu-Fr 09:00-16:00; Sa-Su, PH 09:00-17:00",
+        "ref:nid": "147/Wlkp/A",
+        "start_date": "1910",
+        "tourism": "attraction",
+        "url:0": "https://polska-org.pl/7252036,Poznan,Palmiarnia_Poznanska.html",
+        "url:1": "https://fotopolska.eu/Palmiarnia_Poznan?map_z=19",
+        "video": "https://youtu.be/rHArivNOYSA",
+        "website": "https://www.palmiarnia.poznan.pl/",
+        "wikidata": "Q11802396",
+        "wikipedia": "pl:Palmiarnia Poznańska"
+      }
     }
   ]
 }

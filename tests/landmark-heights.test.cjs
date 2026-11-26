@@ -2339,7 +2339,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51726, 'exact city-wide generic collider count (51,729 -> 51,726: 3 removed on Hala Arena, 0 reshaped)');
+  assert.equal(city.colliders.length, 51702, 'exact city-wide generic collider count (51,726 -> 51,702: 24 removed on Palmiarnia, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -2347,4 +2347,301 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     const digest = createHash('sha256').update(payload).digest('hex').slice(0, 16);
     assert.equal(digest, expectedDigest, `other arena-kind block ${bid} is byte-identical to efb7299 baseline`);
   }
+});
+
+test('Palmiarnia Poznańska: 18.7 m LiDAR height, zero inner rotation, tight OBB colliders, unique surfaces, closed joints, and Park Wilsona tree preservation', () => {
+  const s = LANDMARK_SITES['Palmiarnia'];
+  assert.ok(s, 'Palmiarnia site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 18.7) < 0.05, `site height ${s.h} should be 18.7 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'palmiarnia');
+  assert.ok(pin, 'Palmiarnia map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Palmiarnia Poznańska');
+  assert.equal(pin.short, 'Palmiarnia');
+  assert.equal(pin.district, 'Łazarz');
+  assert.equal(pin.x, s.x);
+  assert.equal(pin.z, s.z);
+
+  const histSrc = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const hist = loadModule(histSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  hist.buildHistoricLandmarks({ group, colliders, entranceClearances: [], M });
+
+  const lm = findBySite(group, 'Palmiarnia');
+  lm.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(lm);
+  assert.ok(Math.abs(box.max.y - 18.7) < 0.05, `Palmiarnia top ${box.max.y.toFixed(3)} m matches 18.7 m`);
+  assert.ok(Math.abs(box.min.y) < 0.05, `Palmiarnia base ${box.min.y.toFixed(3)} m stands on ground`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 1e-4 && Math.abs(lm.scale.y - 1) < 1e-4 && Math.abs(lm.scale.z - 1) < 1e-4,
+    `exact scale 1.000 (got ${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)})`);
+  assert.ok(Math.abs(lm.position.x - s.x) < 0.05 && Math.abs(lm.position.z - s.z) < 0.05,
+    `fitted origin (${lm.position.x.toFixed(2)}, ${lm.position.z.toFixed(2)}) matches site (${s.x}, ${s.z})`);
+
+  // Zero rotated inner meshes, zero M.steel (no mirror SSR), translucent greenhouse glass, interior foliage & unique panes
+  assert.ok(M.greenhouseGlass && M.greenhouseGlass.transparent && M.greenhouseGlass.metalness <= 0.1 && M.greenhouseGlass.roughness >= 0.35,
+    'M.greenhouseGlass is translucent with low metalness and moderate roughness');
+  const seenLitSeeds = new Set();
+  const seenGhSeeds = new Set();
+  const matsUsed = new Set();
+  lm.traverse((n) => {
+    if (n === lm) return;
+    assert.ok(Math.abs(n.rotation.x) < 1e-6 && Math.abs(n.rotation.y) < 1e-6 && Math.abs(n.rotation.z) < 1e-6,
+      'no rotated inner meshes or groups inside Palmiarnia');
+    if (n.isMesh) {
+      assert.notEqual(n.material, M.steel, 'Palmiarnia must not use M.steel (mirror SSR)');
+      matsUsed.add(n.material);
+      if (n.material === M.glassLit) {
+        const uv = n.geometry.attributes.uv.array;
+        for (let i = 0; i < uv.length; i += 2) seenLitSeeds.add(uv[i]);
+      }
+      if (n.material === M.greenhouseGlass) {
+        const uv = n.geometry.attributes.uv.array;
+        for (let i = 0; i < uv.length; i += 2) seenGhSeeds.add(uv[i]);
+      }
+    }
+  });
+  assert.equal(seenLitSeeds.size, 23, `Palmiarnia has 23 unique entrance/cafe M.glassLit panes (got ${seenLitSeeds.size})`);
+  assert.equal(seenGhSeeds.size, 302, `Palmiarnia has 302 unique translucent M.greenhouseGlass panes (got ${seenGhSeeds.size})`);
+  assert.ok(matsUsed.has(M.hedge) && matsUsed.has(M.wood), 'Palmiarnia includes batched interior botanical foliage and palm trunks');
+
+  const siteColls = colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5;
+    const cz = (c.minZ + c.maxZ) * 0.5;
+    return Math.hypot(cx - s.x, cz - s.z) < 110;
+  });
+  assert.equal(siteColls.length, 161, `Palmiarnia emits 161 tightly fitted oriented colliders (got ${siteColls.length})`);
+  assert.ok(siteColls.every((c) => c.obb), 'all Palmiarnia colliders are site-aligned OBBs');
+
+  // Extract local & world triangles for ray-derived collider, unique-surface and closed-joint probes
+  const invRoot = lm.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < pos.count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-5) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((a, b) => a.t - b.t);
+    return hits;
+  };
+
+  // Real gameplay buildingContact predicate loaded directly from js/controllers.js (0.48 m circle, 1.9 m walker height)
+  const ctrlSrc = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const ctrlMatch = ctrlSrc.match(/function buildingContact[\s\S]*?\n\}/);
+  assert.ok(ctrlMatch, 'buildingContact found in js/controllers.js');
+  const realBuildingContact = new Function(`${ctrlMatch[0]}; return buildingContact;`)();
+  const walker = { car: false, radius: 0.48, extX: 0.48, extZ: 0.48, bottom: 0, top: 1.9 };
+  const contactScratch = { nx: 0, nz: 0, depth: 0 };
+  const walkerHits = (wx, wz, y = 0) => siteColls.some((c) => realBuildingContact(c, wx, y, wz, walker, contactScratch));
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const downDir = new THREE.Vector3(0, -1, 0);
+
+  // Ray-derived FREE/BLOCKED pairs immediately above and inside sloped roofs and the entrance deck
+  for (const [u, w, marginAbove, marginBelow, label] of [
+    [-57.0, 15.0, 0.50, 0.45, 'Tall 1 south glass slope near eave (w=15)'],
+    [-57.0, 5.0, 0.55, 0.50, 'Tall 1 mid south glass slope (w=5)'],
+    [-57.0, -16.0, 0.55, 0.50, 'Tall 1 north glass slope (w=-16)'],
+    [-20.2, 2.0, 0.55, 0.50, 'Tall 2 south glass slope (w=2)'],
+    [-20.2, -17.5, 0.60, 0.50, 'Tall 2 north glass slope (w=-17.5)'],
+    [-19.6, 14.0, 0.07, 0.40, 'Main entrance vestibule slate flat deck (y=4.01 m)']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 25, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit surface`);
+    const surfY = 25 - hits[0].t;
+    const pAbove = toWorld(u, w, surfY + marginAbove);
+    const pInside = toWorld(u, w, surfY - marginBelow);
+    assert.equal(walkerHits(pAbove.x, pAbove.z, surfY + marginAbove), false,
+      `${label}: open air at feetY=${(surfY + marginAbove).toFixed(2)} m above surface ${surfY.toFixed(2)} m must be FREE`);
+    assert.equal(walkerHits(pInside.x, pInside.z, surfY - marginBelow), true,
+      `${label}: inside at feetY=${(surfY - marginBelow).toFixed(2)} m below surface ${surfY.toFixed(2)} m must be BLOCKED`);
+  }
+  // Reviewer's exact coordinates: Tall 1 (u=-57, w=15, feetY=5.75) FREE and entrance deck (-19.6, 14, feetY=4.08) FREE
+  {
+    const p1 = toWorld(-57.0, 15.0, 5.75);
+    assert.equal(walkerHits(p1.x, p1.z, 5.75), false, 'Tall 1 (u=-57, w=15, feetY=5.75) must be FREE above sloped glass');
+    const p2 = toWorld(-19.6, 14.0, 4.08);
+    assert.equal(walkerHits(p2.x, p2.z, 4.08), false, 'Entrance deck centre (-19.6, 14, feetY=4.08) must be FREE above 4.01 m slate');
+    const pRim = toWorld(-26.7, 14.0, 4.08);
+    assert.equal(walkerHits(pRim.x, pRim.z, 4.08), true, 'Entrance parapet rim (-26.7, 14, feetY=4.08) must be BLOCKED');
+  }
+
+  // Paired inside (BLOCKED) / just-outside (FREE) gameplay probes across walls, bays, entrance recess & cafe
+  for (const [u, w, y, want, label] of [
+    [-77.0, -2.0, 0, true, 'Inside West End pavilion'],
+    [-77.0, 7.6, 0, false, 'Just south of West End pavilion'],
+    [-57.0, 5.0, 0, true, 'Inside Tall 1 West pavilion'],
+    [-57.0, 16.5, 0, false, 'Just south of Tall 1 West pavilion'],
+    [-40.0, -10.0, 0, true, 'Inside Conn 1-2 pavilion'],
+    [-40.0, -1.8, 0, false, 'South garden bay outside Conn 1-2'],
+    [-20.0, -5.0, 0, true, 'Inside Tall 2 Central Palm Hall'],
+    [-24.5, 18.7, 0, true, 'Entrance vestibule west brick wing'],
+    [-14.5, 18.7, 0, true, 'Entrance vestibule east brick wing'],
+    [-19.6, 18.60, 0, false, 'Recessed main entrance doorway (FREE at walker height)'],
+    [-19.6, 18.60, 3.3, true, 'Overhead entrance lintel above recessed doorway'],
+    [-19.6, 17.5, 0, true, 'Glazed entrance doors inside recess'],
+    [-19.6, 20.1, 0, false, 'Plaza directly in front of main entrance'],
+    [0.0, -10.0, 0, true, 'Inside Conn 2-3 pavilion'],
+    [0.0, -2.0, 0, false, 'South garden bay outside Conn 2-3'],
+    [17.0, 5.0, 0, true, 'Inside Tall 3 Central-East pavilion'],
+    [45.0, -19.5, 0, true, 'Inside North Parallel Wing'],
+    [45.0, -25.0, 0, false, 'Just north of North Parallel Wing'],
+    [37.0, -2.0, 0, true, 'Inside Conn 3-4 pavilion'],
+    [37.0, -2.0, 9.0, false, 'Open air above Conn 3-4 8.3 m ridge'],
+    [57.5, 5.0, 0, true, 'Inside Tall 4 East pavilion'],
+    [57.5, 25.0, 0, false, 'Just south of Tall 4 East pavilion'],
+    [77.0, -6.0, 0, true, 'Inside East End pavilion'],
+    [89.7, -6.0, 0, false, 'Just east of East End pavilion'],
+    [-57.0, -23.0, 0, true, 'Inside 7 kontynentów cafe connecting neck'],
+    [-56.0, -30.0, 0, true, 'Inside 7 kontynentów cafe (way/505114890)'],
+    [-56.0, -36.4, 0, false, 'Just north of 7 kontynentów cafe']
+  ]) {
+    const p = toWorld(u, w, y);
+    assert.equal(walkerHits(p.x, p.z, y), want, `${label} at local (${u}, ${w}, y=${y})`);
+  }
+
+  // Unique exposed top surface on every pavilion roof, entrance deck and cafe roof (zero coplanar / z-fighting)
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [-77.2, 2.0, 6.7, 7.2, M.greenhouseGlass, 'West End south glass roof'],
+    [-57.2, 2.0, 10.0, 10.8, M.greenhouseGlass, 'Tall 1 south glass roof'],
+    [-40.2, -6.2, 8.8, 9.5, M.greenhouseGlass, 'Conn 1-2 south glass roof'],
+    [-20.2, -13.0, 18.65, 18.72, M.plasterWhite, 'Tall 2 central palm hall ridge cap'],
+    [-20.2, -2.0, 13.8, 14.5, M.greenhouseGlass, 'Tall 2 south glass roof'],
+    [-19.6, 14.0, 3.98, 4.05, M.slate, 'Main entrance vestibule flat roof'],
+    [-0.5, -6.2, 8.8, 9.5, M.greenhouseGlass, 'Conn 2-3 south glass roof'],
+    [17.2, 2.0, 10.0, 10.8, M.greenhouseGlass, 'Tall 3 south glass roof'],
+    [44.2, -17.5, 4.9, 5.4, M.greenhouseGlass, 'North Wing south glass roof'],
+    [37.2, 2.0, 6.2, 6.8, M.greenhouseGlass, 'Conn 3-4 south glass roof'],
+    [57.2, 11.0, 9.7, 10.4, M.greenhouseGlass, 'Tall 4 south glass roof'],
+    [77.2, -1.0, 6.0, 6.6, M.greenhouseGlass, 'East End south glass roof'],
+    [-56.0, -30.0, 4.78, 4.82, M.stoneGrey, '7 kontynentów cafe flat roof']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 25, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 25 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Side-on nearest-hit uniqueness probes at wall & gable mullion/transom crossings (zero duplicate coplanar faces)
+  for (const [orig, dir, label] of [
+    [new THREE.Vector3(-79.308714, 3.23, 8.0), new THREE.Vector3(0, 0, -1), 'West End south wall mullion/transom crossing'],
+    [new THREE.Vector3(-57.41, 3.20, 17.0), new THREE.Vector3(0, 0, -1), 'Tall 1 south wall mullion/transom crossing'],
+    [new THREE.Vector3(-22.708, 6.20, 10.5), new THREE.Vector3(0, 0, -1), 'Tall 2 south wall mullion/transom crossing'],
+    [new THREE.Vector3(-68.0, 6.20, -2.85), new THREE.Vector3(1, 0, 0), 'Tall 1 west gable mullion/transom crossing'],
+    [new THREE.Vector3(-33.0, 9.20, -6.12), new THREE.Vector3(1, 0, 0), 'Tall 2 west gable mullion/transom crossing']
+  ]) {
+    const hits = rayHits(localTris, orig, dir);
+    assert.ok(hits.length > 0, `${label}: side-on ray must hit`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.015, `${label}: duplicate coplanar face at crossing (${((hits[1].t - hits[0].t) * 1000).toFixed(2)} mm)`);
+    }
+  }
+
+  // Grazing joint probes: sealed eaves, ridges, pavilion joints, entrance-to-Tall-2 and cafe-neck-to-Tall-1
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.45) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(-19.6, 35, 3.0), toWorld(-19.6, 9.19, 9.60), 'Tall 2 south eave joint');
+  assertJointClosed(toWorld(-19.6, 35, 22.0), toWorld(-19.6, -13.0, 18.65), 'Tall 2 central ridge seam');
+  assertJointClosed(toWorld(-35.0, 22, 4.0), toWorld(-26.8, 9.19, 4.15), 'Entrance vestibule to Tall 2 flush joint');
+  assertJointClosed(toWorld(-45.0, -23.0, 3.0), toWorld(-55.31, -21.27, 4.10), '7 kontynentów neck to Tall 1 north flush joint');
+  assertJointClosed(toWorld(-40.0, 18, 6.0), toWorld(-48.10, -2.69, 7.60), 'Tall 1 to Conn 1-2 flush joint');
+
+  // Park Wilsona tree preservation: all 103 OSM trees within 220 m remain clear of Palmiarnia colliders
+  const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
+  const nearOsm = cityConfig.OSM_TREES.filter((t) => Math.hypot(t.x - s.x, t.z - s.z) <= 220);
+  assert.equal(nearOsm.length, 103, 'Park Wilsona OSM tree sample count within 220 m');
+  for (const t of nearOsm) {
+    assert.equal(isClearOfWalls(t.x, t.z, 0.85, t.species >= 0 ? t.species : 0, 1.2), true,
+      `Park Wilsona OSM tree (${t.x}, ${t.z}) stays clear of Palmiarnia`);
+  }
+  assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Palmiarnia footprint is rejected');
+
+  // Post-subdivision reserve check: zero spillover on block 886 (44/44 byte-identical to b1220ec) and untouched
+  // street frontages preserved on block 867 with zero generic colliders inside Palmiarnia's footprint/vestibule/bay
+  const { createHash } = require('node:crypto');
+  const inert = () => {
+    const fn = function () {};
+    const proxy = new Proxy(fn, {
+      get(_t, key) {
+        if (key === Symbol.toPrimitive) return () => 0;
+        if (key === Symbol.iterator || key === 'then') return undefined;
+        return proxy;
+      },
+      set: () => true, apply: () => proxy, construct: () => proxy
+    });
+    return proxy;
+  };
+  const stub = inert();
+  const { GEO } = require('../js/geodata.js');
+  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
+  const { buildCityBlocks } = loadModule(bldSrc, {
+    imports: {
+      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
+      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
+      './city-config.js': cityConfig, './geodata.js': { GEO },
+      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
+    },
+    globals: {
+      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
+      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
+    },
+    filename: 'buildings.js'
+  });
+  const city = buildCityBlocks(stub);
+  const fp886 = city.footprintsByBlock.get(886) || [];
+  assert.equal(fp886.length, 44, 'Block 886 keeps all 44 baseline footprints');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp886)).digest('hex').slice(0, 16), 'e23e841106f74359',
+    'Block 886 footprints are byte-identical to b1220ec baseline');
+  const fp867 = city.footprintsByBlock.get(867) || [];
+  assert.equal(fp867.length, 35, 'Block 867 retains all 35 untouched street-frontage footprints');
+  const strayInPalmiarnia = city.colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5, cz = (c.minZ + c.maxZ) * 0.5;
+    const dx = cx - s.x, dz = cz - s.z;
+    const u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+    return u >= -88 && u <= 88 && w >= -21 && w <= 22;
+  });
+  assert.equal(strayInPalmiarnia.length, 0, 'zero generic building colliders remain inside Palmiarnia footprint/vestibule/bay');
 });

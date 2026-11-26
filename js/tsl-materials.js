@@ -1511,13 +1511,14 @@ let _litWindowMat = null;
  * Each pane receives its own seed and lit share in its vertex UV attribute (u = paneSeed, v = litProbability),
  * ensuring the entire pane lights uniformly without splits across cell edges.
  */
-function createLitWindowMaterial() {
-  if (_litWindowMat) return _litWindowMat;
+function createLitWindowMaterial(opts = null) {
+  if (!opts && _litWindowMat) return _litWindowMat;
 
   const mat = new THREE.MeshStandardNodeMaterial({
     color: 0x1c2a36,
     roughness: 0.1,
-    metalness: 0.5
+    metalness: 0.5,
+    ...opts
   });
 
   const p = uv();
@@ -1537,7 +1538,7 @@ function createLitWindowMaterial() {
     usesInteriorGlow: true
   };
 
-  _litWindowMat = mat;
+  if (!opts) _litWindowMat = mat;
   return mat;
 }
 

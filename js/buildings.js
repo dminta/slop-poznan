@@ -1037,7 +1037,7 @@ function buildCityBlocks(scene) {
   // Post-subdivision landmark suppression (same RNG-preserving rewind as campusRings): suppresses only individual
   // generic buildings whose footprint overlaps these landmark rings without cutting pre-subdivision lot strips or
   // reshaping untouched neighbouring lots on the same frontage frame.
-  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena'].map((name) => {
+  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia'].map((name) => {
     const t = LANDMARK_SITES[name];
     if (!t || !t.ring || t.ring.length < 6) return null;
     const pts = [];
@@ -1052,6 +1052,24 @@ function buildCityBlocks(scene) {
     }
     return { pts, x0: x0 - 0.5, x1: x1 + 0.5, z0: z0 - 0.5, z1: z1 + 0.5 };
   }).filter(Boolean);
+  // Palmiarnia Poznańska's south entrance vestibule (w = 9.19..19.20), south entrance courtyard bay between Tall 2 and
+  // Tall 3 (w = -3.0..16.0), and flush shared-wall north cafe (way/505114890, w = -35.45..-21.27) lie just outside
+  // way/35270118's ring; reserve them tightly post-subdivision so no generic kamienica overlaps them without reshaping
+  // untouched lots on block 867 or block 886.
+  if (LANDMARK_SITES['Palmiarnia']) {
+    const t = LANDMARK_SITES['Palmiarnia'];
+    const cs = Math.cos(t.ang || 0), sn = Math.sin(t.ang || 0);
+    for (const [u0, u1, w0, w1] of [[-27.2, -12.0, 9.0, 19.6], [-9.2, 8.0, -3.0, 16.0], [-66.5, -45.3, -35.8, -21.0]]) {
+      const pts = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(([u, w]) => ({
+        x: t.x + u * cs + w * sn,
+        z: t.z - u * sn + w * cs
+      }));
+      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+      commitLandmarkReserves.push({
+        pts, x0: Math.min(...xs) - 0.5, x1: Math.max(...xs) + 0.5, z0: Math.min(...zs) - 0.5, z1: Math.max(...zs) + 0.5
+      });
+    }
+  }
   const hitsCommitReserve = (parts) => commitLandmarkReserves.some((r) => parts.some((p) => {
     const mx = (p.x0 + p.x1) * 0.5, mz = (p.z0 + p.z1) * 0.5;
     const samples = [
