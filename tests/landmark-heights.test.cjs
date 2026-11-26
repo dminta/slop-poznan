@@ -1002,3 +1002,244 @@ test('Kościół św. Marcina matches 2024 GUGiK NMPT - NMT heights, local-AABB 
     }
   }
 });
+
+test('Nowa Synagoga matches 2024 GUGiK NMPT - NMT heights, local-AABB fit scale, OBB colliders, roof joints and pin', () => {
+  const historicSource = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const historic = loadModule(historicSource, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-config.js': cityConfig
+    },
+    globals: { Math, console }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  historic.buildHistoricLandmarks({ group, colliders, M });
+  group.updateMatrixWorld(true);
+
+  const name = 'Nowa Synagoga';
+  const s = LANDMARK_SITES[name];
+  assert.ok(s, `Site '${name}' exists in LANDMARK_SITES`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'nowasynagoga');
+  assert.ok(pin, 'Pin nowasynagoga exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Nowa Synagoga');
+  assert.equal(pin.district, 'Stare Miasto');
+
+  const lm = findBySite(group, name);
+  const box = new THREE.Box3().setFromObject(lm);
+  const height = box.max.y - box.min.y;
+  assert.ok(Math.abs(height - 32.7) < 0.15, `Nowa Synagoga height ${height.toFixed(2)} m matches 32.7 m`);
+  assert.ok(Math.abs(box.max.y - 32.7) < 0.15, `Nowa Synagoga top ${box.max.y.toFixed(2)} m matches 32.7 m`);
+
+  // Emulation of Three.js local-AABB Box3.expandByObject fit-scale semantics (guards against rotated parent groups)
+  const invRoot = new THREE.Matrix4().compose(lm.position, lm.quaternion, lm.scale).invert();
+  let realMinX = Infinity, realMaxX = -Infinity, realMinZ = Infinity, realMaxZ = -Infinity;
+  const mats = new Set();
+  let tileTop = 0;
+  lm.traverse((n) => {
+    if (!n.isMesh) return;
+    if (n.material) mats.add(n.material);
+    const wb = new THREE.Box3().setFromObject(n);
+    if (n.material === M.tileRed) tileTop = Math.max(tileTop, wb.max.y);
+    if (!n.geometry?.attributes?.position) return;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const pos = n.geometry.attributes.position;
+    const arr = pos.array;
+    let lx0 = Infinity, lx1 = -Infinity, ly0 = Infinity, ly1 = -Infinity, lz0 = Infinity, lz1 = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
+      if (x < lx0) lx0 = x; if (x > lx1) lx1 = x;
+      if (y < ly0) ly0 = y; if (y > ly1) ly1 = y;
+      if (z < lz0) lz0 = z; if (z > lz1) lz1 = z;
+    }
+    for (const x of [lx0, lx1]) {
+      for (const y of [ly0, ly1]) {
+        for (const z of [lz0, lz1]) {
+          const p = new THREE.Vector3(x, y, z).applyMatrix4(rel);
+          if (p.x < realMinX) realMinX = p.x; if (p.x > realMaxX) realMaxX = p.x;
+          if (p.z < realMinZ) realMinZ = p.z; if (p.z > realMaxZ) realMaxZ = p.z;
+        }
+      }
+    }
+  });
+  const realSizeX = realMaxX - realMinX;
+  const realSizeZ = realMaxZ - realMinZ;
+  const realFitScale = Math.min(1, Math.min(s.w / realSizeX, s.d / realSizeZ) * 1.06);
+  assert.ok(Math.abs(realFitScale - 1) < 0.01,
+    `Nowa Synagoga emulated local-AABB fit scale ${realFitScale.toFixed(5)} (span ${realSizeX.toFixed(2)} x ${realSizeZ.toFixed(2)} m) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 0.01 && Math.abs(lm.scale.y - 1) < 0.01 && Math.abs(lm.scale.z - 1) < 0.01,
+    `Nowa Synagoga scale (${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)}) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(tileTop - 32.7) < 0.15, `Ventilator cap top ${tileTop.toFixed(2)} m matches 32.7 m`);
+  assert.ok(mats.has(M.glassLit), 'Nowa Synagoga uses M.glassLit for night windows');
+
+  // Both-sides gameplay buildingContact predicate probes (actual function from js/controllers.js, 0.48 m walking circle)
+  const ctrlSrc = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const bcStart = ctrlSrc.indexOf('function buildingContact(');
+  const bcEnd = ctrlSrc.indexOf('\n// The taxi\'s side stripe', bcStart);
+  assert.ok(bcStart > 0 && bcEnd > bcStart, 'Slice buildingContact from js/controllers.js');
+  const buildingContact = require('node:vm').runInNewContext(`(${ctrlSrc.slice(bcStart, bcEnd)})`, { Math });
+  const walkBody = (r) => ({ radius: r, extX: r, extZ: r, bottom: 0, top: 1.85 });
+  const blockedAt = (x, y, z, r = 0.48) => {
+    const body = walkBody(r > 0 ? r : 1e-4);
+    return colliders.some((c) => buildingContact(c, x, y, z, body));
+  };
+  const toWorld = (u, w, y = 1) => new THREE.Vector3(u, y, w).applyMatrix4(lm.matrixWorld);
+  const assertBlocked = (u, w, label, y = 1, r = 0.48) => {
+    const p = toWorld(u, w, y);
+    assert.ok(blockedAt(p.x, y, p.z, r), `${label} at (${u}, y=${y}, ${w}) r=${r} must be blocked`);
+  };
+  const assertFree = (u, w, label, y = 1, r = 0.48) => {
+    const p = toWorld(u, w, y);
+    assert.ok(!blockedAt(p.x, y, p.z, r), `${label} at (${u}, y=${y}, ${w}) r=${r} must be free`);
+  };
+
+  // West front: portal vestibule wall blocked, forecourt between flanking pavilions free, NW & SW pavilions blocked
+  assertBlocked(-21.95, 0, 'West entrance vestibule inside');
+  assertFree(-23.00, 0, 'West portal forecourt between pavilions free');
+  assertBlocked(-24.50, -10.5, 'NW west pavilion inside');
+  assertFree(-26.00, -10.5, 'Outside NW west pavilion');
+  assertBlocked(-24.50, 10.5, 'SW west pavilion inside');
+  assertFree(-26.00, 10.5, 'Outside SW west pavilion');
+  // Both west aisle east returns (shared X_AISLE_E = -9.20 m): -8.77 BLOCKED (0.05 m wall overlap), -8.67 FREE
+  assertBlocked(-8.77, -11.8, 'West north aisle east return inside 0.48 m circle');
+  assertFree(-8.67, -11.8, 'West north aisle east return outside 0.48 m circle');
+  assertBlocked(-8.77, 11.8, 'West south aisle east return inside 0.48 m circle');
+  assertFree(-8.67, 11.8, 'West south aisle east return outside 0.48 m circle');
+  // North & south transepts + 4 corner piers
+  assertBlocked(0, -16.0, 'North transept inside');
+  assertFree(0, -17.2, 'Outside north transept');
+  assertBlocked(0, 16.0, 'South transept inside');
+  assertFree(0, 17.3, 'Outside south transept');
+  assertBlocked(-7.5, -16.1, 'NW transept pier inside');
+  assertFree(-9.4, -16.1, 'Outside NW transept pier');
+  assertBlocked(7.6, 16.1, 'SE transept pier inside');
+  assertFree(9.5, 16.1, 'Outside SE transept pier');
+  // East arm & NE/SE corner bays
+  assertBlocked(24.1, 0, 'East gable wall inside');
+  assertFree(25.2, 0, 'Recess outside east gable between NE/SE bays');
+  assertBlocked(24.9, -10.2, 'East NE corner bay inside');
+  assertFree(26.0, -10.2, 'Outside east NE corner bay');
+  assertBlocked(24.9, 10.2, 'East SE corner bay inside');
+  assertFree(26.0, 10.2, 'Outside east SE corner bay');
+  // Vertical airspace above lower roofs & slopes stays free while solid roof bands & exposed chimneys block
+  assertFree(-23.8, -10.5, 'Airspace above NW pavilion at y=12', 12, 0.48);
+  assertFree(-24.0, 13.3, 'Airspace above SW pavilion outer slope at y=9', 9, 0.48);
+  assertBlocked(-24.0, 10.5, 'SW pavilion roof ridge band at y=9', 9, 0.48);
+  assertFree(-17.0, 13.3, 'Airspace above west south aisle outer slope at y=11', 11, 0.48);
+  assertBlocked(-17.0, 10.5, 'West south aisle roof band at y=8.8', 8.8, 0.48);
+  assertFree(-22.1, 0, 'Airspace above west entrance vestibule at y=6 (point)', 6, 0);
+  assertFree(-22.5, 0, 'Airspace above west entrance canopy at y=6 (0.48 m circle)', 6, 0.48);
+  assertFree(-15.0, -11.0, 'Airspace above west north side aisle at y=15', 15, 0.48);
+  assertFree(17.0, 12.8, 'Airspace above east hall outer roof slope at y=17', 17, 0.48);
+  assertBlocked(17.0, 5.0, 'East hall roof band at y=17', 17, 0.48);
+  assertFree(7.5, 0, 'Airspace above central pyramidal roof outer slope at y=28', 28, 0.48);
+  assertBlocked(0, 0, 'Central crossing tower ventilator at y=28', 28, 0.48);
+  // Twin exposed east-corner chimneys (u = 8.85..10.55, w = ±8.6 ± 0.85, top 27.25 m)
+  assertBlocked(10.60, 8.60, 'SE chimney shaft inside 0.48 m circle at y=26.4', 26.4, 0.48);
+  assertFree(11.20, 8.60, 'Outside SE chimney shaft at y=26.4', 26.4, 0.48);
+  assertBlocked(10.60, -8.60, 'NE chimney shaft inside 0.48 m circle at y=26.4', 26.4, 0.48);
+  assertFree(11.20, -8.60, 'Outside NE chimney shaft at y=26.4', 26.4, 0.48);
+
+  // Downward roof-joint probes across pyramidal crossing roof and wing roofs (zero open roof seams)
+  const tileTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || n.material !== M.tileRed || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        v[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+      }
+      tileTris.push([[v[0].x, v[0].y, v[0].z], [v[1].x, v[1].y, v[1].z], [v[2].x, v[2].y, v[2].z]]);
+    }
+  });
+  const roofHitY = (u, w) => {
+    let bestY = -Infinity;
+    for (const [a, b, c] of tileTris) {
+      const det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+      if (Math.abs(det) < 1e-9) continue;
+      const l1 = ((b[2] - c[2]) * (u - c[0]) + (c[0] - b[0]) * (w - c[2])) / det;
+      const l2 = ((c[2] - a[2]) * (u - c[0]) + (a[0] - c[0]) * (w - c[2])) / det;
+      const l3 = 1 - l1 - l2;
+      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) {
+        const y = l1 * a[1] + l2 * b[1] + l3 * c[1];
+        if (y > bestY) bestY = y;
+      }
+    }
+    return bestY;
+  };
+  for (const [u, w, minY, maxY, label] of [
+    [5.0, 5.0, 27.0, 31.6, 'Central tower SE pyramidal hip'],
+    [-5.0, -5.0, 27.0, 31.6, 'Central tower NW pyramidal hip'],
+    [-15.0, 0.0, 20.5, 22.0, 'West arm ridge'],
+    [0.0, -13.0, 20.5, 22.0, 'North transept ridge'],
+    [0.0, 13.0, 20.5, 22.0, 'South transept ridge'],
+    [17.0, 0.0, 22.0, 23.5, 'East arm ridge']
+  ]) {
+    const hitY = roofHitY(u, w);
+    assert.ok(hitY >= minY && hitY <= maxY, `${label} at (${u}, ${w}) must hit tiled roof in [${minY}, ${maxY}] (got ${hitY})`);
+  }
+
+  // Grazing 3D front-face ray probes across the crossing-tower eaves and wing eaves (zero daylight slits)
+  const allTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        v[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      allTris.push([v[0].clone(), v[1].clone(), v[2].clone()]);
+    }
+  });
+  const frontRayHits = (orig, dir) => {
+    for (const [a, b, c] of allTris) {
+      const e1 = b.clone().sub(a), e2 = c.clone().sub(a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      if (e2.dot(q) * inv > 1e-4) return true;
+    }
+    return false;
+  };
+  const camSW = new THREE.Vector3(s.x - 36, 2.0, s.z + 28);
+  for (const u of [-6, 0, 6]) {
+    for (let y = 25.15; y <= 25.55; y += 0.02) {
+      const dir = toWorld(u, 9.6, y).sub(camSW).normalize();
+      assert.ok(frontRayHits(camSW, dir), `Crossing tower south eave closed at u=${u}, y=${y.toFixed(2)}`);
+    }
+  }
+  const camEast = new THREE.Vector3(s.x + 42, 2.0, s.z + 24);
+  for (const u of [13, 18, 22]) {
+    for (let y = 12.25; y <= 12.55; y += 0.02) {
+      const dir = toWorld(u, 13.38, y).sub(camEast).normalize();
+      assert.ok(frontRayHits(camEast, dir), `East arm south eave closed at u=${u}, y=${y.toFixed(2)}`);
+    }
+  }
+  // Grazing probes across both west side-aisle east roof returns (rays from (-9, y, ±11) toward (-15, y, ±15))
+  for (const sgn of [-1, 1]) {
+    const side = sgn < 0 ? 'north' : 'south';
+    for (const y of [7.8, 8.4, 9.0, 9.5]) {
+      const orig = toWorld(-9, sgn * 11, y);
+      const dir = toWorld(-15, sgn * 15, y).sub(orig).normalize();
+      assert.ok(frontRayHits(orig, dir), `West ${side} aisle east roof return closed at y=${y.toFixed(1)}`);
+    }
+  }
+});

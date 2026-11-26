@@ -34,6 +34,8 @@ const BOZE_CIALO = { top: 39.5 };
 const ZBAWICIEL = { top: 62.6 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): nave ridge 27.8 m, west gable 28.2 m, east finial 29.12 m pointwise (29.31 m vs ±20 m NMT median)
 const MARCIN = { top: 29.4 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): crossing tower eaves 25.5 m, pyramidal hip 31.6 m, ventilator summit 32.72 m pointwise (32.89 m vs ±20 m NMT median)
+const SYNAGOGA = { top: 32.7 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -2261,6 +2263,370 @@ function buildSwMarcin(group, colliders, M) {
   }
 }
 
+// -------------------------------------------------------------------------------------------------------------------
+// Nowa Synagoga / dawna pływalnia miejska (ul. Wroniecka 11a / ul. Stawna, OSM way/118031186, 1906–07 Cremer &
+// Wolffenstein, converted in 1940–41 into a Wehrmacht swimming pool / Pływalnia Miejska until 2011): the exterior
+// copper dome and corner cupolas were removed during the swimming-pool conversion (the interior dome survives),
+// leaving today's massive square weathered-plaster central crossing tower under a four-sided dark-red clay-tile
+// pyramidal hipped roof and ventilator lantern, four steep gabled cross arms with rectangular multi-bay vertical
+// glazing as photographed, two squared-off pale-plaster flanking west gabled pavilions, a low west entrance vestibule
+// with pitched metal awning and twin circular portholes, four low corner buttress piers on the north/south transepts,
+// and twin tall east-corner chimneys (pl.wikipedia "Nowa Synagoga w Poznaniu", 2015–2023 Wikimedia Commons photos,
+// Poznań council resolution Protokół nr 9/2023 p. 10, Radio Poznań May 2026 conservator report). Heights from
+// 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): central tower eaves 25.5 m, pyramidal roof 31.6 m, ventilator
+// summit 32.7 m (32.72 m pointwise / 32.89 m vs ±20 m NMT median), chimneys 27.25 m, east ridge 23.0 m, west ridge
+// 21.4 m, N/S transept ridges 21.2 m, west flanking pavilions 10.6 m, west entrance canopy 4.9 m. Envelope
+// 50.49 × 33.98 m, ang −0.43° (−0.00748 rad).
+// -------------------------------------------------------------------------------------------------------------------
+function buildNowaSynagoga(group, colliders, M) {
+  const c0 = colliders.length;
+  const obj = new THREE.Group();
+  const b = parts(0.25);
+
+  // Local extents matching OSM way/118031186 (u along x west->east, w along z north->south)
+  const X_PAV = -25.24; // west face of NW/SW flanking pavilions
+  const X_WF = -21.90; // west main hall gable wall
+  const X_PORCH = -22.22; // west entrance vestibule front
+  const X_CW = -9.60; // central crossing tower west face
+  const X_CE = 9.60; // central crossing tower east face
+  const X_EF = 24.46; // east arm gable wall
+  const X_EEND = 25.24; // east NE/SE corner bay face
+  const Z_NTR = -16.43; // north transept gable wall
+  const Z_NW = -13.60; // west north side-aisle / pavilion outer wall
+  const Z_NE = -13.41; // east north outer wall
+  const Z_CN = -9.60; // central crossing tower north face
+  const Z_WHN = -7.35; // west central hall north wall
+  const Z_WHS = 7.35; // west central hall south wall
+  const Z_CS = 9.60; // central crossing tower south face
+  const Z_SE = 13.38; // east south outer wall
+  const Z_SW = 13.66; // west south side-aisle / pavilion outer wall
+  const Z_STR = 16.50; // south transept gable wall
+
+  const H_TOWER = 25.5;
+  const H_HIP = 31.6;
+  const H_W_EAVE = 13.2;
+  const H_W_RIDGE = 21.4;
+  const H_PAV_EAVE = 7.8;
+  const H_PAV_RIDGE = 10.6;
+  const H_TR_EAVE = 14.2;
+  const H_TR_RIDGE = 21.2;
+  const H_E_EAVE = 12.6;
+  const H_E_RIDGE = 23.0;
+
+  // --- 1. Central square crossing tower, pyramidal clay-tile hipped roof, ventilator lantern & twin chimneys ---
+  // Wall rises 0.35 m inside the pyramidal roof base (y = 25.4) with closed soffits underneath so no daylight sliver
+  // appears at the tower eaves from grazing ground views.
+  const TW = X_CE - X_CW; // 19.2
+  const TD = Z_CS - Z_CN; // 19.2
+  const HIP_Y = H_TOWER - 0.1; // 25.4
+  box(obj, TW, HIP_Y + 0.12, TD, M.plasterCream, 0, 0, 0);
+  pitchedRoof(obj, TW + 0.5, TD + 0.5, H_HIP - HIP_Y, M.tileRed, 0, HIP_Y, 0, { ridge: 'x', hip: 1 });
+  // Closed underside soffit ring around tower eaves (19.7 × 19.7 m)
+  put(b, M.stoneGrey, [TW + 0.5, 0.35, TD + 0.5, 0, HIP_Y - 0.35, 0]);
+  // Corbelled cornice band below tower eaves on all four sides
+  put(b, M.stoneGrey, [TW + 0.32, 0.45, TD + 0.32, 0, H_TOWER - 0.75, 0, SIDES]);
+  // Central square roof ventilator / lantern (30.8 -> 32.7 m exact summit)
+  box(obj, 2.6, 1.55, 2.6, M.stoneGrey, 0, 30.8, 0);
+  put(b, M.darkMetal, [2.66, 0.55, 2.66, 0, 31.65, 0, SIDES]);
+  pitchedRoof(obj, 2.85, 2.85, SYNAGOGA.top - 32.30, M.tileRed, 0, 32.30, 0, { ridge: 'x', hip: 1 });
+  // Twin tall east-corner chimneys on NE and SE corners of crossing tower (2024 LiDAR 27.22 / 27.31 m)
+  for (const cz of [-8.6, 8.6]) {
+    box(obj, 1.7, 27.1, 1.7, M.concrete, X_CE + 0.1, 0, cz);
+    put(b, M.stoneGrey, [1.86, 0.2, 1.86, X_CE + 0.1, 27.05, cz]);
+  }
+
+  // --- 2. West arm (main entrance front facing ul. Wroniecka): central gabled hall, side aisles, pavilions & porch ---
+  const W_ROOF_Y = H_W_EAVE - 0.2; // 13.0
+  box(obj, X_CW - X_WF + 0.4, W_ROOF_Y + 0.15, Z_WHS - Z_WHN, M.plasterCream, (X_WF + X_CW + 0.4) / 2, 0, 0);
+  // Two-slope pitched clay-tile roof (ridge along local x) so the west plaster gable stays flush and exposed
+  put(b, M.tileRed, {
+    poly: [[X_WF - 0.15, W_ROOF_Y, Z_WHN - 0.2], [X_CW + 0.4, W_ROOF_Y, Z_WHN - 0.2],
+      [X_CW + 0.4, H_W_RIDGE, 0], [X_WF - 0.15, H_W_RIDGE, 0]],
+    n: [0, 0.67, -0.74]
+  });
+  put(b, M.tileRed, {
+    poly: [[X_CW + 0.4, W_ROOF_Y, Z_WHS + 0.2], [X_WF - 0.15, W_ROOF_Y, Z_WHS + 0.2],
+      [X_WF - 0.15, H_W_RIDGE, 0], [X_CW + 0.4, H_W_RIDGE, 0]],
+    n: [0, 0.67, 0.74]
+  });
+  // Closed west gable wall triangle & eaves soffits
+  put(b, M.plasterCream, { poly: [[X_WF, W_ROOF_Y, Z_WHN], [X_WF, W_ROOF_Y, Z_WHS], [X_WF, H_W_RIDGE, 0]], n: [-1, 0, 0] });
+  put(b, M.stoneGrey, [X_CW - X_WF + 0.6, 0.2, 0.25, (X_WF + X_CW + 0.2) / 2, W_ROOF_Y - 0.2, Z_WHN - 0.08]);
+  put(b, M.stoneGrey, [X_CW - X_WF + 0.6, 0.2, 0.25, (X_WF + X_CW + 0.2) / 2, W_ROOF_Y - 0.2, Z_WHS + 0.08]);
+  // West gable 4-bay tall vertical glass-block window & small upper vent slot
+  {
+    const fW = face('x', X_WF, -1);
+    for (const wz of [-2.25, -0.75, 0.75, 2.25]) {
+      win(b, M, fW, wz, 5.4, 1.15, 8.4, { trim: M.stoneGrey, frame: 0.14 });
+    }
+    put(b, M.darkMetal, fbox(fW, 0, 0.55, 19.0, 1.1, 0.06, 0.12));
+  }
+  // Low west entrance vestibule (white plaster, granite plinth, recessed portal + steps, 2 portholes, zinc canopy)
+  box(obj, 2.5, 4.1, Z_WHS - Z_WHN, M.plasterWhite, X_PORCH + 1.25, 0, 0);
+  {
+    const fP = face('x', X_PORCH, -1);
+    band(b, M.granite, fP, Z_WHN, Z_WHS, 0, 0.65, 0.10);
+    // Recessed central main entrance portal + double doors + transom + granite steps
+    put(b, M.darkMetal, fbox(fP, 0, 3.8, 0.45, 2.95, 0.06, 0.12));
+    put(b, M.wood, fbox(fP, -0.78, 1.35, 0.45, 2.35, 0.09, 0.08));
+    put(b, M.wood, fbox(fP, 0.78, 1.35, 0.45, 2.35, 0.09, 0.08));
+    win(b, M, fP, 0, 2.85, 3.2, 0.5, { trim: M.darkMetal, frame: 0.08 });
+    // 3 granite entrance steps
+    put(b, M.granite, [0.75, 0.15, 4.4, X_PORCH - 0.375, 0, 0]);
+    put(b, M.granite, [0.50, 0.15, 4.2, X_PORCH - 0.25, 0.15, 0]);
+    put(b, M.granite, [0.25, 0.15, 4.0, X_PORCH - 0.125, 0.30, 0]);
+    // Two circular porthole windows on the north side of the entrance vestibule
+    for (const pz of [-5.5, -3.85]) {
+      panel(b, M.stoneGrey, fP, discOutline(0.48, 12), pz, 2.2, 0.04);
+      panel(b, M.glassLit, fP, discOutline(0.36, 12), pz, 2.2, 0.06);
+    }
+    // Sloped zinc entrance canopy (u = -22.65..-21.85, y = 3.7 -> 4.9 m)
+    put(b, M.zinc, {
+      poly: [[X_PORCH - 0.45, 3.7, Z_WHN], [X_PORCH - 0.45, 3.7, Z_WHS], [X_WF + 0.05, 4.9, Z_WHS], [X_WF + 0.05, 4.9, Z_WHN]],
+      n: [-0.75, 0.66, 0]
+    });
+    put(b, M.plasterWhite, { poly: [[X_PORCH - 0.45, 3.7, Z_WHN], [X_WF + 0.05, 3.7, Z_WHN], [X_WF + 0.05, 4.9, Z_WHN]], n: [0, 0, -1] });
+    put(b, M.plasterWhite, { poly: [[X_WF + 0.05, 3.7, Z_WHS], [X_PORCH - 0.45, 3.7, Z_WHS], [X_WF + 0.05, 4.9, Z_WHS]], n: [0, 0, 1] });
+    put(b, M.zinc, [0.5, 0.12, Z_WHS - Z_WHN, X_PORCH - 0.2, 3.62, 0]);
+  }
+  // West flanking side aisles (between west pavilions and central tower, lean-to roofs).
+  // Shared east return coordinate X_AISLE_E = X_CW + 0.4 (-9.20 m) keeps visible masonry, roof return triangles,
+  // and OBB colliders flush across both north and south returns.
+  const X_AISLE_E = X_CW + 0.4;
+  for (const [z0, z1, sgn] of [[Z_NW, Z_WHN, -1], [Z_WHS, Z_SW, 1]]) {
+    const zOut = sgn < 0 ? z0 : z1;
+    const zIn = sgn < 0 ? z1 : z0;
+    box(obj, X_AISLE_E - X_WF, H_PAV_EAVE + 0.15, z1 - z0, M.plasterCream, (X_WF + X_AISLE_E) / 2, 0, (z0 + z1) / 2);
+    // Lean-to clay-tile roof from outer eave (7.7 m) up to west hall wall (13.2 m), extending to X_AISLE_E
+    put(b, M.tileRed, {
+      poly: sgn < 0
+        ? [[X_WF - 0.15, H_PAV_EAVE - 0.1, zOut - 0.2], [X_AISLE_E, H_PAV_EAVE - 0.1, zOut - 0.2],
+           [X_AISLE_E, H_W_EAVE, zIn], [X_WF - 0.15, H_W_EAVE, zIn]]
+        : [[X_AISLE_E, H_PAV_EAVE - 0.1, zOut + 0.2], [X_WF - 0.15, H_PAV_EAVE - 0.1, zOut + 0.2],
+           [X_WF - 0.15, H_W_EAVE, zIn], [X_AISLE_E, H_W_EAVE, zIn]],
+      n: [0, 0.76, sgn * 0.65]
+    });
+    // Closed west gable triangle of side aisle
+    put(b, M.plasterCream, {
+      poly: sgn < 0
+        ? [[X_WF, H_PAV_EAVE - 0.1, zOut], [X_WF, H_PAV_EAVE - 0.1, zIn], [X_WF, H_W_EAVE, zIn]]
+        : [[X_WF, H_PAV_EAVE - 0.1, zIn], [X_WF, H_PAV_EAVE - 0.1, zOut], [X_WF, H_W_EAVE, zIn]],
+      n: [-1, 0, 0]
+    });
+    // Closed east return gable triangle meeting the exact lean-to roof profile & masonry at u = X_AISLE_E
+    put(b, M.plasterCream, {
+      poly: sgn < 0
+        ? [[X_AISLE_E, H_PAV_EAVE - 0.1, zIn], [X_AISLE_E, H_PAV_EAVE - 0.1, zOut], [X_AISLE_E, H_W_EAVE, zIn]]
+        : [[X_AISLE_E, H_PAV_EAVE - 0.1, zOut], [X_AISLE_E, H_PAV_EAVE - 0.1, zIn], [X_AISLE_E, H_W_EAVE, zIn]],
+      n: [1, 0, 0]
+    });
+    // Closed soffit along outer side-aisle eave
+    put(b, M.stoneGrey, [X_AISLE_E - X_WF + 0.15, 0.2, 0.25, (X_WF - 0.15 + X_AISLE_E) / 2, H_PAV_EAVE - 0.3, zOut + sgn * 0.08]);
+    // Side-aisle plinth and small rectangular windows (2 tiers)
+    const fSide = face('z', zOut, sgn);
+    band(b, M.granite, fSide, X_WF, X_CW, 0, 0.9, 0.10);
+    for (const xu of [-19.4, -16.4, -13.4, -10.8]) {
+      win(b, M, fSide, xu, 1.9, 1.0, 1.5, { trim: M.stoneGrey, frame: 0.1 });
+      win(b, M, fSide, xu, 4.8, 1.0, 1.6, { trim: M.stoneGrey, frame: 0.1 });
+    }
+  }
+  // Two projecting west gabled pavilions (NW & SW, squared-off 1940 replacements of the 1907 corner cupolas)
+  for (const [z0, z1] of [[Z_NW, -7.34], [7.36, Z_SW]]) {
+    const zc = (z0 + z1) / 2;
+    const pw = z1 - z0;
+    const xEnd = z0 < 0 ? X_PAV : -25.22;
+    const pRoofY = H_PAV_EAVE - 0.15;
+    box(obj, X_WF - xEnd + 0.3, pRoofY + 0.11, pw, M.plasterWhite, (xEnd + X_WF + 0.3) / 2, 0, zc);
+    put(b, M.tileRed, {
+      poly: [[xEnd - 0.12, pRoofY, z0 - 0.18], [X_WF + 0.3, pRoofY, z0 - 0.18],
+        [X_WF + 0.3, H_PAV_RIDGE, zc], [xEnd - 0.12, H_PAV_RIDGE, zc]],
+      n: [0, 0.74, -0.67]
+    });
+    put(b, M.tileRed, {
+      poly: [[X_WF + 0.3, pRoofY, z1 + 0.18], [xEnd - 0.12, pRoofY, z1 + 0.18],
+        [xEnd - 0.12, H_PAV_RIDGE, zc], [X_WF + 0.3, H_PAV_RIDGE, zc]],
+      n: [0, 0.74, 0.67]
+    });
+    // Closed west gable triangle on pavilion
+    put(b, M.plasterWhite, { poly: [[xEnd, pRoofY, z0], [xEnd, pRoofY, z1], [xEnd, H_PAV_RIDGE, zc]], n: [-1, 0, 0] });
+    // Granite plinth & single tall vertical glass-block window on west gable
+    const fPav = face('x', xEnd, -1);
+    band(b, M.granite, fPav, z0, z1, 0, 0.85, 0.10);
+    win(b, M, fPav, zc, 1.5, 1.35, 5.4, { trim: M.stoneGrey, frame: 0.12 });
+    const sgn = z0 < 0 ? -1 : 1;
+    band(b, M.granite, face('z', sgn < 0 ? z0 : z1, sgn), xEnd, X_WF, 0, 0.85, 0.10);
+  }
+
+  // --- 3. North & South gabled transepts (facing ul. Stawna / ul. Żydowska) + 4 corner buttress piers ---
+  const TR_ROOF_Y = H_TR_EAVE - 0.2; // 14.0
+  for (const [zOut, zIn, sgn, u0, u1] of [
+    [Z_NTR, Z_CN, -1, -8.17, 8.17],
+    [Z_STR, Z_CS, 1, -8.06, 8.27]
+  ]) {
+    const uc = (u0 + u1) / 2;
+    const uw = u1 - u0;
+    const zMin = Math.min(zOut, zIn);
+    const zMax = Math.max(zOut, zIn);
+    const zLen = zMax - zMin;
+    const zMid = (zMin + zMax) / 2;
+    box(obj, uw, TR_ROOF_Y + 0.12, zLen + 0.4, M.plasterCream, uc, 0, zMid - sgn * 0.2);
+    const zR0 = sgn < 0 ? zOut - 0.15 : zIn - 0.4;
+    const zR1 = sgn < 0 ? zIn + 0.4 : zOut + 0.15;
+    put(b, M.tileRed, {
+      poly: [[u0 - 0.2, TR_ROOF_Y, zR1], [u0 - 0.2, TR_ROOF_Y, zR0],
+        [uc, H_TR_RIDGE, zR0], [uc, H_TR_RIDGE, zR1]],
+      n: [-0.65, 0.76, 0]
+    });
+    put(b, M.tileRed, {
+      poly: [[u1 + 0.2, TR_ROOF_Y, zR0], [u1 + 0.2, TR_ROOF_Y, zR1],
+        [uc, H_TR_RIDGE, zR1], [uc, H_TR_RIDGE, zR0]],
+      n: [0.65, 0.76, 0]
+    });
+    // Closed gable triangle & eaves soffits
+    put(b, M.plasterCream, {
+      poly: sgn < 0
+        ? [[u1, TR_ROOF_Y, zOut], [u0, TR_ROOF_Y, zOut], [uc, H_TR_RIDGE, zOut]]
+        : [[u0, TR_ROOF_Y, zOut], [u1, TR_ROOF_Y, zOut], [uc, H_TR_RIDGE, zOut]],
+      n: [0, 0, sgn]
+    });
+    put(b, M.stoneGrey, [0.25, 0.2, zLen + 0.5, u0 - 0.08, TR_ROOF_Y - 0.2, zMid - sgn * 0.15]);
+    put(b, M.stoneGrey, [0.25, 0.2, zLen + 0.5, u1 + 0.08, TR_ROOF_Y - 0.2, zMid - sgn * 0.15]);
+    // Plinth & tall 4-bay vertical window on transept gable
+    const fTr = face('z', zOut, sgn);
+    band(b, M.granite, fTr, u0, u1, 0, 1.0, 0.10);
+    for (const xu of [-2.25, -0.75, 0.75, 2.25]) {
+      win(b, M, fTr, uc + xu, 3.0, 1.15, 9.6, { trim: M.stoneGrey, frame: 0.14 });
+    }
+  }
+  // Four corner buttress/pier projections matching exact OSM corners on north & south transepts
+  for (const [x0, x1, z0, z1] of [
+    [-8.68, -6.46, -16.99, -15.15],
+    [6.56, 8.73, -16.98, -15.05],
+    [-8.65, -6.76, 15.15, 16.90],
+    [6.66, 8.80, 15.17, 16.99]
+  ]) {
+    const pw = x1 - x0, pd = z1 - z0, px = (x0 + x1) / 2, pz = (z0 + z1) / 2;
+    box(obj, pw, 4.6, pd, M.plasterCream, px, 0, pz);
+    put(b, M.granite, [pw + 0.08, 1.0, pd + 0.08, px, 0, pz, SIDES]);
+    pitchedRoof(obj, pw + 0.16, pd + 0.16, 0.6, M.tileRed, px, 4.55, pz, { ridge: 'x', hip: 1 });
+  }
+
+  // --- 4. East arm (wide gabled hall + NE/SE corner projections + east gable siren frame) ---
+  const E_ROOF_Y = H_E_EAVE - 0.2; // 12.4
+  const EW = X_EF - X_CE; // 14.86
+  const ED = Z_SE - Z_NE; // 26.79
+  const E_ZC = (Z_NE + Z_SE) / 2; // -0.015
+  box(obj, EW + 0.4, E_ROOF_Y + 0.12, ED, M.plasterCream, (X_CE + X_EF - 0.4) / 2, 0, E_ZC);
+  put(b, M.tileRed, {
+    poly: [[X_CE - 0.4, E_ROOF_Y, Z_NE - 0.22], [X_EF + 0.15, E_ROOF_Y, Z_NE - 0.22],
+      [X_EF + 0.15, H_E_RIDGE, E_ZC], [X_CE - 0.4, H_E_RIDGE, E_ZC]],
+    n: [0, 0.79, -0.61]
+  });
+  put(b, M.tileRed, {
+    poly: [[X_EF + 0.15, E_ROOF_Y, Z_SE + 0.22], [X_CE - 0.4, E_ROOF_Y, Z_SE + 0.22],
+      [X_CE - 0.4, H_E_RIDGE, E_ZC], [X_EF + 0.15, H_E_RIDGE, E_ZC]],
+    n: [0, 0.79, 0.61]
+  });
+  // Closed east gable wall triangle & eaves soffits
+  put(b, M.plasterCream, { poly: [[X_EF, E_ROOF_Y, Z_SE], [X_EF, E_ROOF_Y, Z_NE], [X_EF, H_E_RIDGE, E_ZC]], n: [1, 0, 0] });
+  put(b, M.stoneGrey, [EW + 0.5, 0.2, 0.28, (X_CE + X_EF - 0.2) / 2, E_ROOF_Y - 0.2, Z_NE - 0.10]);
+  put(b, M.stoneGrey, [EW + 0.5, 0.2, 0.28, (X_CE + X_EF - 0.2) / 2, E_ROOF_Y - 0.2, Z_SE + 0.10]);
+  // East gable 4-bay tall window, upper vent & small dark-metal siren platform at apex
+  {
+    const fE = face('x', X_EF, 1);
+    band(b, M.granite, fE, Z_NE, Z_SE, 0, 1.0, 0.10);
+    for (const wz of [-3.0, -1.0, 1.0, 3.0]) {
+      win(b, M, fE, wz, 5.2, 1.25, 6.8, { trim: M.stoneGrey, frame: 0.14 });
+    }
+    put(b, M.darkMetal, fbox(fE, 0, 0.55, 20.4, 1.2, 0.06, 0.12));
+    put(b, M.darkMetal, [0.9, 0.9, 0.9, X_EF - 0.45, H_E_RIDGE - 0.1, E_ZC]);
+  }
+  // North & south flanks of east arm: plinth + 3 rows of rectangular windows
+  for (const [zFace, sgn] of [[Z_NE, -1], [Z_SE, 1]]) {
+    const fS = face('z', zFace, sgn);
+    band(b, M.granite, fS, X_CE, X_EF, 0, 1.0, 0.10);
+    for (const xu of [12.0, 15.2, 18.4, 21.6]) {
+      win(b, M, fS, xu, 2.0, 1.1, 1.5, { trim: M.stoneGrey, frame: 0.1 });
+      win(b, M, fS, xu, 5.2, 1.1, 1.6, { trim: M.stoneGrey, frame: 0.1 });
+      win(b, M, fS, xu, 8.6, 1.1, 1.6, { trim: M.stoneGrey, frame: 0.1 });
+    }
+  }
+  // East NE & SE shallow corner projections matching exact OSM outline (u = 24.46..25.24)
+  for (const [z0, z1] of [[Z_NE, -7.08], [7.02, Z_SE]]) {
+    const zc = (z0 + z1) / 2;
+    const zd = z1 - z0;
+    const xEnd = z0 < 0 ? 25.20 : X_EEND;
+    box(obj, xEnd - X_EF + 0.2, H_E_EAVE, zd, M.plasterCream, (X_EF + xEnd - 0.2) / 2, 0, zc);
+    put(b, M.granite, [xEnd - X_EF + 0.1, 1.0, zd + 0.08, (X_EF + xEnd) / 2, 0, zc, SIDES]);
+    put(b, M.tileRed, {
+      poly: [[X_EF - 0.1, H_E_EAVE + 0.4, z0], [xEnd + 0.12, H_E_EAVE - 0.05, z0],
+        [xEnd + 0.12, H_E_EAVE - 0.05, z1], [X_EF - 0.1, H_E_EAVE + 0.4, z1]],
+      n: [0.55, 0.83, 0]
+    });
+  }
+
+  emit(obj, b);
+  group.add(obj);
+
+  // Tight masonry OBB colliders in local (u, w); fitToSite turns each to site.ang = -0.00748 rad.
+  // Wall volumes stop at eave height, roof slopes are approximated by narrower stepped bands inside each roof
+  // envelope, exposed chimney shafts are included, and west side aisles share X_AISLE_E (-9.20 m) with visible walls.
+  // Central crossing tower walls (25.5 m) + stepped pyramidal roof bands + ventilator lantern (32.7 m)
+  collider(colliders, X_CW, X_CE, Z_CN, Z_CS, H_TOWER);
+  collider(colliders, -6.5, 6.5, -6.5, 6.5, 27.5);
+  collider(colliders, -3.5, 3.5, -3.5, 3.5, 29.4);
+  collider(colliders, -1.5, 1.5, -1.5, 1.5, SYNAGOGA.top);
+  // Twin tall east-corner chimneys (NE & SE, shafts u = 8.85..10.55, w = ±8.6 ± 0.85, top 27.25 m)
+  for (const cz of [-8.6, 8.6]) {
+    collider(colliders, X_CE + 0.1 - 0.85, X_CE + 0.1 + 0.85, cz - 0.85, cz + 0.85, 27.25);
+  }
+  // West central gabled hall walls (13.2 m) + stepped gable roof bands (21.4 m)
+  collider(colliders, X_WF, X_CW, Z_WHN, Z_WHS, H_W_EAVE);
+  collider(colliders, X_WF, X_CW, -5.0, 5.0, 15.8);
+  collider(colliders, X_WF, X_CW, -2.5, 2.5, 18.6);
+  collider(colliders, X_WF, X_CW, -0.8, 0.8, H_W_RIDGE);
+  // West entrance vestibule (leaves steps & forecourt pavement free)
+  collider(colliders, X_PORCH, X_WF, Z_WHN, Z_WHS, 5.0);
+  // West north & south side aisles sharing X_AISLE_E (-9.20 m): outer walls to 7.8 m + stepped lean-to roof bands
+  collider(colliders, X_WF, X_AISLE_E, Z_NW, Z_WHN, H_PAV_EAVE);
+  collider(colliders, X_WF, X_AISLE_E, -11.4, Z_WHN, 9.7);
+  collider(colliders, X_WF, X_AISLE_E, -9.3, Z_WHN, 11.5);
+  collider(colliders, X_WF, X_AISLE_E, Z_WHS, Z_SW, H_PAV_EAVE);
+  collider(colliders, X_WF, X_AISLE_E, Z_WHS, 11.4, 9.7);
+  collider(colliders, X_WF, X_AISLE_E, Z_WHS, 9.3, 11.5);
+  // NW & SW west flanking pavilions: walls to 7.8 m + stepped gable roof bands (10.6 m)
+  collider(colliders, X_PAV, X_WF, Z_NW, -7.34, H_PAV_EAVE);
+  collider(colliders, X_PAV, X_WF, -12.07, -8.87, 9.1);
+  collider(colliders, X_PAV, X_WF, -11.07, -9.87, H_PAV_RIDGE);
+  collider(colliders, -25.22, X_WF, 7.36, Z_SW, H_PAV_EAVE);
+  collider(colliders, -25.22, X_WF, 8.91, 12.11, 9.1);
+  collider(colliders, -25.22, X_WF, 9.91, 11.11, H_PAV_RIDGE);
+  // North & south transepts: walls to 14.2 m + stepped gable roof bands (21.2 m)
+  collider(colliders, -8.17, 8.17, Z_NTR, Z_CN, H_TR_EAVE);
+  collider(colliders, -5.5, 5.5, Z_NTR, Z_CN, 16.4);
+  collider(colliders, -2.8, 2.8, Z_NTR, Z_CN, 18.8);
+  collider(colliders, -0.9, 0.9, Z_NTR, Z_CN, H_TR_RIDGE);
+  collider(colliders, -8.06, 8.27, Z_CS, Z_STR, H_TR_EAVE);
+  collider(colliders, -5.4, 5.6, Z_CS, Z_STR, 16.4);
+  collider(colliders, -2.7, 2.9, Z_CS, Z_STR, 18.8);
+  collider(colliders, -0.8, 1.0, Z_CS, Z_STR, H_TR_RIDGE);
+  // Four transept corner buttress piers
+  collider(colliders, -8.68, -6.46, -16.99, -15.15, 5.2);
+  collider(colliders, 6.56, 8.73, -16.98, -15.05, 5.2);
+  collider(colliders, -8.65, -6.76, 15.15, 16.90, 5.2);
+  collider(colliders, 6.66, 8.80, 15.17, 16.99, 5.2);
+  // East arm main hall: walls to 12.6 m + stepped gable roof bands (23.0 m) + NE/SE corner projections
+  collider(colliders, X_CE, X_EF, Z_NE, Z_SE, H_E_EAVE);
+  collider(colliders, X_CE, X_EF, -10.0, 10.0, 15.2);
+  collider(colliders, X_CE, X_EF, -6.5, 6.5, 17.9);
+  collider(colliders, X_CE, X_EF, -3.2, 3.2, 20.5);
+  collider(colliders, X_CE, X_EF, -1.0, 1.0, H_E_RIDGE);
+  collider(colliders, X_EF, 25.20, Z_NE, -7.08, H_E_EAVE);
+  collider(colliders, X_EF, X_EEND, 7.02, Z_SE, H_E_EAVE);
+
+  fitToSite([obj], site('Nowa Synagoga'), colliders, c0, { height: SYNAGOGA.top });
+}
+
 function buildHistoricLandmarks({ group, colliders, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -2277,6 +2643,7 @@ function buildHistoricLandmarks({ group, colliders, M }) {
   buildBozeCialo(group, colliders, M);
   buildZbawiciel(group, colliders, M);
   buildSwMarcin(group, colliders, M);
+  buildNowaSynagoga(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

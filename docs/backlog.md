@@ -319,8 +319,7 @@ share are not thinned; [central-density record](observations/central-density-202
   [Ranked opportunities](observations/perf-older-devices-2026-11-11.md).
 - **City-specific buildings and empty land (surveyed 2026-11-25).** Queue, one task at a time, each visual → user
   approval before merge:
-  1. **Centre landmarks, one per task:** Nowa Synagoga / pływalnia (118031186, ~(70, −267)),
-     Collegium Novum (34239935, ~(−864, 546)), Bazylika św. Józefa (129682750, ~(−246, −559)), Pałac Arcybiskupi +
+  1. **Centre landmarks, one per task:** Collegium Novum (34239935, ~(−864, 546)), Bazylika św. Józefa (129682750, ~(−246, −559)), Pałac Arcybiskupi +
      Psałteria (442010243 / 50350284), Hala Arena (279682863, replaces the generic `arenaBlock` octagon), Palmiarnia
      (35270118). Later: Alfa towers, św. Małgorzata + Komandoria, Termy Maltańskie, Wszystkich Świętych, MB Bolesna.
      Heights from the lidar, as for the existing landmarks; recipe in [world](world.md) (landmark pattern).

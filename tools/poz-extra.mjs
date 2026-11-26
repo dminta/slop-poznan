@@ -232,6 +232,7 @@ const LANDMARK_ELEMENTS = {
   'Kościół Bożego Ciała': ['way/106179574'],
   'Kościół Najświętszego Zbawiciela': ['way/45838061'],
   'Kościół św. Marcina': ['way/110367675'],
+  'Nowa Synagoga': ['way/118031186'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -258,7 +259,9 @@ const LANDMARK_H = {
   // Kościół Najświętszego Zbawiciela: 2024-09-17 GUGiK NMPT − NMT spire tip 59.96 m (modeled 60.0 m) + 2.6 m cross
   'Kościół Najświętszego Zbawiciela': 62.6,
   // Kościół św. Marcina: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) ridge 27.8 m, east finial summit 29.12 m (29.31 m vs ±20 m NMT median)
-  'Kościół św. Marcina': 29.4
+  'Kościół św. Marcina': 29.4,
+  // Nowa Synagoga / dawna pływalnia: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) crossing eaves 25.5 m, pyramidal hip 31.6 m, ventilator summit 32.72 m (32.89 m vs ±20 m NMT median)
+  'Nowa Synagoga': 32.7
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights
