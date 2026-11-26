@@ -25,7 +25,7 @@ GEO_DATA=/some/dir node ... tools/build-poznan.mjs                # read inputs 
   EDTs are large.
 - The output is deterministic. A rebuild from the committed `tools/data` reproduces the committed `js/geodata.js` byte for byte (verified for the west-expansion output on 2026-11-08). After any change to tools/, build to a temporary path and `cmp` it against the committed file: an unexpected diff means a behaviour change.
 - `tests/geodata.test.mjs` compares its fresh offline build byte for byte with the committed file, including the
-  deterministic header. It also checks the exact 44 landmark names and validates their placement and footprints,
+  deterministic header. It also checks the exact 45 landmark names and validates their placement and footprints,
   so a missing site cannot pass through the map tests unnoticed.
 - `js/geodata.js` is GENERATED: its header says "do not edit by hand", and its single JSON line is about 4.6 MB. To change any geodata value, change the tools or the inputs and rebuild. Commit the regenerated file together with the tool change.
 - Read the build's `[geodata]` log lines (counts, the frame, the per-key KB at the end). They are the quickest sanity check after a change.
@@ -64,9 +64,10 @@ tools/overpass.sh tools/data/poz_landmarks.json tools/data/q_poz_landmarks.overp
 - To add a landmark footprint, add its exact OSM name to `q_poz_landmarks.overpassql` (ways and relations) and its curated entry to `poz-extra.mjs`, then refetch and rebuild. For the runtime side, see [`world.md`](world.md).
 - The 11 historic landmark elements added on 2026-11-05, the 4 Stary Rynek central-block ways added on 2026-11-25
   (`way/30611685` Waga Miejska, `way/262848267` Odwach, `way/35273660` Wielkopolskie Muzeum Wojskowe, `way/35273661`
-  Galeria Miejska Arsenał), and `way/45838061` (Kościół pw. Najświętszego Zbawiciela, added 2026-11-25) were copied into
-  `tools/data/poz_landmarks.json` from the committed `poz_buildings.json` snapshot (identical geometry and tags) rather
-  than refetching via Overpass, keeping the core OSM snapshot frozen and reproducible offline.
+  Galeria Miejska Arsenał), `way/45838061` (Kościół pw. Najświętszego Zbawiciela, added 2026-11-25), and `way/110367675`
+  (Kościół pw. Świętego Marcina, added 2026-11-26) were copied into `tools/data/poz_landmarks.json` from the committed
+  `poz_buildings.json` snapshot (identical geometry and tags) rather than refetching via Overpass, keeping the core OSM
+  snapshot frozen and reproducible offline.
 - The build logs `WARNING landmark query name "…" matches nothing` for every name in the query's `["name"~…]` / `["name"=…]` filters that no snapshot element carries: an OSM rename otherwise drops the landmark silently. Unnamed footprints (Domki Budnicze, Bałtyk) are fetched by id or by another tag.
 
 ## Piotrowo campus snapshot (2026-11-12)
@@ -227,7 +228,7 @@ western strip was fetched (OSM base 2026-11-08T17:54Z) and merged into the commi
 | `poz_tram_routes.json` | `q_poz_tram_routes.overpassql` | padded box | 46 `route=tram` relations (members only) | 0.2 MB |
 | `poz_water.json` | `q_poz_water.overpassql` | city | 1,571 (1,543 ways, 28 relations) | 2.4 MB |
 | `poz_parks.json` | `q_poz_parks.overpassql` | city + padded box | 8,345 (8,181 ways, 164 relations) | 11 MB |
-| `poz_landmarks.json` | `q_poz_landmarks.overpassql` | D3 | 52 (43 ways, 8 relations, 1 node) | 0.2 MB |
+| `poz_landmarks.json` | `q_poz_landmarks.overpassql` | D3 | 53 (44 ways, 8 relations, 1 node) | 0.2 MB |
 | `poz_admin.json` | `q_poz_admin.overpassql` | city | 344 (148 relations, 26 ways, 170 nodes) | 2.1 MB |
 | `poz_buildings.json` | `q_poz_buildings.overpassql` | padded box | 43,344 (43,161 ways, 183 relations) | 24 MB |
 | `poz_industry.json` | `q_poz_industry.overpassql` | padded box | 476 (473 ways, 3 relations): substations, storage tanks, works, chimneys, silos and plants | 0.3 MB |
@@ -237,7 +238,7 @@ western strip was fetched (OSM base 2026-11-08T17:54Z) and merged into the commi
 The 2026-11-08 west expansion fetched the new padded strip and merged it into these committed snapshots; the file sizes
 are the compact `JSON.stringify` output of `tools/merge-extent.mjs`, not the raw Overpass pretty print.
 `q_poz_landmarks.overpassql` carries the Etap 2 D3 (16.800 E) but `poz_landmarks.json` was not refetched: none of its
-41 named sites (44 total including Piotrowo) lies west of 16.85686 E, so the landmark snapshot stays frozen. It carries
+42 named sites (45 total including Piotrowo) lies west of 16.85686 E, so the landmark snapshot stays frozen. It carries
 `man_made=cooling_tower|chimney|storage_tank|silo|works` and `power=plant|substation`. Only one chimney and no cooling
 tower fall inside the detail box (Karolin's two cooling towers
 and 204 m chimney are outside it and already in `js/satellite-sites.js`); EC Garbary's towers are a curated runtime fallback.

@@ -4300,7 +4300,7 @@ function buildCityBlocks(scene) {
     'Novotel', 'AND2', 'Nowy Rynek', 'Delta',
     'Biblioteka Raczyńskich', 'Pałac Działyńskich', 'Hotel Bazar', 'Muzeum Narodowe', 'Teatr Polski',
     'Collegium Maius', 'Kościół Bernardynów', 'Kościół Franciszkanów', 'Kościół Najświętszej Marii Panny',
-    'Kościół św. Wojciecha', 'Kościół Bożego Ciała', 'Kościół Najświętszego Zbawiciela',
+    'Kościół św. Wojciecha', 'Kościół Bożego Ciała', 'Kościół Najświętszego Zbawiciela', 'Kościół św. Marcina',
     // Enea Stadion: its park block (GEO.blockFootprints[1658]) would otherwise put a generic facility hall on the bowl
     'Enea Stadion', 'Centrum Wykładowe PP', 'Biblioteka Techniczna PP', 'Hala Sportowa PP'
   ].map((name) => {

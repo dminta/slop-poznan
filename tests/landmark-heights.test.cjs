@@ -732,3 +732,273 @@ test('Kościół Najświętszego Zbawiciela matches 2024 GUGiK NMPT - NMT height
   assertFree(11.35, -17.20, 'East right sacristy rear buttress outside');
   assertBlocked(10.70, -14.80, 'East right sacristy front buttress inside');
 });
+
+test('Kościół św. Marcina matches 2024 GUGiK NMPT - NMT heights, local-AABB fit scale, OBB colliders and pin', () => {
+  const historicSource = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const historic = loadModule(historicSource, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-config.js': cityConfig
+    },
+    globals: { Math, console }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  historic.buildHistoricLandmarks({ group, colliders, M });
+  group.updateMatrixWorld(true);
+
+  const name = 'Kościół św. Marcina';
+  const s = LANDMARK_SITES[name];
+  assert.ok(s, `Site '${name}' exists in LANDMARK_SITES`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'kosciolswmarcina');
+  assert.ok(pin, 'Pin kosciolswmarcina exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Kościół św. Marcina');
+  assert.equal(pin.district, 'Stare Miasto');
+
+  const lm = findBySite(group, name);
+  const box = new THREE.Box3().setFromObject(lm);
+  const height = box.max.y - box.min.y;
+  assert.ok(Math.abs(height - 29.4) < 0.15, `Św. Marcin height ${height.toFixed(2)} m matches 29.4 m`);
+  assert.ok(Math.abs(box.max.y - 29.4) < 0.15, `Św. Marcin top ${box.max.y.toFixed(2)} m matches 29.4 m`);
+
+  // Emulation of Three.js local-AABB Box3.expandByObject fit-scale semantics (guards against rotated parent groups)
+  const invRoot = new THREE.Matrix4().compose(lm.position, lm.quaternion, lm.scale).invert();
+  let realMinX = Infinity, realMaxX = -Infinity, realMinZ = Infinity, realMaxZ = -Infinity;
+  const mats = new Set();
+  let tileTop = 0;
+  let brickTop = 0;
+  lm.traverse((n) => {
+    if (!n.isMesh) return;
+    if (n.material) mats.add(n.material);
+    const wb = new THREE.Box3().setFromObject(n);
+    if (n.material === M.tileRed) tileTop = Math.max(tileTop, wb.max.y);
+    if (n.material === M.brick) brickTop = Math.max(brickTop, wb.max.y);
+    if (!n.geometry?.attributes?.position) return;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const pos = n.geometry.attributes.position;
+    const arr = pos.array;
+    let lx0 = Infinity, lx1 = -Infinity, ly0 = Infinity, ly1 = -Infinity, lz0 = Infinity, lz1 = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
+      if (x < lx0) lx0 = x; if (x > lx1) lx1 = x;
+      if (y < ly0) ly0 = y; if (y > ly1) ly1 = y;
+      if (z < lz0) lz0 = z; if (z > lz1) lz1 = z;
+    }
+    for (const x of [lx0, lx1]) {
+      for (const y of [ly0, ly1]) {
+        for (const z of [lz0, lz1]) {
+          const p = new THREE.Vector3(x, y, z).applyMatrix4(rel);
+          if (p.x < realMinX) realMinX = p.x; if (p.x > realMaxX) realMaxX = p.x;
+          if (p.z < realMinZ) realMinZ = p.z; if (p.z > realMaxZ) realMaxZ = p.z;
+        }
+      }
+    }
+  });
+  const realSizeX = realMaxX - realMinX;
+  const realSizeZ = realMaxZ - realMinZ;
+  const realFitScale = Math.min(1, Math.min(s.w / realSizeX, s.d / realSizeZ) * 1.06);
+  assert.ok(Math.abs(realFitScale - 1) < 0.01,
+    `Św. Marcin emulated local-AABB fit scale ${realFitScale.toFixed(5)} (span ${realSizeX.toFixed(2)} x ${realSizeZ.toFixed(2)} m) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 0.01 && Math.abs(lm.scale.y - 1) < 0.01 && Math.abs(lm.scale.z - 1) < 0.01,
+    `Św. Marcin scale (${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)}) must stay within 1% of 1.0`);
+  assert.ok(Math.abs(tileTop - 27.8) < 0.15, `Nave tile ridge ${tileTop.toFixed(2)} m matches 27.8 m`);
+  assert.ok(Math.abs(brickTop - 28.2) < 0.15, `West brick gable ${brickTop.toFixed(2)} m matches 28.2 m`);
+  assert.ok(mats.has(M.glassLit), 'Św. Marcin uses M.glassLit for night windows');
+
+  // OBB collider alignment checks along west front, flanks, buttresses, polygonal east apse and vertical airspace.
+  // Tests both point containment (r = 0) and the gameplay walking body circle (r = 0.48 m) at a given elevation y.
+  const circleHitsObb = (c, x, z, r = 0) => {
+    if (!c.obb) {
+      const cx = Math.max(c.minX, Math.min(x, c.maxX));
+      const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
+      return (x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r + 1e-9;
+    }
+    const { cx, cz, hx, hz, cs, sn } = c.obb;
+    const dx = x - cx, dz = z - cz;
+    const u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+    const du = Math.max(0, Math.abs(u) - hx);
+    const dw = Math.max(0, Math.abs(w) - hz);
+    return du * du + dw * dw <= r * r + 1e-9;
+  };
+  const blockedAt = (x, y, z, r = 0) => colliders.some((c) => c.maxY > y && circleHitsObb(c, x, z, r));
+  const blocked = (x, z) => blockedAt(x, 1, z, 0);
+  const toWorld = (u, w, y = 1) => new THREE.Vector3(u, y, w).applyMatrix4(lm.matrixWorld);
+
+  const assertBlocked = (u, w, label, y = 1, r = 0) => {
+    const p = toWorld(u, w, y);
+    assert.ok(blockedAt(p.x, y, p.z, r), `${label} at (${u}, y=${y}, ${w}) r=${r} must be blocked`);
+  };
+  const assertFree = (u, w, label, y = 1, r = 0) => {
+    const p = toWorld(u, w, y);
+    assert.ok(!blockedAt(p.x, y, p.z, r), `${label} at (${u}, y=${y}, ${w}) r=${r} must be free`);
+  };
+
+  // West front: masonry blocked, open pavement in front of central portal & side bays free, front buttresses blocked
+  assertBlocked(-16.45, -0.1, 'West front wall inside at portal');
+  assertFree(-17.05, -0.1, 'West portal step just outside wall');
+  assertFree(-17.65, -0.1, 'Open pavement in front of west portal');
+  assertBlocked(-17.30, -4.71, 'West north nave buttress inside');
+  assertFree(-18.05, -4.71, 'West north nave buttress outside');
+  assertBlocked(-17.30, 4.53, 'West south nave buttress inside');
+  assertFree(-18.05, 4.53, 'West south nave buttress outside');
+  assertBlocked(-17.40, 10.75, 'SW corner west buttress inside');
+  assertFree(-18.10, 10.75, 'SW corner west buttress outside');
+  assertBlocked(-17.00, -11.95, 'NW corner buttress inside');
+  assertFree(-17.60, -11.95, 'NW corner buttress outside');
+
+  // North flank (facing ul. Święty Marcin): wall & 4 buttresses blocked, north portal steps & bays free
+  for (const u of [-13.4, -7.5, -2.0, 4.3, 11.1]) {
+    assertBlocked(u, -11.30, `North flank inside at u=${u}`);
+    assertFree(u, -11.80, `North flank outside at u=${u}`);
+  }
+  assertFree(-13.4, -12.10, 'Open pavement in front of north portal');
+  for (const [u, d1] of [[-10.35, 1.15], [-4.72, 1.1], [0.67, 1.25], [7.95, 1.34]]) {
+    assertBlocked(u, -11.5 - d1 + 0.25, `North buttress inside at u=${u}`);
+    assertFree(u, -11.5 - d1 - 0.25, `North buttress outside at u=${u}`);
+  }
+  assertBlocked(14.65, -11.90, 'NE corner buttress inside');
+  assertFree(15.35, -11.90, 'NE corner buttress outside');
+
+  // South flank: main & SE walls + buttresses blocked, bays between buttresses free
+  for (const u of [-13.5, -7.8, -1.9, 3.6]) {
+    assertBlocked(u, 11.40, `South main flank inside at u=${u}`);
+    assertFree(u, 11.85, `South main flank outside at u=${u}`);
+  }
+  for (const u of [-16.21, -10.71, -4.88, 1.12]) {
+    assertBlocked(u, 12.50, `South main buttress inside at u=${u}`);
+    assertFree(u, 13.10, `South main buttress outside at u=${u}`);
+  }
+  for (const u of [9.0, 13.4]) {
+    assertBlocked(u, 9.60, `South-east flank inside at u=${u}`);
+    assertFree(u, 10.10, `South-east flank outside at u=${u}`);
+  }
+  for (const u of [6.5, 11.6]) {
+    assertBlocked(u, 10.80, `South-east buttress inside at u=${u}`);
+    assertFree(u, 11.35, `South-east buttress outside at u=${u}`);
+  }
+
+  // Polygonal east apse & buttresses: apse core, diagonal faces & buttresses blocked, pavement around chamfered chancel free
+  assertBlocked(15.50, -0.5, 'East apse face inside');
+  assertFree(16.15, -0.5, 'Open pavement just outside east apse face');
+  assertFree(15.40, -6.2, 'Open pavement north-east of apse');
+  assertFree(16.20, 3.6, 'Open pavement south-east of apse');
+  assertBlocked(17.20, 0.75, 'East apse south buttress inside');
+  assertFree(18.15, 0.75, 'East apse south buttress outside');
+  assertBlocked(16.60, -4.51, 'East apse north buttress inside');
+  assertFree(17.55, -4.51, 'East apse north buttress outside');
+
+  // Diagonal apse face probes with both point and gameplay 0.48 m walking circle radius
+  assertBlocked(15.15, -3.40, 'NE apse diagonal masonry inside (point)', 1, 0);
+  assertBlocked(15.15, -3.40, 'NE apse diagonal masonry inside (0.48 m player circle)', 1, 0.48);
+  assertFree(15.75, -3.40, 'NE apse diagonal exterior pavement (point)', 1, 0);
+  assertFree(16.35, -3.35, 'NE apse diagonal exterior pavement (0.48 m player circle)', 1, 0.48);
+  assertBlocked(15.15, 2.20, 'SE apse diagonal masonry inside (point)', 1, 0);
+  assertBlocked(15.15, 2.20, 'SE apse diagonal masonry inside (0.48 m player circle)', 1, 0.48);
+  assertFree(15.75, 2.40, 'SE apse diagonal exterior pavement (point)', 1, 0);
+  assertFree(16.15, 2.95, 'SE apse diagonal exterior pavement (0.48 m player circle)', 1, 0.48);
+
+  // SE corner buttress flush against SE aisle east wall (u = 14.6..15.8, w = 8.5..9.5)
+  assertBlocked(15.20, 9.00, 'SE corner buttress inside');
+  assertFree(16.10, 9.00, 'SE corner buttress outside (+u)');
+  assertFree(16.40, 9.00, 'SE corner buttress outside (0.48 m player circle)', 1, 0.48);
+
+  // Vertical airspace above lower lean-to north aisle roof must be free while central nave remains blocked
+  assertFree(-12.0, -10.0, 'Airspace above north lean-to aisle roof (point)', 15, 0);
+  assertFree(-12.0, -10.0, 'Airspace above north lean-to aisle roof (0.48 m circle)', 15, 0.48);
+  assertBlocked(-12.0, -10.0, 'North aisle masonry at ground level (0.48 m circle)', 1, 0.48);
+  assertBlocked(-12.0, 0.0, 'Central nave at y=15 (0.48 m circle)', 15, 0.48);
+
+  // Roof-joint probe: downward vertical ray in local (u, w) across apse roof hips must hit a tiled roof triangle
+  // (guards against per-face eave-offset seams such as (12.1987, -2.78725)).
+  const tileTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || n.material !== M.tileRed || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        v[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+      }
+      tileTris.push([[v[0].x, v[0].y, v[0].z], [v[1].x, v[1].y, v[1].z], [v[2].x, v[2].y, v[2].z]]);
+    }
+  });
+  const roofHitY = (u, w) => {
+    let bestY = -Infinity;
+    for (const [a, b, c] of tileTris) {
+      const det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+      if (Math.abs(det) < 1e-9) continue;
+      const l1 = ((b[2] - c[2]) * (u - c[0]) + (c[0] - b[0]) * (w - c[2])) / det;
+      const l2 = ((c[2] - a[2]) * (u - c[0]) + (a[0] - c[0]) * (w - c[2])) / det;
+      const l3 = 1 - l1 - l2;
+      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) {
+        const y = l1 * a[1] + l2 * b[1] + l3 * c[1];
+        if (y > bestY) bestY = y;
+      }
+    }
+    return bestY;
+  };
+  for (const [u, w, label] of [
+    [12.1987, -2.78725, 'Apse north-east roof hip seam'],
+    [13.10, -1.55, 'Apse east-north roof hip'],
+    [13.10, 0.85, 'Apse east-south roof hip'],
+    [12.1987, 2.05, 'Apse south-east roof hip']
+  ]) {
+    const hitY = roofHitY(u, w);
+    assert.ok(hitY > 14.0 && hitY < 28.0, `${label} at (${u}, ${w}) must hit tiled roof (got ${hitY})`);
+  }
+
+  // Grazing ground-view eave-seal probes: front-face 3D rays from the south and apse camera angles across the nave
+  // eave and apse roof overhang must hit solid church geometry (zero sky slits through open eaves).
+  const allTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = idx ? idx.getX(i + k) : i + k;
+        v[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      allTris.push([v[0].clone(), v[1].clone(), v[2].clone()]);
+    }
+  });
+  const frontRayHits = (orig, dir) => {
+    for (const [a, b, c] of allTris) {
+      const e1 = b.clone().sub(a), e2 = c.clone().sub(a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s = orig.clone().sub(a);
+      const u = s.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      if (e2.dot(q) * inv > 1e-4) return true;
+    }
+    return false;
+  };
+  const camSouth = new THREE.Vector3(-368, 2.2, 336);
+  for (const u of [-4, 0, 4, 8]) {
+    for (let y = 14.05; y <= 14.35; y += 0.02) {
+      const dir = toWorld(u, 5.6, y).sub(camSouth).normalize();
+      assert.ok(frontRayHits(camSouth, dir), `South nave eave closed at u=${u}, y=${y.toFixed(2)}`);
+    }
+  }
+  const camApse = new THREE.Vector3(-359, 2.2, 312);
+  for (const [label, u, w] of [['Apse east eave', 15.85, 0], ['Apse SE eave', 15.0, 2.9], ['Apse NE eave', 15.0, -4.1]]) {
+    for (let y = 13.95; y <= 14.50; y += 0.02) {
+      const dir = toWorld(u, w, y).sub(camApse).normalize();
+      assert.ok(frontRayHits(camApse, dir), `${label} closed at y=${y.toFixed(2)}`);
+    }
+  }
+});

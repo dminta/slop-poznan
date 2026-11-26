@@ -32,6 +32,8 @@ const WOJCIECH = { top: 23.9 };
 const BOZE_CIALO = { top: 39.5 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): spire apex 59.96 m (modeled 60.0 m) + 2.6 m cross
 const ZBAWICIEL = { top: 62.6 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): nave ridge 27.8 m, west gable 28.2 m, east finial 29.12 m pointwise (29.31 m vs ±20 m NMT median)
+const MARCIN = { top: 29.4 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -1925,6 +1927,340 @@ function buildZbawiciel(group, colliders, M) {
   fitToSite([obj], site('Kościół Najświętszego Zbawiciela'), colliders, c0, { height: ZBAWICIEL.top });
 }
 
+// -------------------------------------------------------------------------------------------------------------------
+// Kościół św. Marcina (ul. Święty Marcin 13/15, late-Gothic 14th–early 16th c., rebuilt 1950–54 in Gothic form; the
+// 1925–29 45 m west tower by Stefan Cybichowski was blown up in Jan 1945 and never rebuilt): a three-aisled red-brick
+// Gothic church under a steep central red-tile roof and lower lean-to side-aisle roofs, with stepped brick buttresses,
+// late-Gothic arcade frieze, pointed west portal with Edward Haupt's 1953 sandstone St. Martin tympanum, steep
+// triangular west brick gable with five narrow white plastered blendes and iron cross, north side portal with circular
+// oculus, and a tall 5/8 polygonal east brick chancel/apse with lancet windows, stepped buttresses and the 1953 east
+// ridge weathervane finial (pl.wikipedia "Kościół św. Marcina w Poznaniu", Wikimedia Commons photos). Heights from
+// 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): side-aisle eaves 9.6 m, nave eaves 14.2 m, nave ridge 27.8 m,
+// west gable 28.2 m, cross/weathervane top 29.4 m (sampled summit 29.12 m pointwise / 29.31 m vs ±20 m NMT median).
+// Envelope 35.75 × 25.68 m, ang −4.42° (−0.0771 rad).
+// -------------------------------------------------------------------------------------------------------------------
+function buildSwMarcin(group, colliders, M) {
+  const c0 = colliders.length;
+  const obj = new THREE.Group();
+  const b = parts(0.20);
+  const EAVE_A = 9.6;
+  const EAVE_N = 14.2;
+  const RIDGE = 27.8;
+  const XW = -16.65;
+  const XN = 10.2;
+  const XNE = 14.2;
+  const XSE = 14.6;
+  const XSM = 6.0;
+  const ZN = -11.5;
+  const ZN_NAVE = -5.6;
+  const ZS_NAVE = 5.4;
+  const ZS = 11.6;
+  const ZSE = 9.8;
+  const ZC = (ZN_NAVE + ZS_NAVE) / 2; // -0.1
+
+  // --- Main central nave and steep red-tile roof (ridge along local x) ---
+  // Nave wall rises 0.35 m inside the roof and pitchedRoof starts at EAVE_N - 0.25 with closed soffits underneath
+  // so no sky sliver can appear along the nave eaves from grazing ground views.
+  const NAVE_ROOF_Y = EAVE_N - 0.25;
+  box(obj, XN - XW, EAVE_N + 0.35, ZS_NAVE - ZN_NAVE, M.brick, (XW + XN) / 2, 0, ZC);
+  pitchedRoof(obj, XN - XW + 0.3, ZS_NAVE - ZN_NAVE + 0.4, RIDGE - NAVE_ROOF_Y, M.tileRed, (XW + XN) / 2, NAVE_ROOF_Y, ZC, { ridge: 'x' });
+  put(b, M.brick, {
+    poly: [[XW - 0.15, NAVE_ROOF_Y, ZS_NAVE], [XN + 0.15, NAVE_ROOF_Y, ZS_NAVE],
+      [XN + 0.15, NAVE_ROOF_Y, ZS_NAVE + 0.2], [XW - 0.15, NAVE_ROOF_Y, ZS_NAVE + 0.2]],
+    n: [0, -1, 0]
+  });
+  put(b, M.brick, {
+    poly: [[XW - 0.15, NAVE_ROOF_Y, ZN_NAVE - 0.2], [XN + 0.15, NAVE_ROOF_Y, ZN_NAVE - 0.2],
+      [XN + 0.15, NAVE_ROOF_Y, ZN_NAVE], [XW - 0.15, NAVE_ROOF_Y, ZN_NAVE]],
+    n: [0, -1, 0]
+  });
+
+  // --- North side aisle (facing ul. Święty Marcin) under lean-to tiled roof ---
+  box(obj, XNE - XW, EAVE_A, ZN_NAVE - ZN, M.brick, (XW + XNE) / 2, 0, (ZN + ZN_NAVE) / 2);
+  put(b, M.tileRed, {
+    poly: [[XW - 0.15, EAVE_A - 0.1, ZN - 0.25], [XNE + 0.15, EAVE_A - 0.1, ZN - 0.25],
+      [XNE + 0.15, EAVE_N + 0.1, ZN_NAVE], [XW - 0.15, EAVE_N + 0.1, ZN_NAVE]],
+    n: [0, 0.78, -0.62]
+  });
+  // West and east brick lean-to end gables for north aisle
+  put(b, M.brick, { poly: [[XW, EAVE_A, ZN], [XW, EAVE_A, ZN_NAVE], [XW, EAVE_N, ZN_NAVE]], n: [-1, 0, 0] });
+  put(b, M.brick, { poly: [[XNE, EAVE_A, ZN_NAVE], [XNE, EAVE_A, ZN], [XNE, EAVE_N, ZN_NAVE]], n: [1, 0, 0] });
+
+  // --- South side aisle (west main part + slightly narrower east sacristy/chapel wing) ---
+  box(obj, XSM - XW, EAVE_A, ZS - ZS_NAVE, M.brick, (XW + XSM) / 2, 0, (ZS_NAVE + ZS) / 2);
+  put(b, M.tileRed, {
+    poly: [[XSM + 0.1, EAVE_A - 0.1, ZS + 0.25], [XW - 0.15, EAVE_A - 0.1, ZS + 0.25],
+      [XW - 0.15, EAVE_N + 0.1, ZS_NAVE], [XSM + 0.1, EAVE_N + 0.1, ZS_NAVE]],
+    n: [0, 0.78, 0.62]
+  });
+  put(b, M.brick, { poly: [[XW, EAVE_A, ZS_NAVE], [XW, EAVE_A, ZS], [XW, EAVE_N, ZS_NAVE]], n: [-1, 0, 0] });
+  put(b, M.brick, { poly: [[XSM, EAVE_A, ZS], [XSM, EAVE_A, ZSE], [XSM, EAVE_N, ZS_NAVE]], n: [1, 0, 0] });
+
+  box(obj, XSE - XSM, EAVE_A, ZSE - 3.0, M.brick, (XSM + XSE) / 2, 0, (3.0 + ZSE) / 2);
+  put(b, M.tileRed, {
+    poly: [[XSE + 0.15, EAVE_A - 0.1, ZSE + 0.25], [XSM - 0.1, EAVE_A - 0.1, ZSE + 0.25],
+      [XSM - 0.1, EAVE_N + 0.1, 3.0], [XSE + 0.15, EAVE_N + 0.1, 3.0]],
+    n: [0, 0.78, 0.62]
+  });
+  put(b, M.brick, { poly: [[XSE, EAVE_A, ZSE], [XSE, EAVE_A, 3.0], [14.1, EAVE_N, 3.0]], n: [1, 0, 0] });
+
+  // --- East polygonal (5/8) brick chancel/apse and steep hipped tiled roof ---
+  const apsePoly = [
+    [XN, -5.6],
+    [14.1, -5.3],
+    [15.85, -2.9],
+    [15.85, 1.7],
+    [14.1, 4.1],
+    [XN, 4.4]
+  ];
+  {
+    const AX = XN;
+    // Compute face normals once and share a single mitered offset eave vertex at each polygon corner so neighbouring
+    // roof triangles share exact edges with no daylight seam.
+    const faceNormals = [];
+    for (let i = 0; i < apsePoly.length - 1; i++) {
+      const [x0, z0] = apsePoly[i];
+      const [x1, z1] = apsePoly[i + 1];
+      const ox = z1 - z0;
+      const oz = -(x1 - x0);
+      const l = Math.hypot(ox, oz) || 1;
+      faceNormals.push([ox / l, oz / l]);
+    }
+    const EAVE_OV = 0.22;
+    const apseEaves = apsePoly.map(([px, pz], i) => {
+      if (i === 0) return [px + faceNormals[0][0] * EAVE_OV, pz + faceNormals[0][1] * EAVE_OV];
+      if (i === apsePoly.length - 1) {
+        const n = faceNormals[faceNormals.length - 1];
+        return [px + n[0] * EAVE_OV, pz + n[1] * EAVE_OV];
+      }
+      const [nx0, nz0] = faceNormals[i - 1];
+      const [nx1, nz1] = faceNormals[i];
+      const bx = nx0 + nx1;
+      const bz = nz0 + nz1;
+      const dot = nx0 * bx + nz0 * bz;
+      const scale = dot > 1e-4 ? EAVE_OV / dot : EAVE_OV;
+      return [px + bx * scale, pz + bz * scale];
+    });
+    for (let i = 0; i < apsePoly.length - 1; i++) {
+      const [x0, z0] = apsePoly[i];
+      const [x1, z1] = apsePoly[i + 1];
+      const [nx, nz] = faceNormals[i];
+      const mx = (x0 + x1) / 2;
+      const mz = (z0 + z1) / 2;
+      put(b, M.brick, { poly: [[x0, 0, z0], [x1, 0, z1], [x1, EAVE_N + 0.35, z1], [x0, EAVE_N + 0.35, z0]], n: [nx, 0, nz] });
+      const e0 = apseEaves[i];
+      const e1 = apseEaves[i + 1];
+      put(b, M.tileRed, { poly: [[e0[0], EAVE_N - 0.1, e0[1]], [e1[0], EAVE_N - 0.1, e1[1]], [AX, RIDGE, ZC]], n: [nx, 0.48, nz] });
+      // Closed eave soffit underside between wall face and mitered eave edge so no sky shows under the overhang
+      put(b, M.brick, { poly: [[x0, EAVE_N - 0.1, z0], [e0[0], EAVE_N - 0.1, e0[1]], [e1[0], EAVE_N - 0.1, e1[1]], [x1, EAVE_N - 0.1, z1]], n: [0, -1, 0] });
+      if (i >= 1 && i <= 3) {
+        const f = gface(mx, mz, Math.atan2(nx, nz));
+        win(b, M, f, 0, 3.2, 1.7, 9.4, { shape: 'point', trim: M.clinker, mullions: 1 });
+      }
+    }
+    // East apse stepped brick buttresses (matching OSM projections to u = +17.88 and u = +17.29)
+    put(b, M.brick, [2.03, 7.2, 1.04, 16.865, 0, 0.75]);
+    put(b, M.clinker, [2.11, 0.24, 1.12, 16.865, 7.1, 0.75]);
+    put(b, M.brick, [1.35, 5.4, 0.92, 16.52, 7.34, 0.75]);
+    put(b, M.clinker, [1.43, 0.22, 1.0, 16.52, 12.64, 0.75]);
+
+    put(b, M.brick, [1.79, 7.2, 0.97, 16.395, 0, -4.515]);
+    put(b, M.clinker, [1.87, 0.24, 1.05, 16.395, 7.1, -4.515]);
+    put(b, M.brick, [1.2, 5.4, 0.88, 16.1, 7.34, -4.515]);
+    put(b, M.clinker, [1.28, 0.22, 0.96, 16.1, 12.64, -4.515]);
+
+    // East ridge weathervane finial ("1953" banner, reaching MARCIN.top = 29.4 m)
+    put(b, M.darkMetal, [0.1, MARCIN.top - RIDGE, 0.1, XN - 0.2, RIDGE, ZC]);
+    put(b, M.darkMetal, { ring: [0.22, 0.22, 0.24, 8, XN - 0.2, RIDGE + 0.5, ZC], cap: true });
+    put(b, M.darkMetal, [0.95, 0.26, 0.06, XN + 0.28, MARCIN.top - 0.45, ZC]);
+  }
+
+  // --- West front (-x, u = XW = -16.65): steep triangular brick gable with 5 white blendes, portal, lancets ---
+  {
+    const GW = ZS_NAVE - ZN_NAVE + 0.4; // 11.4 m
+    const GH = 28.2 - EAVE_N; // 14.0 m
+    gableSlab(obj, [[-GW / 2, 0], [GW / 2, 0], [0, GH]], 1.0, M.brick, XW + 0.2, EAVE_N, ZC, 'x');
+    const gf = face('x', XW - 0.3, -1);
+    band(b, M.clinker, gf, ZN_NAVE - 0.2, ZS_NAVE + 0.2, EAVE_N - 0.35, 0.35, 0.18);
+    // Five tall narrow white plastered blind arches (blendy) ascending to the gable peak
+    for (const [dz, h] of [[-3.7, 3.8], [-1.85, 7.5], [0, 11.0], [1.85, 7.5], [3.7, 3.8]]) {
+      panel(b, M.clinker, gf, archOutline(1.02, h + 0.2), ZC + dz, EAVE_N + 0.35, 0.02);
+      panel(b, M.plasterWhite, gf, archOutline(0.76, h), ZC + dz, EAVE_N + 0.45, 0.04);
+    }
+    // Iron cross at west gable apex (28.2..29.4 m)
+    put(b, M.darkMetal, [0.1, MARCIN.top - 28.2, 0.1, XW + 0.2, 28.2, ZC]);
+    put(b, M.darkMetal, [0.1, 0.1, 0.65, XW + 0.2, 29.0, ZC]);
+
+    const fW = face('x', XW, -1);
+    band(b, M.clinker, fW, ZN, ZS, 0, 1.1, 0.16);
+    // Two massive stepped central nave front buttresses (reaching u = -17.80)
+    for (const z of [-4.71, 4.53]) {
+      put(b, M.brick, fbox(fW, z, 0.92, 0, 8.6, 0.575, 1.15));
+      put(b, M.clinker, fbox(fW, z, 0.98, 8.5, 0.24, 0.6, 1.2));
+      put(b, M.brick, fbox(fW, z, 0.82, 8.74, 4.86, 0.4, 0.8));
+      put(b, M.clinker, fbox(fW, z, 0.88, 13.5, 0.22, 0.42, 0.84));
+    }
+    // SW corner west-facing buttress (reaching u = -17.88) and NW corner buttress
+    put(b, M.brick, fbox(fW, 10.755, 1.01, 0, 5.2, 0.615, 1.23));
+    put(b, M.clinker, fbox(fW, 10.755, 1.07, 5.1, 0.22, 0.64, 1.28));
+    put(b, M.brick, fbox(fW, 10.755, 0.88, 5.32, 3.5, 0.42, 0.84));
+    put(b, M.brick, [0.7, 8.2, 0.85, -17.0, 0, -11.925]);
+    put(b, M.clinker, [0.76, 0.22, 0.91, -17.0, 4.8, -11.925]);
+
+    // Central pointed west portal with stone steps, dark oak doors, and sandstone St. Martin tympanum
+    put(b, M.stoneGrey, [0.8, 0.35, 3.2, XW - 0.4, 0, ZC]);
+    panel(b, M.clinker, fW, pointOutline(3.3, 5.0), ZC, 0.3, 0.06);
+    panel(b, M.wood, fW, rectOutline(2.2, 3.0), ZC, 0.3, 0.08);
+    put(b, M.clinker, fbox(fW, ZC, 2.55, 3.22, 0.18, 0.08, 0.16));
+    panel(b, M.sandstone, fW, [[-1.12, 0], [1.12, 0], [0.95, 0.65], [0.52, 1.18], [0, 1.5], [-0.52, 1.18], [-0.95, 0.65]], ZC, 3.4, 0.09);
+    // Tall central pointed window above portal + flanking side-aisle pointed windows
+    win(b, M, fW, ZC, 5.8, 2.3, 6.2, { shape: 'point', trim: M.clinker, mullions: 1 });
+    win(b, M, fW, -8.5, 3.2, 1.8, 4.4, { shape: 'point', trim: M.clinker, mullions: 1 });
+    win(b, M, fW, 8.0, 3.2, 1.8, 4.4, { shape: 'point', trim: M.clinker, mullions: 1 });
+  }
+
+  // --- North flank (-z, w = ZN = -11.5, facing ul. Święty Marcin) ---
+  {
+    const fN = face('z', ZN, -1);
+    band(b, M.clinker, fN, XW, XNE, 0, 1.1, 0.16);
+    // Late-Gothic recessed arcade frieze (fryz arkadowy) under the eaves
+    band(b, M.clinker, fN, XW, XNE, EAVE_A - 0.75, 0.22, 0.14);
+    band(b, M.clinker, fN, XW, XNE, EAVE_A - 0.25, 0.25, 0.2);
+    for (let u = XW + 0.6; u < XNE - 0.4; u += 0.95) {
+      put(b, M.brick, fbox(fN, u, 0.28, EAVE_A - 0.55, 0.32, 0.08, 0.16));
+    }
+    // 4 stepped north-flank buttresses (reaching w = -12.65..-12.84) + NE corner buttress
+    for (const [u, d1] of [[-10.35, 1.15], [-4.72, 1.1], [0.67, 1.25], [7.95, 1.34]]) {
+      put(b, M.brick, fbox(fN, u, 1.02, 0, 5.2, d1 / 2, d1));
+      put(b, M.clinker, fbox(fN, u, 1.08, 5.1, 0.22, d1 / 2, d1 + 0.06));
+      put(b, M.brick, fbox(fN, u, 0.9, 5.32, 3.5, d1 * 0.34, d1 * 0.68));
+      put(b, M.clinker, fbox(fN, u, 0.96, 8.75, 0.2, d1 * 0.34, d1 * 0.68 + 0.05));
+    }
+    put(b, M.brick, [0.9, 8.2, 0.75, 14.65, 0, -11.875]);
+    put(b, M.clinker, [0.96, 0.22, 0.81, 14.65, 4.8, -11.875]);
+    // Westernmost bay: north pointed portal with stone steps + circular oculus above
+    put(b, M.stoneGrey, [2.8, 0.4, 0.85, -13.4, 0, ZN - 0.425]);
+    panel(b, M.clinker, fN, pointOutline(2.6, 4.2), -13.4, 0.35, 0.06);
+    panel(b, M.wood, fN, pointOutline(2.0, 3.7), -13.4, 0.35, 0.08);
+    panel(b, M.clinker, fN, discOutline(0.95, 12), -13.4, 5.3, 0.04);
+    panel(b, M.glassLit, fN, discOutline(0.7, 12), -13.4, 5.55, 0.06);
+    // Pointed flank windows in bays 2..5
+    for (const u of [-7.5, -2.0, 4.3, 11.1]) {
+      win(b, M, fN, u, 3.0, 1.7, 4.8, { shape: 'point', trim: M.clinker, mullions: 1 });
+    }
+  }
+
+  // --- South flank (+z, w = ZS = +11.6 west / ZSE = +9.8 east) ---
+  {
+    const fS = face('z', ZS, 1);
+    band(b, M.clinker, fS, XW, XSM, 0, 1.1, 0.16);
+    band(b, M.clinker, fS, XW, XSM, EAVE_A - 0.28, 0.28, 0.2);
+    for (const u of [-16.21, -10.71, -4.88, 1.12]) {
+      const d1 = 1.24;
+      put(b, M.brick, fbox(fS, u, 1.0, 0, 5.2, d1 / 2, d1));
+      put(b, M.clinker, fbox(fS, u, 1.06, 5.1, 0.22, d1 / 2, d1 + 0.06));
+      put(b, M.brick, fbox(fS, u, 0.88, 5.32, 3.5, d1 * 0.34, d1 * 0.68));
+    }
+    for (const u of [-13.5, -7.8, -1.9, 3.6]) {
+      win(b, M, fS, u, 3.0, 1.7, 4.8, { shape: 'point', trim: M.clinker, mullions: 1 });
+    }
+    const fSE = face('z', ZSE, 1);
+    band(b, M.clinker, fSE, XSM, XSE, 0, 1.1, 0.16);
+    band(b, M.clinker, fSE, XSM, XSE, EAVE_A - 0.28, 0.28, 0.2);
+    for (const u of [6.5, 11.6]) {
+      put(b, M.brick, fbox(fSE, u, 0.96, 0, 5.2, 0.65, 1.3));
+      put(b, M.clinker, fbox(fSE, u, 1.02, 5.1, 0.22, 0.68, 1.36));
+      put(b, M.brick, fbox(fSE, u, 0.84, 5.32, 3.5, 0.42, 0.84));
+    }
+    for (const u of [9.0, 13.4]) {
+      win(b, M, fSE, u, 3.0, 1.6, 4.6, { shape: 'point', trim: M.clinker, mullions: 1 });
+    }
+    // SE corner buttress flush against the SE aisle east wall (XSE = 14.6..15.8)
+    put(b, M.brick, [1.2, 8.2, 1.0, XSE + 0.6, 0, 9.0]);
+    put(b, M.clinker, [1.26, 0.22, 1.06, XSE + 0.6, 4.8, 9.0]);
+  }
+
+  // --- East aisle end walls (flanking the apse) ---
+  {
+    const fNE = face('x', XNE, 1);
+    band(b, M.clinker, fNE, ZN, ZN_NAVE, EAVE_A - 0.28, 0.28, 0.18);
+    panel(b, M.clinker, fNE, pointOutline(1.5, 2.8), -9.6, 0, 0.05);
+    panel(b, M.wood, fNE, pointOutline(1.1, 2.4), -9.6, 0, 0.07);
+    const fSEe = face('x', XSE, 1);
+    band(b, M.clinker, fSEe, 4.0, ZSE, EAVE_A - 0.28, 0.28, 0.18);
+    win(b, M, fSEe, 7.0, 3.6, 1.5, 3.6, { shape: 'point', trim: M.clinker, mullions: 1 });
+    panel(b, M.wood, fSEe, archOutline(1.4, 2.6), 7.0, 0, 0.06);
+  }
+
+  emit(obj, b);
+  group.add(obj);
+
+  // Tight masonry OBB colliders in local (u, w); fitToSite turns each to site.ang = -0.0771 rad.
+  // Split the taller central nave from the lower lean-to north aisle so airspace above the aisle stays free.
+  collider(colliders, XW, XN, ZN_NAVE, ZS_NAVE, MARCIN.top); // central nave
+  collider(colliders, XW, XNE, ZN, ZN_NAVE, EAVE_N); // north side aisle (lean-to roof <= 14.2 m)
+  collider(colliders, XW, XSM, ZS_NAVE, ZS, EAVE_N); // south main aisle
+  collider(colliders, XSM, XSE, 3.0, ZSE, EAVE_N); // south-east aisle
+  // Polygonal east apse solid interior core (diagonal wall OBBs added from apsePoly after fitToSite below)
+  collider(colliders, XN, 14.1, -5.3, 4.1, 22.0);
+  collider(colliders, 14.1, 15.85, -2.9, 1.7, 18.0);
+  // West front buttresses (leaves central portal steps and pavement completely free)
+  collider(colliders, -17.8, XW, -5.17, -4.25, 13.6);
+  collider(colliders, -17.8, XW, 4.08, 4.98, 13.6);
+  collider(colliders, -17.88, XW, 10.25, 11.26, 8.8);
+  collider(colliders, -17.35, XW, -12.35, ZN, 8.2);
+  // North flank buttresses (leaves north portal steps and bays between buttresses free)
+  for (const [u, d1] of [[-10.35, 1.15], [-4.72, 1.1], [0.67, 1.25], [7.95, 1.34]]) {
+    collider(colliders, u - 0.51, u + 0.51, ZN - d1, ZN, 8.8);
+  }
+  collider(colliders, XNE, 15.1, -12.25, ZN, 8.2);
+  // South flank buttresses
+  for (const u of [-16.21, -10.71, -4.88, 1.12]) {
+    collider(colliders, u - 0.5, u + 0.5, ZS, ZS + 1.24, 8.8);
+  }
+  for (const u of [6.5, 11.6]) {
+    collider(colliders, u - 0.48, u + 0.48, ZSE, ZSE + 1.3, 8.8);
+  }
+  collider(colliders, XSE, XSE + 1.2, 8.5, 9.5, 8.2); // SE corner buttress flush with aisle end
+  // East apse buttresses (leaves pavement around apse free)
+  collider(colliders, 15.85, 17.88, 0.23, 1.27, 12.6);
+  collider(colliders, 15.5, 17.29, -5.0, -4.03, 12.6);
+
+  fitToSite([obj], site('Kościół św. Marcina'), colliders, c0, { height: MARCIN.top });
+
+  // Diagonal east apse wall OBBs built directly from the actual apsePoly face endpoints (faces 1 and 3:
+  // NE chamfer [14.1,-5.3]->[15.85,-2.9] and SE chamfer [15.85,1.7]->[14.1,4.1]) so players cannot walk into the
+  // diagonal brick walls while exterior pavement stays flush and free.
+  obj.updateMatrixWorld(true);
+  const WALL_T = 0.9;
+  for (const fi of [1, 3]) {
+    const [x0, z0] = apsePoly[fi];
+    const [x1, z1] = apsePoly[fi + 1];
+    const p0 = new THREE.Vector3(x0, 0, z0).applyMatrix4(obj.matrixWorld);
+    const p1 = new THREE.Vector3(x1, 0, z1).applyMatrix4(obj.matrixWorld);
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const tx = dx / len;
+    const tz = dz / len;
+    // Outward normal in world (x, z): (dz, -dx) / len
+    const nx = tz;
+    const nz = -tx;
+    const cx = (p0.x + p1.x) * 0.5 - nx * (WALL_T * 0.5);
+    const cz = (p0.z + p1.z) * 0.5 - nz * (WALL_T * 0.5);
+    const hx = len * 0.5;
+    const hz = WALL_T * 0.5;
+    const cs = tx;
+    const sn = -tz;
+    const ex = Math.abs(cs) * hx + Math.abs(sn) * hz;
+    const ez = Math.abs(sn) * hx + Math.abs(cs) * hz;
+    colliders.push({
+      minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, maxY: 18.0,
+      obb: { cx, cz, hx, hz, cs, sn }
+    });
+  }
+}
+
 function buildHistoricLandmarks({ group, colliders, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -1940,6 +2276,7 @@ function buildHistoricLandmarks({ group, colliders, M }) {
   buildWojciech(group, colliders, M);
   buildBozeCialo(group, colliders, M);
   buildZbawiciel(group, colliders, M);
+  buildSwMarcin(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };
