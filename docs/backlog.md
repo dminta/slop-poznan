@@ -321,6 +321,10 @@ share are not thinned; [central-density record](observations/central-density-202
   approval before merge:
   1. **Centre landmarks, one per task:** Alfa towers, św. Małgorzata + Komandoria, Termy Maltańskie, Wszystkich Świętych, MB Bolesna.
      Heights from the lidar, as for the existing landmarks; recipe in [world](world.md) (landmark pattern).
+     Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
+     demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish. Its night
+     glazing glows a uniform heavy orange; tone it down after a browser check
+     ([record](observations/palmiarnia-2026-11-27.md)).
   2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
      each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
      1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets
