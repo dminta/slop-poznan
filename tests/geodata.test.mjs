@@ -17,7 +17,7 @@ const EXPECTED_LANDMARKS = [
   'Biblioteka Raczyńskich', 'Pałac Działyńskich', 'Hotel Bazar', 'Muzeum Narodowe', 'Teatr Polski',
   'Collegium Maius', 'Kościół Bernardynów', 'Kościół Franciszkanów', 'Kościół Najświętszej Marii Panny',
   'Kościół św. Wojciecha', 'Kościół Bożego Ciała', 'Kościół Najświętszego Zbawiciela', 'Kościół św. Marcina',
-  'Nowa Synagoga', 'Collegium Novum',
+  'Bazylika św. Józefa', 'Nowa Synagoga', 'Collegium Novum',
   // The three Piotrowo footprints are model-only landmarks.
   'Centrum Wykładowe PP', 'Biblioteka Techniczna PP', 'Hala Sportowa PP'
 ];

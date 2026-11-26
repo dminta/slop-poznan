@@ -72,8 +72,9 @@ test('street trees carry player colliders, including Rybaki', async () => {
   // park-lamp overlap fix (2026-11-14) drops 6 more OSM park trees -> 25,624;
   // lane-clearance SQRT2 match (2026-11-15) drops 1 more -> 25,622;
   // SCC restored roads & 0.8 m tilted-zebra margin drop 11 more -> 25,611;
-  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees -> 25,616.
-  assert.equal(osmParkTrees, 25616, 'surveyed OSM park trees');
+  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees -> 25,616;
+  // Bazylika św. Józefa landmark reserve on block 404 (2026-11-26) frees 1 surveyed OSM tree -> 25,617.
+  assert.equal(osmParkTrees, 25617, 'surveyed OSM park trees');
 
   const siteParkTrees = sites.filter((t) => t.source === 'site' && t.tier === 0).length;
   const colliders = details.colliders;

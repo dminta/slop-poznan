@@ -54,7 +54,8 @@ const HISTORIC_LANDMARKS = [
   { name: 'Kościół Bożego Ciała', targetH: 39.5, id: 'kosciolbozegociala', district: 'Centrum' },
   { name: 'Kościół Najświętszego Zbawiciela', targetH: 62.6, id: 'kosciolzbawiciela', district: 'Centrum' },
   { name: 'Kościół św. Marcina', targetH: 29.4, id: 'kosciolswmarcina', district: 'Stare Miasto' },
-  { name: 'Nowa Synagoga', targetH: 32.7, id: 'nowasynagoga', district: 'Stare Miasto' }
+  { name: 'Nowa Synagoga', targetH: 32.7, id: 'nowasynagoga', district: 'Stare Miasto' },
+  { name: 'Bazylika św. Józefa', targetH: 31.2, id: 'bazylikaswjozefa', district: 'Stare Miasto' }
 ];
 
 test('all 14 historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
@@ -76,7 +77,7 @@ test('historic landmarks build and match documented LiDAR elevations within 0.2 
   const colliders = [];
   historic.buildHistoricLandmarks({ group, colliders, M });
 
-  assert.equal(group.children.length, 14, 'emits 14 landmark building groups');
+  assert.equal(group.children.length, 15, 'emits 15 landmark building groups');
 
   for (const { name, targetH } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
@@ -497,8 +498,8 @@ test('lit window panes carry a per-pane seed in UV (all vertices of a pane share
     }
   });
 
-  assert.equal(totalPanes, 1103, 'all 1103 modelled window panes are identified');
-  assert.equal(seenSeeds.size, 1103, 'every pane has a distinct seed');
+  assert.equal(totalPanes, 1272, 'all 1272 modelled window panes are identified');
+  assert.equal(seenSeeds.size, 1272, 'every pane has a distinct seed');
 });
 
 test('createLitWindowMaterial uses uInteriorGlow, UV per-pane hash and vertex lit probability', () => {

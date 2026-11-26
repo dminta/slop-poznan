@@ -36,6 +36,8 @@ const ZBAWICIEL = { top: 62.6 };
 const MARCIN = { top: 29.4 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): crossing tower eaves 25.5 m, pyramidal hip 31.6 m, ventilator summit 32.72 m pointwise (32.89 m vs ±20 m NMT median)
 const SYNAGOGA = { top: 32.7 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): nave/transept ridge 26.9 m (no sygnaturka since 1945), transept gables 27.9 m, east facade pediment 29.0 m + cross summit 31.11 m pointwise (31.25 m vs ±20 m NMT median)
+const JOZEF = { top: 31.2 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -2627,6 +2629,509 @@ function buildNowaSynagoga(group, colliders, M) {
   fitToSite([obj], site('Nowa Synagoga'), colliders, c0, { height: SYNAGOGA.top });
 }
 
+// -------------------------------------------------------------------------------------------------------------------
+// Bazylika św. Józefa (Karmelici Bosi, ul. Działowa 25 / Wzgórze św. Wojciecha, OSM way/129682750, 1644–1687
+// Krzysztof Bonadura Starszy & Jerzy Catenazzi, rebuilt 1945–1950): early-Baroque cruciform three-aisled church with
+// east-facing three-tier pilastered Baroque facade in warm cream stucco and white trim, concave side volutes, corner
+// obelisks, niche statues, triangular pediment and iron cross, lean-to side chapels with lunette and oculus windows,
+// gabled nave and transept under steep red-tile roofs with scrolled transept gables, low south cloister/terrace annex
+// (3.5 m), and flat west presbytery gable meeting the adjoining Carmelite monastery quadrangle (way/129682747, built
+// here as a simple generic four-wing cloister mass since park block 404 drops normal building anchors). Today's roof
+// has no ridge turret (confirmed by 2024-09-17 GUGiK NMPT − NMT flat 26.9 m nave/transept ridge and current photos;
+// archival studies record an 1865 facade sanctus-bell arcade and a facade gloriette replaced by the triangular
+// tympanum during post-war restoration). Heights from 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2): south
+// annex 3.5 m, side-chapel eaves 11.0 m (lean-to to 13.0 m), nave/transept eaves 20.3 m, ridge 26.9 m, west gable
+// 27.6 m, N/S transept gables 27.9 m, east facade pediment 29.0 m + iron cross to 31.2 m (31.11 m pointwise / 31.25 m
+// vs ±20 m NMT median). Envelope 48.9 × 26.8 m, ang +8.86° (+0.1546 rad).
+// -------------------------------------------------------------------------------------------------------------------
+function buildSwJozef(group, colliders, M) {
+  const c0 = colliders.length;
+  const obj = new THREE.Group();
+  const b = parts(0.20);
+  const wall = M.plasterCream;
+  const trim = M.plasterWhite;
+
+  // Local extents matching OSM way/129682750 (u west->east: -24.44..+24.44, w north->south: -13.22..+13.38)
+  const X_W = -24.44; // west presbytery wall meeting monastery way/129682747
+  const X_TR0 = -11.50; // transept west wall
+  const X_TR1 = 1.50; // transept east wall
+  const U_TR = (X_TR0 + X_TR1) / 2; // -5.00 transept axis
+  const X_EF = 23.70; // east main facade wall plane (OSM vertices 12-16)
+  const Z_N = -13.22; // north outer wall (side chapels & north transept)
+  const Z_NAVE_N = -8.60; // central nave north wall
+  const Z_NAVE_S = 5.40; // central nave south wall
+  const WC = (Z_NAVE_N + Z_NAVE_S) / 2; // -1.60 church symmetry axis
+  const Z_S = 9.70; // south outer wall (side chapels & south transept)
+  const Z_ANNEX_S = 13.38; // south low cloister/terrace annex outer wall (OSM vertices 2-4)
+  const X_ANNEX_E = 2.10; // south low annex east end (OSM vertices 4-7)
+
+  const H_ANNEX = 3.5;
+  const H_AISLE_OUT = 11.0;
+  const H_AISLE_IN = 13.0;
+  const H_NAVE_EAVE = 20.3;
+  const H_RIDGE = 26.9;
+  const H_WEST_GABLE = 27.6;
+  const H_TR_GABLE = 27.9;
+  const H_FAC_T1 = 13.0;
+  const H_FAC_T2 = 21.2;
+  const H_FAC_T3 = 26.8;
+  const H_FAC_PED = 29.0;
+
+  // Helper: closed polygonal prism along u (x0..x1) from a 2D convex outline [[w, y], ...]
+  const prismX = (mat, x0, x1, pts, { capMin = true, capMax = true, capBottom = false } = {}, collector = b) => {
+    if (capMin) put(collector, mat, { poly: pts.map(([z, y]) => [x0, y, z]), n: [-1, 0, 0] });
+    if (capMax) put(collector, mat, { poly: pts.map(([z, y]) => [x1, y, z]), n: [1, 0, 0] });
+    for (let i = 0; i < pts.length; i++) {
+      const [z0, y0] = pts[i], [z1, y1] = pts[(i + 1) % pts.length];
+      if (!capBottom && Math.abs(y0 - y1) < 1e-4 && y0 === Math.min(...pts.map((p) => p[1]))) continue;
+      const nz = y1 - y0, ny = -(z1 - z0);
+      const l = Math.hypot(ny, nz) || 1;
+      put(collector, mat, { poly: [[x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1]], n: [0, ny / l, nz / l] });
+    }
+  };
+  // Helper: closed polygonal prism along w (z0..z1) from a 2D convex outline [[u, y], ...]
+  const prismZ = (mat, z0, z1, pts, { capMin = true, capMax = true, capBottom = false } = {}, collector = b) => {
+    if (capMin) put(collector, mat, { poly: pts.map(([x, y]) => [x, y, z0]), n: [0, 0, -1] });
+    if (capMax) put(collector, mat, { poly: pts.map(([x, y]) => [x, y, z1]), n: [0, 0, 1] });
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
+      if (!capBottom && Math.abs(y0 - y1) < 1e-4 && y0 === Math.min(...pts.map((p) => p[1]))) continue;
+      const nx = y1 - y0, ny = -(x1 - x0);
+      const l = Math.hypot(nx, ny) || 1;
+      put(collector, mat, { poly: [[x0, y0, z0], [x0, y0, z1], [x1, y1, z1], [x1, y1, z0]], n: [nx / l, ny / l, 0] });
+    }
+  };
+
+  // --- 1. Central nave + presbytery walls, clerestory windows, pilasters, west gable & cruciform roof ---
+  // Walls use SIDES mask (no PY top face) so downward rays hit only the single roof surface above.
+  const NAVE_W = Z_NAVE_S - Z_NAVE_N; // 14.0
+  put(b, wall, [X_EF - X_W, H_NAVE_EAVE, NAVE_W, (X_W + X_EF) / 2, 0, WC, SIDES]);
+  // Clerestory pilasters, eaves cornice, and arched windows on north & south nave/presbytery flanks
+  for (const [zFace, sgn] of [[Z_NAVE_N, -1], [Z_NAVE_S, 1]]) {
+    const f = face('z', zFace, sgn);
+    // Nave section east of transept (u = +1.5..+23.7): 2 wide arched clerestory windows & pilasters
+    band(b, trim, f, X_TR1, X_EF, H_NAVE_EAVE - 0.55, 0.55, 0.30, SIDES | NY);
+    for (const xu of [3.0, 10.6, 18.2, 22.4]) pilaster(b, trim, f, xu, 13.0, H_NAVE_EAVE - 13.55, 0.85, 0.22);
+    for (const xu of [6.8, 14.4]) win(b, M, f, xu, 14.6, 2.3, 4.0, { trim, shape: 'arch', jambs: true });
+    // Presbytery section west of transept (u = -24.44..-11.5): 2 arched windows & pilasters
+    band(b, trim, f, X_W, X_TR0, H_NAVE_EAVE - 0.55, 0.55, 0.30, SIDES | NY);
+    for (const xu of [-23.4, -18.0, -12.6]) pilaster(b, trim, f, xu, 13.0, H_NAVE_EAVE - 13.55, 0.80, 0.22);
+    for (const xu of [-20.7, -15.3]) win(b, M, f, xu, 14.6, 2.0, 3.8, { trim, shape: 'arch', jambs: true });
+  }
+  // West presbytery gable (u = -24.44, rising to 27.6 m above ridge where church meets monastery)
+  prismX(wall, X_W, X_W + 0.65, [[Z_NAVE_N, H_NAVE_EAVE], [Z_NAVE_S, H_NAVE_EAVE], [WC, H_WEST_GABLE]]);
+  win(b, M, face('x', X_W, -1), WC, 15.0, 2.0, 3.6, { trim, shape: 'arch', sill: false, jambs: false });
+
+  // --- 2. Transept arms (north & south) + baroque scrolled gables with triangular pediments (27.9 m) ---
+  const TR_W = X_TR1 - X_TR0; // 13.0
+  put(b, wall, [TR_W, H_NAVE_EAVE, Z_NAVE_N - Z_N, U_TR, 0, (Z_N + Z_NAVE_N) / 2, SIDES & ~PZ]);
+  put(b, wall, [TR_W, H_NAVE_EAVE, Z_S - Z_NAVE_S, U_TR, 0, (Z_NAVE_S + Z_S) / 2, SIDES & ~NZ]);
+  // Transept east/west flank cornices & pilasters
+  for (const [xFace, sgn] of [[X_TR0, -1], [X_TR1, 1]]) {
+    const f = face('x', xFace, sgn);
+    band(b, trim, f, Z_N, Z_NAVE_N, H_NAVE_EAVE - 0.55, 0.55, 0.28, SIDES | NY);
+    band(b, trim, f, Z_NAVE_S, Z_S, H_NAVE_EAVE - 0.55, 0.55, 0.28, SIDES | NY);
+  }
+  // North & south transept end walls and Baroque scrolled gables (y = 20.3..27.9 m)
+  for (const [zEnd, sgn] of [[Z_N, -1], [Z_S, 1]]) {
+    const fTr = face('z', zEnd, sgn);
+    const zIn = zEnd - sgn * 0.70;
+    const z0 = Math.min(zEnd, zIn), z1 = Math.max(zEnd, zIn);
+    band(b, M.stoneGrey, fTr, X_TR0, X_TR1, 0, 1.8, 0.03);
+    band(b, trim, fTr, X_TR0 - 0.15, X_TR1 + 0.15, H_NAVE_EAVE - 0.60, 0.60, 0.15, SIDES | NY);
+    for (const xu of [X_TR0 + 0.55, X_TR1 - 0.55]) pilaster(b, trim, fTr, xu, 1.8, H_NAVE_EAVE - 2.4, 0.85, 0.16);
+    // Lower arched window on north transept; south transept sits behind the low 3.5 m cloister annex
+    win(b, M, fTr, U_TR, 8.0, 2.2, 4.4, { trim, shape: 'arch', jambs: true });
+    // Transept scrolled gable: central attic block (u = -8.4..-1.6, y = 20.3..26.0) + side volutes + triangular pediment
+    put(b, wall, [6.8, 5.7, 0.70, U_TR, H_NAVE_EAVE, (z0 + z1) / 2, SIDES]);
+    for (const s of [-1, 1]) {
+      const ux0 = U_TR + s * 3.4, ux1 = U_TR + s * 6.4;
+      const pts = s > 0
+        ? [[ux0, H_NAVE_EAVE], [ux1, H_NAVE_EAVE], [ux1 - 0.8, H_NAVE_EAVE + 1.8], [ux0 + 0.9, H_NAVE_EAVE + 3.6], [ux0, H_NAVE_EAVE + 4.8]]
+        : [[ux1, H_NAVE_EAVE], [ux0, H_NAVE_EAVE], [ux0, H_NAVE_EAVE + 4.8], [ux0 - 0.9, H_NAVE_EAVE + 3.6], [ux1 + 0.8, H_NAVE_EAVE + 1.8]];
+      prismZ(wall, z0, z1, pts);
+    }
+    // Transept gable pilasters, arched gable window, cornice & triangular pediment to 27.9 m
+    for (const xu of [U_TR - 3.0, U_TR - 1.6, U_TR + 1.6, U_TR + 3.0]) pilaster(b, trim, fTr, xu, H_NAVE_EAVE, 5.4, 0.55, 0.16);
+    win(b, M, fTr, U_TR, H_NAVE_EAVE + 1.1, 1.8, 3.4, { trim, shape: 'arch', jambs: true });
+    band(b, trim, fTr, U_TR - 3.6, U_TR + 3.6, 25.6, 0.40, 0.15);
+    prismZ(wall, z0, z1, [[U_TR - 3.5, 26.0], [U_TR + 3.5, 26.0], [U_TR, H_TR_GABLE]]);
+    // Closed 3D white pediment raking cornice beams with returns connecting back into the gable wall
+    const zR0 = Math.min(zEnd - sgn * 0.05, zEnd + sgn * 0.12);
+    const zR1 = Math.max(zEnd - sgn * 0.05, zEnd + sgn * 0.12);
+    for (const s of [-1, 1]) {
+      const xA = U_TR + s * 3.65, xB = U_TR;
+      const pts = s > 0
+        ? [[xB, H_TR_GABLE - 0.08], [xA, 25.85], [xA, 26.10], [xB, H_TR_GABLE + 0.14]]
+        : [[xA, 25.85], [xB, H_TR_GABLE - 0.08], [xB, H_TR_GABLE + 0.14], [xA, 26.10]];
+      prismZ(trim, zR0, zR1, pts, { capMin: sgn < 0, capMax: sgn > 0, capBottom: true });
+    }
+  }
+
+  // --- 3. Exact cruciform red-tile roof (8 convex trapezoids sharing valley edges; zero overlap, no ridge turret) ---
+  const E_O = 0.15; // eave overhang
+  const V_NW = [X_TR0 - E_O, H_NAVE_EAVE, Z_NAVE_N - E_O];
+  const V_NE = [X_TR1 + E_O, H_NAVE_EAVE, Z_NAVE_N - E_O];
+  const V_SW = [X_TR0 - E_O, H_NAVE_EAVE, Z_NAVE_S + E_O];
+  const V_SE = [X_TR1 + E_O, H_NAVE_EAVE, Z_NAVE_S + E_O];
+  const V_TOP = [U_TR, H_RIDGE, WC];
+  // Nave + presbytery 4 roof trapezoids (west & east of crossing, north & south slopes)
+  put(b, M.tileRed, { poly: [[X_W, H_NAVE_EAVE, Z_NAVE_N - E_O], V_NW, V_TOP, [X_W, H_RIDGE, WC]], n: [0, 0.73, -0.68] });
+  put(b, M.tileRed, { poly: [V_SW, [X_W, H_NAVE_EAVE, Z_NAVE_S + E_O], [X_W, H_RIDGE, WC], V_TOP], n: [0, 0.73, 0.68] });
+  put(b, M.tileRed, { poly: [V_NE, [X_EF, H_NAVE_EAVE, Z_NAVE_N - E_O], [X_EF, H_RIDGE, WC], V_TOP], n: [0, 0.73, -0.68] });
+  put(b, M.tileRed, { poly: [[X_EF, H_NAVE_EAVE, Z_NAVE_S + E_O], V_SE, V_TOP, [X_EF, H_RIDGE, WC]], n: [0, 0.73, 0.68] });
+  // Transept 4 roof trapezoids (north & south arms, west & east slopes)
+  put(b, M.tileRed, { poly: [[X_TR0 - E_O, H_NAVE_EAVE, Z_N], V_NW, V_TOP, [U_TR, H_RIDGE, Z_N]], n: [-0.71, 0.70, 0] });
+  put(b, M.tileRed, { poly: [V_NE, [X_TR1 + E_O, H_NAVE_EAVE, Z_N], [U_TR, H_RIDGE, Z_N], V_TOP], n: [0.71, 0.70, 0] });
+  put(b, M.tileRed, { poly: [V_SW, [X_TR0 - E_O, H_NAVE_EAVE, Z_S], [U_TR, H_RIDGE, Z_S], V_TOP], n: [-0.71, 0.70, 0] });
+  put(b, M.tileRed, { poly: [[X_TR1 + E_O, H_NAVE_EAVE, Z_S], V_SE, V_TOP, [U_TR, H_RIDGE, Z_S]], n: [0.71, 0.70, 0] });
+  // Closed triangle behind transept gables between transept eave (20.3) and ridge (26.9)
+  put(b, wall, { poly: [[X_TR0, H_NAVE_EAVE, Z_N + 0.70], [X_TR1, H_NAVE_EAVE, Z_N + 0.70], [U_TR, H_RIDGE, Z_N + 0.70]], n: [0, 0, -1] });
+  put(b, wall, { poly: [[X_TR1, H_NAVE_EAVE, Z_S - 0.70], [X_TR0, H_NAVE_EAVE, Z_S - 0.70], [U_TR, H_RIDGE, Z_S - 0.70]], n: [0, 0, 1] });
+
+  // --- 4. Side chapels / aisles (east of transept) & west sacristy wings (west of transept) ---
+  for (const [zOut, zIn, sgn] of [[Z_N, Z_NAVE_N, -1], [Z_S, Z_NAVE_S, 1]]) {
+    const zMin = Math.min(zOut, zIn), zMax = Math.max(zOut, zIn);
+    const zD = zMax - zMin, zMid = (zMin + zMax) / 2;
+    const fSide = face('z', zOut, sgn);
+    const innerBit = sgn < 0 ? PZ : NZ; // buried face against central nave
+    for (const [x0, x1, isEast] of [[X_TR1, X_EF, true], [X_W, X_TR0, false]]) {
+      const len = x1 - x0, xm = (x0 + x1) / 2;
+      const transeptBit = isEast ? NX : PX; // buried face against transept arm
+      // Masonry walls up to outer eave (11.0 m), omitting buried nave & transept faces and top face under roof
+      put(b, wall, [len, H_AISLE_OUT, zD, xm, 0, zMid, SIDES & ~innerBit & ~transeptBit]);
+      band(b, M.stoneGrey, fSide, x0, x1, 0, 1.8, 0.03);
+      band(b, trim, fSide, x0, x1, H_AISLE_OUT - 0.45, 0.45, 0.15, SIDES | NY);
+      // Lean-to red-tile roof rising from 11.0 m at outer eave (+0.15 m overhang) to 13.0 m against nave wall
+      const zEave = zOut + sgn * 0.15;
+      put(b, M.tileRed, {
+        poly: [[x0, H_AISLE_OUT, zEave], [x1, H_AISLE_OUT, zEave], [x1, H_AISLE_IN, zIn], [x0, H_AISLE_IN, zIn]],
+        n: [0, 0.91, sgn * 0.41]
+      });
+      // Closed gable triangle at west sacristy end sharing the exact roof edge [x0, H_AISLE_OUT, zEave] -> [x0, H_AISLE_IN, zIn]
+      if (!isEast) {
+        put(b, wall, { poly: [[x0, H_AISLE_OUT, zEave], [x0, H_AISLE_OUT, zIn], [x0, H_AISLE_IN, zIn]], n: [-1, 0, 0] });
+        // West sacristy flank windows
+        for (const xu of [-21.0, -15.8]) {
+          win(b, M, fSide, xu, 6.2, 2.0, 2.2, { trim, shape: 'arch', jambs: false });
+          if (sgn < 0) win(b, M, fSide, xu, 2.4, 1.2, 1.8, { trim });
+        }
+      } else {
+        // East chapel flank: semicircular thermal/lunette windows + east circular oculus (as photographed)
+        for (const xu of [6.8, 14.4]) {
+          panel(b, M.glassLit, fSide, archOutline(3.0, 1.6, 8), xu, 6.6, 0.035);
+          band(b, trim, fSide, xu - 1.65, xu + 1.65, 6.42, 0.18, 0.20, SIDES | PY);
+        }
+        panel(b, trim, fSide, discOutline(0.75, 12), 20.4, 7.0, 0.03);
+        panel(b, M.glassLit, fSide, discOutline(0.58, 12), 20.4, 7.0, 0.045);
+      }
+    }
+  }
+
+  // --- 5. South low cloister/terrace annex (u = -24.44..+2.10, w = +9.70..+13.38, h = 3.5 m) ---
+  {
+    const aw = X_ANNEX_E - X_W, ad = Z_ANNEX_S - Z_S;
+    const ax = (X_W + X_ANNEX_E) / 2, az = (Z_S + Z_ANNEX_S) / 2;
+    put(b, wall, [aw, H_ANNEX - 0.10, ad, ax, 0, az, SIDES & ~NZ]);
+    // Single top cap slab (unique exposed surface at y = 3.50 m, zero coplanar overlap)
+    put(b, M.tileRed, [aw + 0.04, 0.10, ad + 0.08, ax + 0.02, H_ANNEX - 0.10, az + 0.04, SIDES | PY]);
+    band(b, M.stoneGrey, face('z', Z_ANNEX_S, 1), X_W, X_ANNEX_E, 0, 0.9, 0.03);
+  }
+
+  // --- 6. East Front Baroque Facade (u = +23.70, facing east towards ul. Działowa / Wzgórze św. Wojciecha) ---
+  {
+    const fE = face('x', X_EF, 1);
+    // Lower tier projecting corner quoin piers (u = 23.70..24.22, matching OSM vertices 10-11 & 17-18)
+    for (const [z0, z1] of [[Z_N, -11.14], [7.79, Z_S]]) {
+      const zc = (z0 + z1) / 2, zd = z1 - z0;
+      put(b, wall, [0.52, H_FAC_T1 - 0.55, zd, X_EF + 0.26, 0, zc, SIDES & ~NX]);
+      // Quoin cornice cap at y = 12.45..13.00 (meets central cornice edge-to-edge at w = -11.14 / +7.79, zero overlap)
+      const capZ0 = z0 === Z_N ? Z_N - 0.08 : z0;
+      const capZ1 = z1 === Z_S ? Z_S + 0.08 : z1;
+      put(b, trim, [0.64, 0.55, capZ1 - capZ0, X_EF + 0.28, H_FAC_T1 - 0.55, (capZ0 + capZ1) / 2, SIDES | PY]);
+      // Rusticated corner quoin bands
+      for (let qy = 2.0; qy < H_FAC_T1 - 0.7; qy += 1.1) {
+        put(b, trim, [0.60, 0.50, zd + 0.08, X_EF + 0.28, qy, zc, SIDES | PY]);
+      }
+    }
+    // Lower tier masonry band (y = 11.0..13.0 behind facade parapet over side chapels)
+    for (const [z0, z1] of [[Z_N, Z_NAVE_N], [Z_NAVE_S, Z_S]]) {
+      put(b, wall, [0.85, H_FAC_T1 - H_AISLE_OUT - 0.35, z1 - z0, X_EF - 0.425, H_AISLE_OUT, (z0 + z1) / 2, SIDES]);
+      put(b, trim, [0.85, 0.35, z1 - z0, X_EF - 0.425, H_FAC_T1 - 0.35, (z0 + z1) / 2, SIDES | PY]);
+    }
+    // Plinth & main lower-tier cornice (central span -11.14..+7.79 between quoin caps: zero coplanar top at y = 13.0)
+    band(b, M.stoneGrey, fE, Z_N, WC - 1.5, 0, 1.9, 0.22);
+    band(b, M.stoneGrey, fE, WC + 1.5, Z_S, 0, 1.9, 0.22);
+    band(b, trim, fE, Z_N - 0.15, WC - 1.5, 1.9, 0.30, 0.32);
+    band(b, trim, fE, WC + 1.5, Z_S + 0.15, 1.9, 0.30, 0.32);
+    band(b, trim, fE, -11.14, 7.79, H_FAC_T1 - 0.55, 0.55, 0.48);
+    // 5-bay pilaster rhythm on lower tier
+    const pZ1 = [Z_N + 2.4, -8.3, -5.8, -3.7, 0.5, 2.6, 5.1, Z_S - 2.3];
+    for (const pz of pZ1) pilaster(b, trim, fE, pz, 2.2, H_FAC_T1 - 2.75, 0.72, 0.28);
+    // Central main entrance: 5 granite steps (to u = 24.44), recessed dark wood doorway, white portal frame & pediment
+    for (let i = 0; i < 5; i++) {
+      const dStep = 0.74 - i * 0.14;
+      const wStep = 5.4 - i * 0.24;
+      put(b, M.granite, [dStep, 0.24, wStep, X_EF + dStep / 2, i * 0.24, WC, SIDES | PY]);
+    }
+    put(b, trim, fbox(fE, WC, 3.0, 1.20, 4.30, 0.01, 0.02));
+    panel(b, M.wood, fE, rectOutline(2.1, 3.6), WC, 1.20, 0.025);
+    band(b, trim, fE, WC - 1.9, WC + 1.9, 5.50, 0.32, 0.38);
+    panel(b, trim, fE, [[-1.6, 0], [1.6, 0], [0, 0.95]], WC, 7.40, 0.22);
+    band(b, trim, fE, WC - 1.75, WC + 1.75, 7.15, 0.25, 0.34);
+    panel(b, M.stoneGrey, fE, rectOutline(2.2, 1.15), WC, 5.90, 0.12);
+    // Flanking lower-tier arched blind niches (2 stacked per inner bay) & outer pedimented panels
+    for (const nz of [-7.05, -4.75, 1.55, 3.85]) {
+      panel(b, trim, fE, archOutline(1.25, 3.2), nz, 2.8, 0.06);
+      panel(b, M.sandstone, fE, archOutline(0.95, 2.9), nz, 2.95, 0.08);
+      panel(b, trim, fE, archOutline(1.25, 3.4), nz, 7.2, 0.06);
+      panel(b, M.sandstone, fE, archOutline(0.95, 3.1), nz, 7.35, 0.08);
+    }
+    for (const nz of [-9.75, 6.45]) {
+      panel(b, trim, fE, rectOutline(1.5, 2.8), nz, 7.4, 0.06);
+      panel(b, trim, fE, [[-1.0, 0], [1.0, 0], [0, 0.7]], nz, 4.4, 0.10);
+    }
+
+    // Side sweeping volutes (y = 13.0..21.2 m) + tall corner obelisk pinnacles (y = 13.0..17.6 m)
+    for (const s of [-1, 1]) {
+      const zIn = WC + s * 6.6; // -8.2 or +5.0
+      const zOut = WC + s * 10.9; // -12.5 or +9.3
+      const pts = s > 0
+        ? [[zIn, H_FAC_T1], [zOut, H_FAC_T1], [zOut - 0.6, H_FAC_T1 + 1.8], [zIn + 1.6, H_FAC_T1 + 4.4], [zIn, H_FAC_T2 - 0.6]]
+        : [[zOut, H_FAC_T1], [zIn, H_FAC_T1], [zIn, H_FAC_T2 - 0.6], [zIn - 1.6, H_FAC_T1 + 4.4], [zOut + 0.6, H_FAC_T1 + 1.8]];
+      prismX(wall, X_EF - 0.85, X_EF, pts);
+      // Corner obelisk pedestal + tapered sandstone obelisk spire
+      const oz = WC + s * 10.6;
+      put(b, trim, [0.95, 1.6, 0.95, X_EF - 0.25, H_FAC_T1, oz, SIDES | PY]);
+      put(b, M.sandstone, { ring: [0.36, 0.06, 3.0, 4, X_EF - 0.25, H_FAC_T1 + 1.6, oz], cap: true });
+    }
+
+    // Middle tier (y = 13.0..21.2 m, w = -8.2..+5.0): pilasters, coat-of-arms, tall central arched window, cornice
+    put(b, wall, [0.90, H_FAC_T2 - H_NAVE_EAVE, 13.2, X_EF - 0.45, H_NAVE_EAVE, WC, SIDES]);
+    band(b, trim, fE, WC - 6.8, WC + 6.8, H_FAC_T2 - 0.60, 0.60, 0.46, SIDES | PY);
+    for (const pz of [WC - 6.2, WC - 4.1, WC - 2.0, WC + 2.0, WC + 4.1, WC + 6.2]) {
+      pilaster(b, trim, fE, pz, H_FAC_T1, H_FAC_T2 - H_FAC_T1 - 0.60, 0.68, 0.26);
+    }
+    panel(b, M.stoneGrey, fE, rectOutline(1.9, 1.6), WC, 13.8, 0.14);
+    win(b, M, fE, WC, 15.8, 2.3, 4.1, { trim, shape: 'arch', jambs: true });
+    for (const nz of [WC - 5.15, WC - 3.05, WC + 3.05, WC + 5.15]) {
+      panel(b, trim, fE, archOutline(1.1, 2.6), nz, 14.0, 0.06);
+      panel(b, M.sandstone, fE, archOutline(0.85, 2.35), nz, 14.12, 0.08);
+    }
+
+    // Upper gable tier (y = 21.2..26.8 m, w = -6.1..+2.9) + scrolled volutes + 2 niche statues + rectangular window
+    put(b, wall, [0.90, H_FAC_T3 - H_FAC_T2, 9.0, X_EF - 0.45, H_FAC_T2, WC, SIDES]);
+    for (const s of [-1, 1]) {
+      const zIn = WC + s * 4.5, zOut = WC + s * 6.3;
+      const pts = s > 0
+        ? [[zIn, H_FAC_T2], [zOut, H_FAC_T2], [zOut - 0.4, H_FAC_T2 + 1.6], [zIn + 0.7, H_FAC_T2 + 3.2], [zIn, H_FAC_T2 + 4.4]]
+        : [[zOut, H_FAC_T2], [zIn, H_FAC_T2], [zIn, H_FAC_T2 + 4.4], [zIn - 0.7, H_FAC_T2 + 3.2], [zOut + 0.4, H_FAC_T2 + 1.6]];
+      prismX(wall, X_EF - 0.85, X_EF, pts);
+    }
+    for (const pz of [WC - 4.1, WC - 1.9, WC + 1.9, WC + 4.1]) {
+      pilaster(b, trim, fE, pz, H_FAC_T2, H_FAC_T3 - H_FAC_T2 - 0.55, 0.60, 0.24);
+    }
+    win(b, M, fE, WC, 22.5, 2.0, 2.8, { trim, jambs: true });
+    for (const nz of [WC - 3.0, WC + 3.0]) {
+      panel(b, trim, fE, archOutline(1.2, 2.7), nz, 22.4, 0.06);
+      statue(b, M.sandstone, X_EF + 0.14, 22.4, nz, 2.1);
+    }
+    band(b, trim, fE, WC - 4.8, WC + 4.8, H_FAC_T3 - 0.55, 0.55, 0.48, SIDES | PY);
+
+    // Triangular pediment (y = 26.8..29.0 m), closed 3D raking cornice returns, corner urn finials & iron cross (31.2 m)
+    prismX(wall, X_EF - 0.90, X_EF, [[WC - 4.6, H_FAC_T3], [WC + 4.6, H_FAC_T3], [WC, H_FAC_PED]]);
+    for (const s of [-1, 1]) {
+      const zA = WC + s * 4.85;
+      const pts = s > 0
+        ? [[WC, H_FAC_PED - 0.10], [zA, H_FAC_T3 - 0.08], [zA, H_FAC_T3 + 0.20], [WC, H_FAC_PED + 0.18]]
+        : [[zA, H_FAC_T3 - 0.08], [WC, H_FAC_PED - 0.10], [WC, H_FAC_PED + 0.18], [zA, H_FAC_T3 + 0.20]];
+      // Closed 3D beam from X_EF - 0.05 to X_EF + 0.16 with solid top, underside, and end returns (zero sky slivers)
+      prismX(trim, X_EF - 0.05, X_EF + 0.16, pts, { capMin: false, capMax: true, capBottom: true });
+      // Corner pedestal & urn finial
+      const fz = WC + s * 4.25;
+      put(b, trim, [0.65, 0.70, 0.65, X_EF - 0.35, H_FAC_T3, fz, SIDES | PY]);
+      put(b, M.sandstone, { ring: [0.22, 0.10, 0.65, 6, X_EF - 0.35, H_FAC_T3 + 0.70, fz], cap: true });
+    }
+    // Central pedestal + iron cross reaching JOZEF.top (31.2 m); crossbar split into two non-overlapping arms
+    const cx = X_EF - 0.35;
+    put(b, trim, [0.60, 0.40, 0.60, cx, H_FAC_PED - 0.10, WC, SIDES | PY]);
+    put(b, M.darkMetal, [0.14, JOZEF.top - (H_FAC_PED + 0.20), 0.14, cx, H_FAC_PED + 0.20, WC, SIDES | PY]);
+    put(b, M.darkMetal, [0.14, 0.14, 0.505, cx, JOZEF.top - 0.65, WC - 0.3225, 63 & ~PZ]);
+    put(b, M.darkMetal, [0.14, 0.14, 0.505, cx, JOZEF.top - 0.65, WC + 0.3225, 63 & ~NZ]);
+  }
+
+  emit(obj, b);
+  group.add(obj);
+
+  // Tight masonry OBB colliders in local (u, w); fitToSite turns each to site.ang = +0.1546 rad.
+  // Roof slopes are subdivided into tight stepped bands strictly inside each roof envelope; wall projections,
+  // sweeping volutes, obelisks, urns, and narrow cross shaft/arms match their visible volumes.
+  // 1. Nave + presbytery walls (20.3 m) + 7 tight stepped gable roof bands (26.9 m) + 3-band west gable (27.6 m)
+  collider(colliders, X_W, X_EF, Z_NAVE_N, Z_NAVE_S, H_NAVE_EAVE);
+  for (const [hw, topY] of [[6.07, 21.3], [4.98, 22.3], [3.90, 23.3], [2.82, 24.3], [1.73, 25.3], [0.76, 26.2], [0.12, H_RIDGE]]) {
+    collider(colliders, X_W, X_EF, WC - hw, WC + hw, topY);
+  }
+  for (const [hw, topY] of [[4.8, 22.8], [2.6, 25.2], [0.8, H_WEST_GABLE]]) {
+    collider(colliders, X_W, X_W + 0.70, WC - hw, WC + hw, topY);
+  }
+  // 2. North & south transept arms: walls (20.3 m) + 7 tight roof bands (26.9 m) + scrolled gables (27.9 m)
+  for (const [z0, z1, zG0, zG1] of [
+    [Z_N, Z_NAVE_N, Z_N, Z_N + 0.70],
+    [Z_NAVE_S, Z_S, Z_S - 0.70, Z_S]
+  ]) {
+    collider(colliders, X_TR0, X_TR1, z0, z1, H_NAVE_EAVE);
+    for (const [hw, topY] of [[5.64, 21.3], [4.63, 22.3], [3.63, 23.3], [2.62, 24.3], [1.61, 25.3], [0.70, 26.2], [0.12, H_RIDGE]]) {
+      collider(colliders, U_TR - hw, U_TR + hw, z0, z1, topY);
+    }
+    collider(colliders, U_TR - 3.4, U_TR + 3.4, zG0, zG1, 26.0);
+    collider(colliders, U_TR - 1.8, U_TR + 1.8, zG0, zG1, H_TR_GABLE);
+  }
+  // 3. Four side-chapel / sacristy wings: outer walls to 11.0 m + 4 tight lean-to roof bands (11.45..12.80 m)
+  for (const [x0, x1] of [[X_W, X_TR0], [X_TR1, X_EF]]) {
+    collider(colliders, x0, x1, Z_N, Z_NAVE_N, H_AISLE_OUT);
+    for (const [zOuter, topY] of [[-12.25, 11.45], [-11.25, 11.90], [-10.20, 12.35], [-9.25, 12.80]]) {
+      collider(colliders, x0, x1, zOuter, Z_NAVE_N, topY);
+    }
+    collider(colliders, x0, x1, Z_NAVE_S, Z_S, H_AISLE_OUT);
+    for (const [zOuter, topY] of [[8.80, 11.45], [7.80, 11.90], [6.80, 12.35], [5.95, 12.80]]) {
+      collider(colliders, x0, x1, Z_NAVE_S, zOuter, topY);
+    }
+  }
+  // 4. South low cloister/terrace annex (3.5 m)
+  collider(colliders, X_W, X_ANNEX_E, Z_S, Z_ANNEX_S, H_ANNEX);
+  // 5. East front facade: plinth projections (2.2 m), corner quoin piers (13.0 m), sweeping side volutes, obelisks,
+  //    middle & upper tiers, upper volutes, urns, stepped triangular pediment & narrow cross shaft/crossbar (31.2 m)
+  collider(colliders, X_EF, X_EF + 0.22, Z_N, WC - 1.5, 2.2);
+  collider(colliders, X_EF, X_EF + 0.22, WC + 1.5, Z_S, 2.2);
+  collider(colliders, X_EF, 24.22, Z_N, -11.14, H_FAC_T1);
+  collider(colliders, X_EF, 24.22, 7.79, Z_S, H_FAC_T1);
+  // Lower sweeping volutes (u = 22.85..23.70) & corner obelisks (y = 13.0..17.6 m)
+  collider(colliders, X_EF - 0.85, X_EF, WC - 10.9, WC + 10.9, 14.8);
+  collider(colliders, X_EF - 0.85, X_EF, WC - 9.0, WC + 9.0, 17.4);
+  collider(colliders, X_EF - 0.85, X_EF, WC - 7.4, WC + 7.4, 20.6);
+  for (const s of [-1, 1]) {
+    const oz = WC + s * 10.6;
+    collider(colliders, X_EF - 0.72, X_EF + 0.22, oz - 0.48, oz + 0.48, 14.6);
+    collider(colliders, X_EF - 0.55, X_EF + 0.05, oz - 0.30, oz + 0.30, 17.6);
+    const fz = WC + s * 4.25;
+    collider(colliders, X_EF - 0.68, X_EF - 0.02, fz - 0.33, fz + 0.33, 28.15);
+  }
+  collider(colliders, X_EF - 0.85, X_EF, WC - 6.6, WC + 6.6, H_FAC_T2);
+  collider(colliders, X_EF - 0.85, X_EF, WC - 6.3, WC + 6.3, 22.8);
+  collider(colliders, X_EF - 0.85, X_EF, WC - 5.2, WC + 5.2, 24.4);
+  collider(colliders, X_EF - 0.90, X_EF, WC - 4.5, WC + 4.5, H_FAC_T3);
+  collider(colliders, X_EF - 0.90, X_EF, WC - 3.4, WC + 3.4, 27.9);
+  collider(colliders, X_EF - 0.90, X_EF, WC - 1.6, WC + 1.6, H_FAC_PED);
+  // Narrow cross shaft + crossbar (air beside the cross stays FREE)
+  collider(colliders, X_EF - 0.42, X_EF - 0.28, WC - 0.08, WC + 0.08, JOZEF.top);
+  colliders.push({ minX: X_EF - 0.42, maxX: X_EF - 0.28, minZ: WC - 0.58, maxZ: WC + 0.58, minY: JOZEF.top - 0.68, maxY: JOZEF.top - 0.48 });
+
+  const sSite = site('Bazylika św. Józefa');
+  fitToSite([obj], sSite, colliders, c0, { height: JOZEF.top });
+
+  // --- 7. Adjoining Carmelite monastery (OSM way/129682747): simple generic four-wing cloister quadrangle ---
+  // Appended to obj AFTER fitToSite so the church keeps exact scale = 1.000 and site origin while sharing the exact
+  // ~26.3 m west boundary (u = -24.44) and north return (u = -24.44..-21.73 at w = -13.22). Heights from 2024-09-17
+  // GUGiK LiDAR: east wing 10.5/13.5 m, north wing 13.2/18.8 m, south & west wings 11.8/16.4 m, open central courtyard.
+  if (sSite) {
+    const mon = new THREE.Group();
+    mon.userData.monastery = true;
+    const bm = parts(0.20);
+    const addMonWing = (x0, x1, z0, z1, eave, ridge, ridgeAxis, { skipWallMask = 0, wins = [] } = {}) => {
+      const w = x1 - x0, d = z1 - z0, xc = (x0 + x1) / 2, zc = (z0 + z1) / 2;
+      put(bm, wall, [w, eave, d, xc, 0, zc, SIDES & ~skipWallMask]);
+      // Plinth & eaves cornice on exposed faces
+      if (!(skipWallMask & NX)) {
+        band(bm, M.stoneGrey, face('x', x0, -1), z0, z1, 0, 1.4, 0.025);
+        band(bm, trim, face('x', x0, -1), z0, z1, eave - 0.35, 0.35, 0.14, SIDES | NY);
+      }
+      if (!(skipWallMask & PX)) {
+        band(bm, M.stoneGrey, face('x', x1, 1), z0, z1, 0, 1.4, 0.025);
+        band(bm, trim, face('x', x1, 1), z0, z1, eave - 0.35, 0.35, 0.14, SIDES | NY);
+      }
+      if (!(skipWallMask & NZ)) {
+        band(bm, M.stoneGrey, face('z', z0, -1), x0, x1, 0, 1.4, 0.025);
+        band(bm, trim, face('z', z0, -1), x0, x1, eave - 0.35, 0.35, 0.14, SIDES | NY);
+      }
+      if (!(skipWallMask & PZ)) {
+        band(bm, M.stoneGrey, face('z', z1, 1), x0, x1, 0, 1.4, 0.025);
+        band(bm, trim, face('z', z1, 1), x0, x1, eave - 0.35, 0.35, 0.14, SIDES | NY);
+      }
+      // Pitched red-tile roof + closed gable triangles
+      const ov = 0.12;
+      if (ridgeAxis === 'x') {
+        put(bm, M.tileRed, { poly: [[x0, eave, z0 - ov], [x1, eave, z0 - ov], [x1, ridge, zc], [x0, ridge, zc]], n: [0, 0.82, -0.57] });
+        put(bm, M.tileRed, { poly: [[x1, eave, z1 + ov], [x0, eave, z1 + ov], [x0, ridge, zc], [x1, ridge, zc]], n: [0, 0.82, 0.57] });
+        put(bm, wall, { poly: [[x0, eave, z0 - ov], [x0, eave, z1 + ov], [x0, ridge, zc]], n: [-1, 0, 0] });
+        put(bm, wall, { poly: [[x1, eave, z1 + ov], [x1, eave, z0 - ov], [x1, ridge, zc]], n: [1, 0, 0] });
+      } else {
+        put(bm, M.tileRed, { poly: [[x0 - ov, eave, z1], [x0 - ov, eave, z0], [xc, ridge, z0], [xc, ridge, z1]], n: [-0.82, 0.57, 0] });
+        put(bm, M.tileRed, { poly: [[x1 + ov, eave, z0], [x1 + ov, eave, z1], [xc, ridge, z1], [xc, ridge, z0]], n: [0.82, 0.57, 0] });
+        put(bm, wall, { poly: [[x1 + ov, eave, z0], [x0 - ov, eave, z0], [xc, ridge, z0]], n: [0, 0, -1] });
+        put(bm, wall, { poly: [[x0 - ov, eave, z1], [x1 + ov, eave, z1], [xc, ridge, z1]], n: [0, 0, 1] });
+      }
+      for (const [f, us, vs] of wins) windowGrid(bm, M, f, us, vs, 1.25, 2.0, { trim });
+    };
+
+    // East wing (flush against church west wall u = -24.44, between north and south wings)
+    addMonWing(-35.0, X_W, Z_N, 8.0, 10.5, 13.5, 'z', {
+      skipWallMask: PX | NZ | PZ,
+      wins: [[face('x', -35.0, -1), spread(-10.5, 5.5, 5), [2.4, 6.2]]]
+    });
+    // North wing (extends east to u = -21.73 along church's north return at w = -13.22)
+    addMonWing(-64.5, -21.73, -28.5, Z_N, 13.2, 18.8, 'x', {
+      wins: [
+        [face('z', -28.5, -1), spread(-61.0, -25.0, 9), [2.4, 6.2, 9.8]],
+        [face('z', Z_N, 1), spread(-51.0, -37.5, 4), [2.4, 6.2, 9.8]],
+        [face('x', -21.73, 1), spread(-25.5, -16.0, 3), [2.4, 6.2, 9.8]],
+        [face('x', -64.5, -1), spread(-25.5, -16.0, 3), [2.4, 6.2, 9.8]]
+      ]
+    });
+    // South wing (flush against church south sacristy & annex at u = -24.44)
+    addMonWing(-65.0, X_W, 8.0, 18.2, 11.8, 16.4, 'x', {
+      wins: [
+        [face('z', 18.2, 1), spread(-61.5, -27.5, 9), [2.4, 5.8, 8.8]],
+        [face('z', 8.0, -1), spread(-51.0, -37.5, 4), [2.4, 5.8, 8.8]],
+        [face('x', -65.0, -1), spread(10.5, 15.8, 2), [2.4, 5.8, 8.8]]
+      ]
+    });
+    // West wing (closes the quadrangle around the open central courtyard u = -53.5..-35.0, w = -13.22..+8.0)
+    addMonWing(-65.0, -53.5, Z_N, 8.0, 11.8, 16.4, 'z', {
+      skipWallMask: NZ | PZ,
+      wins: [
+        [face('x', -65.0, -1), spread(-10.5, 5.5, 5), [2.4, 5.8, 8.8]],
+        [face('x', -53.5, 1), spread(-10.5, 5.5, 5), [2.4, 5.8, 8.8]]
+      ]
+    });
+
+    emit(mon, bm);
+    obj.add(mon);
+
+    // Transform monastery wing colliders into world OBBs using obj's exact fitted position & site.ang
+    const cs = Math.cos(sSite.ang), sn = Math.sin(sSite.ang);
+    const pushMonObb = (x0, x1, z0, z1, maxY) => {
+      const u = (x0 + x1) * 0.5, w = (z0 + z1) * 0.5;
+      const cx = obj.position.x + u * cs + w * sn;
+      const cz = obj.position.z - u * sn + w * cs;
+      const hx = (x1 - x0) * 0.5, hz = (z1 - z0) * 0.5;
+      const ex = Math.abs(cs) * hx + Math.abs(sn) * hz;
+      const ez = Math.abs(sn) * hx + Math.abs(cs) * hz;
+      colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, maxY, obb: { cx, cz, hx, hz, cs, sn } });
+    };
+    pushMonObb(-35.0, X_W, Z_N, 8.0, 10.5);
+    pushMonObb(-32.2, -27.2, Z_N, 8.0, 13.5);
+    pushMonObb(-64.5, -21.73, -28.5, Z_N, 13.2);
+    pushMonObb(-64.5, -21.73, -25.0, -16.8, 16.2);
+    pushMonObb(-64.5, -21.73, -22.2, -19.5, 18.8);
+    pushMonObb(-65.0, X_W, 8.0, 18.2, 11.8);
+    pushMonObb(-65.0, X_W, 10.5, 15.7, 14.3);
+    pushMonObb(-65.0, X_W, 12.2, 14.0, 16.4);
+    pushMonObb(-65.0, -53.5, Z_N, 8.0, 11.8);
+    pushMonObb(-62.0, -56.5, Z_N, 8.0, 14.3);
+    pushMonObb(-60.2, -58.3, Z_N, 8.0, 16.4);
+  }
+}
+
 function buildHistoricLandmarks({ group, colliders, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -2644,6 +3149,7 @@ function buildHistoricLandmarks({ group, colliders, M }) {
   buildZbawiciel(group, colliders, M);
   buildSwMarcin(group, colliders, M);
   buildNowaSynagoga(group, colliders, M);
+  buildSwJozef(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

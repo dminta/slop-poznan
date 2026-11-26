@@ -230,8 +230,12 @@ function surfaceCoverage() {
     const g = makeRaster(b, STEP);
     const n = g.nx * g.nz;
     const fp = new Uint8Array(n);
-    for (const h of cityBlocks.footprintsByBlock.get(b.id) || []) fillRing(g, fp, h, 'set');
+    const bHoles = cityBlocks.footprintsByBlock.get(b.id) || [];
+    for (const h of bHoles) fillRing(g, fp, h, 'set');
     for (let i = 0; i < n; i++) footprint += fp[i] * A;
+    // Open-air enclosed courtyards inside perimeter buildings are deliberately re-emitted by city-grid.js as curb
+    // and paving slabs (not granite beds or park lawns), so exclude them from expected granite/lawn coverage.
+    const courtyards = bHoles.length > 0 ? (helpers.unionPolygons(bHoles).courtyards || []) : [];
 
     const ponds = config.LAND_HOLES.map((h) => h.ring).filter((h) => helpers.ringInside(b.poly, h));
     const roadCuts = helpers.armiiParkRoadCuts(b) || b.roadCut;
@@ -244,8 +248,8 @@ function surfaceCoverage() {
     const outlines = {
       curb: [b.poly, ponds],
       paving: [helpers.offsetPolygonInward(b.poly, 0.1) || b.poly, ponds],
-      granite: [bed, bedHoles],
-      lawn: [lawnTop, bedHoles]
+      granite: [bed, [...bedHoles, ...courtyards]],
+      lawn: [lawnTop, [...bedHoles, ...courtyards]]
     };
     const meshes = recordedMeshes.filter((m) => m.blockId === b.id);
     const row = { id: b.id };
@@ -308,13 +312,14 @@ test('park blocks with buildings: no curb or paving under footprints, granite an
     assert.equal(row.curb.underFp, 0, `block ${row.id} curb under footprints`);
     assert.equal(row.paving.underFp, 0, `block ${row.id} paving under footprints`);
   }
-  // Tolerances sit just above the 2026-11-08 measurement (m²): granite under footprints 17.5, missing 142; lawn 13.75
-  // and 136; curb and paving 0 missing; no cover outside the even-odd outline and 1.5 m² of double cover (curb).
-  // Before footprints were cut, granite and lawn under footprints were ~238,600 m² each.
+  // Tolerances sit ~12–14 % above the 2026-11-26 measurement (m²), with enclosed building courtyards (re-emitted as
+  // curb + paving slabs by city-grid.js) excluded from expected granite/lawn coverage: granite under footprints 18.75,
+  // missing 29.75; lawn under footprints 14.75, missing 15.75; curb missing 0.25, multi 0.5; paving 0; no cover outside
+  // the even-odd outline. Before footprints were cut, granite and lawn under footprints were ~238,600 m² each.
   assert.ok(tot.granite.underFp < 30, `granite under footprints ${fmt('granite')}`);
   assert.ok(tot.lawn.underFp < 30, `lawn under footprints ${fmt('lawn')}`);
-  assert.ok(tot.granite.missing < 160, `granite missing outside footprints ${fmt('granite')}`);
-  assert.ok(tot.lawn.missing < 160, `lawn missing outside footprints ${fmt('lawn')}`);
+  assert.ok(tot.granite.missing < 34, `granite missing outside footprints ${fmt('granite')}`);
+  assert.ok(tot.lawn.missing < 18, `lawn missing outside footprints ${fmt('lawn')}`);
   for (const k of KINDS) {
     if (k === 'curb' || k === 'paving') assert.ok(tot[k].missing < 5, `${k} missing outside footprints ${fmt(k)}`);
     assert.ok(tot[k].extra < 10, `${k} outside the intended region ${fmt(k)}`);

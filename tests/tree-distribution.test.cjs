@@ -131,13 +131,15 @@ test('seeded species assignment preserves the full built city tree sites and col
   // Franowo/Selgros box-edge trim (2026-11-19): the satellite footprints remove 12 procedural edge trees (6 at M1
   // Poznań, 6 at IKEA Franowo; Selgros has none on its stretch); no mapped tree stands inside.
   // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees (2 birch/3 oak -> +2/+3).
-  assert.deepEqual(before, [45634, 48748, 21939, 1979]);
-  assert.deepEqual(after, [43766, 46720, 21025, 6789]);
-  assert.equal(siteHash, 'e13c2b00864ac1e47179253f4dd12ab319e09ec1b866cc7baed4b5c0cf5df87c');
+  // Bazylika św. Józefa landmark reserve on block 404 (2026-11-26) frees 1 surveyed OSM park tree (+1 oak) and
+  // excludes 7 procedural park trees inside its footprint (-7 birch).
+  assert.deepEqual(before, [45627, 48749, 21939, 1979]);
+  assert.deepEqual(after, [43759, 46721, 21025, 6789]);
+  assert.equal(siteHash, '444c159b50a0e0d3b39592d352f6c6b8270a8b1d14f637458bcf4b85c0f420a7');
   // Excluding the Piaśnicka globe removes its grid prop collider; tree-site pins above remain unchanged.
-  assert.equal(digest(grid.propColliders), '8a252787a188a84d17ce25a6f5ac2c95df54c514b249f1d7a3c82c17e57bb75c');
+  assert.equal(digest(grid.propColliders), 'a4816453c8cb85a32d52573ac2cb7fcb79aa2bd1e6609f76dd2c333a28c87b0f');
   // Street-details colliders also reflect relocated or dropped lamps and reduced-fixture tree placement.
-  assert.equal(digest(details.colliders), '157d5f324295e34141e076a2d4e6e974e4cb9140020510cb5da626f5dd1b3ebd');
+  assert.equal(digest(details.colliders), '770d2cbad4eaac5e4c178a7f842f16d27c5dded835310bbd4c6345a9aab7611f');
   // The box-edge rows stop at the satellite malls (2026-11-19): no LED mast centre and no procedural street tree
   // stands inside a satellite footprint or within the same small keep. Mapped OSM trees are real data and are not
   // trimmed by this rule.
@@ -161,8 +163,9 @@ test('seeded species assignment preserves the full built city tree sites and col
   // 32,742 -> 32,755.
   // Restored SCC roads + 0.8 m tilted-zebra keepout margin drop 68 mapped trees (32,868 -> 32,800).
   // Shelter clearance (2026-11-17) preserves every previously accepted OSM tree.
-  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees -> 32,805.
-  assert.equal(osm.length, 32805);
+  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees -> 32,805;
+  // Bazylika św. Józefa landmark reserve on block 404 (2026-11-26) frees 1 surveyed OSM park tree -> 32,806.
+  assert.equal(osm.length, 32806);
   assert.ok(osm.some((t) => t.x === -647.4 && t.z === 45.6), 'Teatr Polski keeps the mapped curb-row tree and pit');
   assert.ok(sites.some((t) => t.source === 'site' && t.x === -658 && t.z === 45),
     'Teatr Polski keeps the mapped garden tree beside the shelter');

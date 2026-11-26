@@ -1710,6 +1710,7 @@ const CITY_LANDMARKS = [
   ['kosciolfranciszkanow', 'Kościół św. Antoniego Padewskiego (Franciszkanie)', 'Kościół Franciszkanów', 'Kościół Franciszkanów', 'Stare Miasto'],
   ['kosciolnmp', 'Kościół Najświętszej Marii Panny', 'Kościół NMP', 'Kościół Najświętszej Marii Panny', 'Ostrów Tumski'],
   ['kosciolswwojciecha', 'Kościół św. Wojciecha', 'Św. Wojciech', 'Kościół św. Wojciecha', 'Stare Miasto'],
+  ['bazylikaswjozefa', 'Bazylika św. Józefa', 'Św. Józef', 'Bazylika św. Józefa', 'Stare Miasto'],
   ['kosciolbozegociala', 'Kościół Bożego Ciała', 'Boże Ciało', 'Kościół Bożego Ciała', 'Centrum'],
   ['kosciolzbawiciela', 'Kościół Najświętszego Zbawiciela', 'Zbawiciel', 'Kościół Najświętszego Zbawiciela', 'Centrum'],
   ['kosciolswmarcina', 'Kościół św. Marcina', 'Św. Marcin', 'Kościół św. Marcina', 'Stare Miasto'],

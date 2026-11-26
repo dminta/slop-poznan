@@ -232,6 +232,7 @@ const LANDMARK_ELEMENTS = {
   'Kościół Bożego Ciała': ['way/106179574'],
   'Kościół Najświętszego Zbawiciela': ['way/45838061'],
   'Kościół św. Marcina': ['way/110367675'],
+  'Bazylika św. Józefa': ['way/129682750'],
   'Nowa Synagoga': ['way/118031186'],
   'Collegium Novum': ['way/34239935'],
   'Centrum Wykładowe PP': ['relation/9084535'],
@@ -264,7 +265,9 @@ const LANDMARK_H = {
   // Nowa Synagoga / dawna pływalnia: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) crossing eaves 25.5 m, pyramidal hip 31.6 m, ventilator summit 32.72 m (32.89 m vs ±20 m NMT median)
   'Nowa Synagoga': 32.7,
   // Collegium Novum UAM: 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) Blok A roof 26.3 m, Blok B 22.5 m, Blok C 5.3/7.0 m, entrance link 6.5/4.2 m, Blok A penthouse summit 29.92 m (29.87 m vs ±20 m NMT median)
-  'Collegium Novum': 29.9
+  'Collegium Novum': 29.9,
+  // Bazylika św. Józefa (Karmelici Bosi): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) nave/transept ridge 26.9 m (no sygnaturka since 1945), transept gables 27.9 m, east facade pediment 29.0 m + cross summit 31.11 m (31.25 m vs ±20 m NMT median)
+  'Bazylika św. Józefa': 31.2
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights

@@ -13804,6 +13804,147 @@
         "wikidata": "Q11691329",
         "wikipedia": "pl:Collegium Novum w Poznaniu"
       }
+    },
+    {
+      "type": "way",
+      "id": 129682750,
+      "bounds": {
+        "minlat": 52.4134374,
+        "minlon": 16.9300066,
+        "maxlat": 52.4137381,
+        "maxlon": 16.9307622
+      },
+      "geometry": [
+        {
+          "lat": 52.4136749,
+          "lon": 16.930043
+        },
+        {
+          "lat": 52.4136713,
+          "lon": 16.9300066
+        },
+        {
+          "lat": 52.4134374,
+          "lon": 16.9300633
+        },
+        {
+          "lat": 52.4134678,
+          "lon": 16.9304215
+        },
+        {
+          "lat": 52.4134703,
+          "lon": 16.9304496
+        },
+        {
+          "lat": 52.4134863,
+          "lon": 16.9304462
+        },
+        {
+          "lat": 52.4134975,
+          "lon": 16.9304436
+        },
+        {
+          "lat": 52.413507,
+          "lon": 16.9304414
+        },
+        {
+          "lat": 52.4135308,
+          "lon": 16.9307283
+        },
+        {
+          "lat": 52.4135274,
+          "lon": 16.930729
+        },
+        {
+          "lat": 52.4135291,
+          "lon": 16.9307622
+        },
+        {
+          "lat": 52.4135506,
+          "lon": 16.9307585
+        },
+        {
+          "lat": 52.4135502,
+          "lon": 16.9307509
+        },
+        {
+          "lat": 52.4135946,
+          "lon": 16.9307396
+        },
+        {
+          "lat": 52.4136351,
+          "lon": 16.9307292
+        },
+        {
+          "lat": 52.4136749,
+          "lon": 16.9307191
+        },
+        {
+          "lat": 52.4137179,
+          "lon": 16.9307081
+        },
+        {
+          "lat": 52.4137188,
+          "lon": 16.9307175
+        },
+        {
+          "lat": 52.4137381,
+          "lon": 16.9307136
+        },
+        {
+          "lat": 52.4137369,
+          "lon": 16.9306975
+        },
+        {
+          "lat": 52.4137356,
+          "lon": 16.9306798
+        },
+        {
+          "lat": 52.413734,
+          "lon": 16.9306798
+        },
+        {
+          "lat": 52.4136749,
+          "lon": 16.930043
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:city:simc": "0969400",
+        "addr:country": "PL",
+        "addr:housenumber": "25",
+        "addr:postcode": "61-747",
+        "addr:street": "Działowa",
+        "addr:street:sym_ul": "04581",
+        "alt_name": "Kościół pw. Świętego Józefa Oblubieńca Najświętszej Maryi Panny",
+        "amenity": "place_of_worship",
+        "building": "church",
+        "church:id": "17332",
+        "church:type": "monastic",
+        "deanery": "Dekanat Poznań – Stare Miasto",
+        "denomination": "roman_catholic",
+        "diocese": "Archidiecezja poznańska",
+        "heritage": "2",
+        "heritage:operator": "nid",
+        "historic": "church",
+        "image": "https://photos.app.goo.gl/FvYTeHgYLkxRVnDbA",
+        "name": "Bazylika Świętego Józefa Oblubieńca Najświętszej Maryi Panny",
+        "parish": "Parafia św. Wojciecha w Poznaniu",
+        "parish:wikidata": "Q11811021",
+        "parish:wikipedia": "pl:Parafia św. Wojciecha w Poznaniu",
+        "ref:nid": "A-159",
+        "religion": "christian",
+        "shrine": "regional",
+        "shrine:name": "Sanktuarium św. Józefa Oblubieńca Najświętszej Maryi Panny",
+        "shrine:type": "saints",
+        "source:addr": "EMUiA (emuia.gugik.gov.pl)",
+        "url": "https://polska-org.pl/7714468,Poznan,Kosciol_sw_Jozefa.html",
+        "url:0": "https://fotopolska.eu/29442,obiekt.html?map_z=19",
+        "website": "https://karmelici.info/",
+        "wikidata": "Q11746934",
+        "wikimedia_commons": "File:Karmelici_bosi_Poznan.jpg",
+        "wikipedia": "pl:Bazylika św. Józefa i klasztor karmelitów bosych w Poznaniu"
+      }
     }
   ]
 }
