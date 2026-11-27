@@ -16,6 +16,12 @@
   way(279682863);
   // Palmiarnia Poznańska (ul. Jana Matejki 18, Park Wilsona).
   way(35270118);
+  // Domy Towarowe Alfa (ul. Święty Marcin 40–72): five contiguous building ways.
+  way(751066249);
+  way(751066248);
+  way(129761676);
+  way(751066250);
+  way(751066251);
   // The Poznański Czerwiec 1956 crosses are mapped as a single memorial node.
   node["historic"="memorial"]["name"="Poznański Czerwiec 1956"](52.405,16.914,52.410,16.920);
 )->.found;

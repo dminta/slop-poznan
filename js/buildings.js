@@ -1037,7 +1037,7 @@ function buildCityBlocks(scene) {
   // Post-subdivision landmark suppression (same RNG-preserving rewind as campusRings): suppresses only individual
   // generic buildings whose footprint overlaps these landmark rings without cutting pre-subdivision lot strips or
   // reshaping untouched neighbouring lots on the same frontage frame.
-  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia'].map((name) => {
+  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia', 'Alfa'].map((name) => {
     const t = LANDMARK_SITES[name];
     if (!t || !t.ring || t.ring.length < 6) return null;
     const pts = [];

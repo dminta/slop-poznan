@@ -1720,6 +1720,7 @@ const CITY_LANDMARKS = [
   ['psalteria', 'Psałteria', 'Psałteria', 'Psałteria', 'Ostrów Tumski'],
   ['halaarena', 'Hala Arena', 'Hala Arena', 'Hala Arena', 'Łazarz'],
   ['palmiarnia', 'Palmiarnia Poznańska', 'Palmiarnia', 'Palmiarnia', 'Łazarz'],
+  ['alfa', 'Domy Towarowe Alfa', 'Alfa', 'Alfa', 'Centrum'],
   ['stadium', 'Enea Stadion', 'Enea Stadion', 'Enea Stadion', 'Grunwald Południe']
 ].filter((r) => LANDMARK_SITES[r[3]]).map(([id, name, short, osm, district]) => {
   const s = site(osm, { x: 0, z: 0 });

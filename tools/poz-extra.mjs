@@ -239,6 +239,7 @@ const LANDMARK_ELEMENTS = {
   'Psałteria': ['way/50350284'],
   'Hala Arena': ['way/279682863'],
   'Palmiarnia': ['way/35270118'],
+  'Alfa': ['way/751066249', 'way/751066248', 'way/129761676', 'way/751066250', 'way/751066251'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -279,7 +280,9 @@ const LANDMARK_H = {
   // Hala Arena (ul. Wyspiańskiego 33, Park Kasprowicza): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1) circular gallery terrace 6.0 m, 24-fold pleated dome eaves 10.8–13.3 m, dome apex 26.8 m, lantern drum 28.0 m, ARENA crown ring 29.3 m, central flagpole summit 32.61 m (32.62 m vs ±20 m site NMT median)
   'Hala Arena': 32.6,
   // Palmiarnia Poznańska (ul. Jana Matejki 18, Park Wilsona): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1) central palm hall ridge 18.7 m (18.89 m pointwise, 18.65 m vs ±20 m summit NMT median), flanking tall pavilions 14.8–15.0 m, connectors 8.3–11.4 m, end pavilions 8.4–8.9 m, north wing 6.15 m, entrance vestibule 4.15 m
-  'Palmiarnia': 18.7
+  'Palmiarnia': 18.7,
+  // Domy Towarowe Alfa (ul. Święty Marcin 40–72, five 12-storey slabs + 2-storey commercial podium): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) tower roofs 41.6–42.8 m, penthouses 44.6–46.2 m, podium 9.1–10.2 m, Tower 2 (58/64) telecom mast summit 55.60 m (55.72 m vs ±20 m summit NMT median)
+  'Alfa': 55.6
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights
@@ -345,9 +348,54 @@ for (const m of loadText('q_poz_landmarks.overpassql').matchAll(/\["name"(~|=)"(
     if (!lmNames.has(n)) log(`WARNING landmark query name "${n}" matches nothing in poz_landmarks.json`);
   }
 }
+// Contiguous multi-way complexes merged into one outer footprint ring along their street axis (instead of keeping only
+// the largest member way).
+const COMBINED_LANDMARKS = new Set(['Alfa']);
+function mergeRowRings(rings, ang) {
+  const cs = Math.cos(ang), sn = Math.sin(ang);
+  const toL = ([x, z]) => [x * cs - z * sn, x * sn + z * cs];
+  const items = rings.map((raw) => {
+    const r = ringArea(raw) > 0 ? raw.slice().reverse() : raw.slice();
+    const lp = r.map(toL);
+    const uAvg = lp.reduce((s, p) => s + p[0], 0) / lp.length;
+    return { r, lp, uAvg };
+  }).sort((a, b) => a.uAvg - b.uAvg);
+  const walkArc = (arr, from, to) => {
+    const out = [];
+    for (let i = from; ; i = (i + 1) % arr.length) {
+      out.push(arr[i]);
+      if (i === to) break;
+    }
+    return out;
+  };
+  const south = [], north = [];
+  for (let k = 0; k < items.length; k++) {
+    const { r, lp } = items[k];
+    const wMid = (Math.min(...lp.map((p) => p[1])) + Math.max(...lp.map((p) => p[1]))) / 2;
+    let iNW = -1, iNE = -1, iSW = -1, iSE = -1;
+    for (let i = 0; i < lp.length; i++) {
+      const [u, w] = lp[i];
+      if (w < wMid) {
+        if (iNW < 0 || u < lp[iNW][0] - 0.5 || (Math.abs(u - lp[iNW][0]) <= 0.5 && w < lp[iNW][1])) iNW = i;
+        if (iNE < 0 || u > lp[iNE][0] + 0.5 || (Math.abs(u - lp[iNE][0]) <= 0.5 && w < lp[iNE][1])) iNE = i;
+      } else {
+        if (iSW < 0 || u < lp[iSW][0] - 0.5 || (Math.abs(u - lp[iSW][0]) <= 0.5 && w > lp[iSW][1])) iSW = i;
+        if (iSE < 0 || u > lp[iSE][0] + 0.5 || (Math.abs(u - lp[iSE][0]) <= 0.5 && w > lp[iSE][1])) iSE = i;
+      }
+    }
+    // Negative shoelace area in (x, z) with +z south runs CCW visually: NW -> SW -> SE -> NE -> NW
+    const sStart = k === 0 ? iNW : iSW;
+    const sEnd = k === items.length - 1 ? iNE : iSE;
+    south.push(...walkArc(r, sStart, sEnd));
+    north.unshift(...walkArc(r, iNE, iNW));
+  }
+  return south.concat(north);
+}
+
 const landmarks = {};
 for (const [key, ids] of Object.entries(LANDMARK_ELEMENTS)) {
   let pick = null;
+  const parts = [];
   for (const id of ids) {
     const e = lmIndex.get(id);
     if (!e) { log(`landmark ${key}: ${id} missing from poz_landmarks.json`); continue; }
@@ -361,6 +409,7 @@ for (const [key, ids] of Object.entries(LANDMARK_ELEMENTS)) {
       if (Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < 0.01) ring = ring.slice(0, -1);
     }
     const area = Math.abs(ringArea(ring));
+    parts.push({ id, e, ring, area });
     if (!pick || area > pick.area) pick = { id, e, ring, area };
   }
   if (!pick) continue;
@@ -383,10 +432,20 @@ for (const [key, ids] of Object.entries(LANDMARK_ELEMENTS)) {
     h = DEFAULT_H;
     src = 'default';
   }
-  const box = minAreaRect(pick.ring);
-  const ring = cleanRing(pick.ring, 0.4);
+  let box, ring, area;
+  if (COMBINED_LANDMARKS.has(key) && parts.length > 1) {
+    const ang = minAreaRect(pick.ring).ang;
+    const merged = mergeRowRings(parts.map((p) => p.ring), ang);
+    box = { ...turnedBox(parts.flatMap((p) => p.ring), ang), ang };
+    ring = cleanRing(merged, 0.4);
+    area = parts.reduce((s, p) => s + p.area, 0);
+  } else {
+    box = minAreaRect(pick.ring);
+    ring = cleanRing(pick.ring, 0.4);
+    area = pick.area;
+  }
   landmarks[key] = {
-    x: r1(box.x), z: r1(box.z), w: r1(box.w), d: r1(box.d), h, area: Math.round(pick.area), ring: flat(ring),
+    x: r1(box.x), z: r1(box.z), w: r1(box.w), d: r1(box.d), h, area: Math.round(area), ring: flat(ring),
     ang: Math.round(box.ang * 1e4) / 1e4
   };
   // Piotrowo's open courtyards must remain open in the model as well as its OSM outline.
@@ -394,7 +453,7 @@ for (const [key, ids] of Object.entries(LANDMARK_ELEMENTS)) {
     landmarks[key].holes = outerInner(pick.e).inner.map((r) => flat(cleanRing(r, 0.4)));
     landmarks[key].map = false;
   }
-  log(`landmark ${key}: ${pick.id}, ${landmarks[key].w} × ${landmarks[key].d} m at (${landmarks[key].x}, ${landmarks[key].z}), ang ${((box.ang * 180) / Math.PI).toFixed(1)}°, h ${h} (${src})`);
+  log(`landmark ${key}: ${COMBINED_LANDMARKS.has(key) ? `${parts.length} ways` : pick.id}, ${landmarks[key].w} × ${landmarks[key].d} m at (${landmarks[key].x}, ${landmarks[key].z}), ang ${((box.ang * 180) / Math.PI).toFixed(1)}°, h ${h} (${src})`);
 }
 log(`${Object.keys(landmarks).length} landmarks, ${(JSON.stringify(landmarks).length / 1024).toFixed(0)} KB`);
 

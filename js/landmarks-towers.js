@@ -805,6 +805,432 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
     fitToSite([obj], site('Collegium Novum'), colliders, c0, { height: 29.9, horizontal: 1, offset: frameOffset(obj) });
   }
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // Domy Towarowe Alfa (ul. Święty Marcin 40–72, 1965–1972, Jerzy Liśniewicz; OSM ways 751066249, 751066248,
+  // 129761676, 751066250, 751066251): five 12-storey modernist slab towers standing perpendicular to ul. Święty Marcin
+  // on a continuous 2-storey commercial podium with a walkable street-side arcade (podcienia). All five towers stand
+  // today (2024-09-17 GUGiK NMPT − NMT, sheet N-33-130-D-d-1-2); OSM tags only the two western ways as 12 levels and
+  // the three eastern ways as 2 levels (podium level). Tower 5 (Św. Marcin 40) was rebuilt in 2017–2018 into Hotel
+  // Altus (APA Wojciechowski); Towers 3–4 (52/56, 46/50) carry refurbished white horizontal spandrels; Towers 1–2
+  // (66/72, 58/64) retain the weathered modernist concrete/aluminium grid, with Tower 2's rooftop telecom mast
+  // reaching 55.6 m (summit 55.60 m pointwise / 55.72 m vs ±20 m summit NMT median). Local +u faces ESE along ul.
+  // Święty Marcin (towards ul. Ratajczaka), +w faces SSW (towards ul. Święty Marcin), -w faces NNE (courtyard).
+  // ---------------------------------------------------------------------------------------------------------------
+  {
+    const c0 = colliders.length;
+    const obj = new THREE.Group();
+    const byMat = new Map();
+    const getBucket = (mat) => {
+      let b = byMat.get(mat);
+      if (!b) {
+        b = { pos: [], norm: [], uv: [] };
+        byMat.set(mat, b);
+      }
+      return b;
+    };
+    const pushQuad = (mat, c0p, c1p, c2p, c3p, nx, ny, nz, uvSeed = null, litShare = 0.38) => {
+      const b = getBucket(mat);
+      const pts = [c0p, c1p, c2p, c3p];
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        const [vx, vy, vz] = pts[k];
+        b.pos.push(vx, vy, vz);
+        b.norm.push(nx, ny, nz);
+        if (uvSeed !== null) b.uv.push(uvSeed, litShare);
+        else b.uv.push(vx + vz, vy);
+      }
+    };
+    // Bitmask: 1=+x, 2=-x, 4=+y, 8=-y, 16=+z, 32=-z (default 55 omits buried -y bottom face)
+    const pushBox = (mat, x0, x1, y0, y1, z0, z1, mask = 55) => {
+      if (x1 <= x0 || y1 <= y0 || z1 <= z0) return;
+      if (mask & 1) pushQuad(mat, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0);
+      if (mask & 2) pushQuad(mat, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0);
+      if (mask & 4) pushQuad(mat, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0);
+      if (mask & 8) pushQuad(mat, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0);
+      if (mask & 16) pushQuad(mat, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1);
+      if (mask & 32) pushQuad(mat, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1);
+    };
+    const pushBandCollider = (minX, maxX, minZ, maxZ, minY, maxY) => {
+      colliders.push({ minX, maxX, minZ, maxZ, minY, maxY });
+    };
+    const addFlatRoof = (x0, x1, z0, z1, yRoof, yParapet, parapetMat = M.concrete, t = 0.35) => {
+      pushQuad(M.slate, [x0 + t, yRoof, z1 - t], [x1 - t, yRoof, z1 - t],
+        [x1 - t, yRoof, z0 + t], [x0 + t, yRoof, z0 + t], 0, 1, 0);
+      const yBase = yRoof - 0.14;
+      pushBox(parapetMat, x0, x1, yBase, yParapet, z0, z0 + t, 55);
+      pushBox(parapetMat, x0, x1, yBase, yParapet, z1 - t, z1, 55);
+      pushBox(parapetMat, x0, x0 + t, yBase, yParapet, z0 + t, z1 - t, 7);
+      pushBox(parapetMat, x1 - t, x1, yBase, yParapet, z0 + t, z1 - t, 7);
+    };
+    const addRoofColliders = (x0, x1, z0, z1, minY, yRoof, yParapet, t = 0.35) => {
+      pushBandCollider(x0, x1, z0, z1, minY, yRoof);
+      pushBandCollider(x0, x1, z0, z0 + t, yRoof, yParapet);
+      pushBandCollider(x0, x1, z1 - t, z1, yRoof, yParapet);
+      pushBandCollider(x0, x0 + t, z0 + t, z1 - t, yRoof, yParapet);
+      pushBandCollider(x1 - t, x1, z0 + t, z1 - t, yRoof, yParapet);
+    };
+    let paneIdx = 5000;
+    const nextSeed = () => {
+      paneIdx += 1;
+      return paneIdx;
+    };
+
+    const ARCADE_H = 4.35;
+    // Five 12-storey towers (exact local u/w spans from OSM ring & 2024 LiDAR, spaced every ~47.9 m)
+    const TOWERS = [
+      // [u0, u1, w0, w1, yPodium, yRoof, yParapet, yPent, pentU0, pentU1, pentW0, pentW1, style]
+      [-101.65, -89.40, -15.15, 12.00, 9.05, 41.60, 42.10, 44.60, -98.8, -92.2, -9.5, 4.5, 'original'], // 66/72
+      [-53.85, -41.45, -15.00, 11.65, 9.05, 41.85, 42.35, 44.85, -50.8, -44.4, -8.5, 5.5, 'original'], // 58/64 + mast
+      [-6.10, 6.65, -14.90, 12.00, 9.85, 42.50, 43.10, 46.20, -3.2, 3.8, -9.0, 5.5, 'refurb'], // 52/56 Bank Pekao
+      [42.08, 54.50, -14.95, 11.80, 9.85, 42.40, 43.00, 45.80, 44.8, 51.8, -9.0, 5.0, 'refurb'], // 46/50
+      [89.95, 102.75, -15.00, 12.00, 9.85, 42.80, 43.60, 45.60, 92.6, 100.0, -9.5, 5.0, 'altus'] // 40 Hotel Altus
+    ];
+
+    // Podium segments between and flanking the 5 towers (cleanly split at tower edges -> zero overlapping roof decks).
+    // The Kantaka link (u -23.00..-6.10) is built separately below as an elevated span over the carriageway and two
+    // pedestrian passages. Each: [u0, u1, wNorth, wSouth, wArcadeWall, yRoof, yParapet, kind]
+    const PODIUM_SEGS = [
+      [-124.72, -101.65, -10.80, 15.32, 12.00, 9.05, 9.35, 'west'], // West end (Gwarna corner, 66/72)
+      [-89.40, -71.55, -10.82, 15.29, 12.00, 9.05, 9.35, 'west'], // East half of 66/72
+      [-71.55, -53.85, -10.82, 11.60, 8.40, 9.05, 9.35, 'west'], // Between 66/72 & Tower 2
+      [-41.45, -23.00, -10.65, 11.58, 8.40, 9.05, 9.35, 'west'], // East of Tower 2 (58/64)
+      [6.65, 35.60, -10.75, 12.00, 8.80, 9.85, 10.15, 'east'], // Between Tower 3 & Tower 4 (52/56)
+      [35.60, 42.08, -10.75, 11.75, 8.60, 9.85, 10.15, 'east'], // West apron of Tower 4 (46/50)
+      [54.50, 72.00, -10.80, 11.85, 11.85, 9.85, 10.15, 'krus'], // KRUS ground-level infill east of Tower 4 (46/50)
+      [72.00, 89.95, -10.80, 11.85, 8.65, 9.85, 10.15, 'east'], // Arcade bay west of Hotel Altus (40)
+      [102.75, 109.10, -10.82, 11.90, 8.70, 9.85, 10.15, 'altusScreen'], // East of Hotel Altus (perforated screen)
+      [109.10, 124.80, -6.85, 11.86, 8.70, 9.85, 10.15, 'altusScreen'] // Eastmost wing to Ratajczaka (perforated screen)
+    ];
+
+    // Build each podium segment: recessed ground-floor shopfront behind walkable street-side arcade (except KRUS
+    // ground-level infill at 46/50) + 2nd-floor commercial gallery (or APA's perforated screen on the Altus east wing).
+    for (const [u0, u1, wN, wS, wArc, yRoof, yPar, kind] of PODIUM_SEGS) {
+      const span = u1 - u0;
+      const isWest = kind === 'west';
+      const isKrus = kind === 'krus';
+      const isScreen = kind === 'altusScreen';
+      const bodyMat = isWest ? M.concrete : M.plasterWhite;
+      const nBays = Math.max(1, Math.round(span / 4.2));
+      const bayW = span / nBays;
+
+      // Ground floor: recessed commercial core (or flush KRUS infill where wArc === wS)
+      pushBox(M.granite, u0, u1, 0, 0.45, wN, wArc, 51);
+      if (isKrus) {
+        // KRUS ground-level infill flush to street line: pale grey concrete with institutional ribbon windows
+        pushBox(M.concrete, u0, u1, 0.45, ARCADE_H, wN, wS - 0.14, 51);
+        pushBox(M.concrete, u0, u1, 0.45, 1.35, wS - 0.14, wS, 23); // lower sill band
+        pushBox(M.concrete, u0, u1, 3.65, ARCADE_H, wS - 0.14, wS, 27); // upper lintel band
+        for (let i = 0; i < nBays; i++) {
+          const bx0 = u0 + i * bayW + 0.22;
+          const bx1 = u0 + (i + 1) * bayW - 0.22;
+          pushQuad(M.glassLit, [bx0, 1.35, wS - 0.02], [bx1, 1.35, wS - 0.02],
+            [bx1, 3.65, wS - 0.02], [bx0, 3.65, wS - 0.02], 0, 0, 1, nextSeed(), 0.42);
+          pushBox(M.stoneGrey, bx0 - 0.14, bx0, 1.35, 3.65, wS - 0.14, wS, 19);
+        }
+      } else {
+        pushBox(M.stoneGrey, u0, u1, 0.45, ARCADE_H, wN, wArc - 0.12, 51);
+        // Shopfront glazing along the recessed south arcade wall (single outward quads at wArc - 0.02)
+        for (let i = 0; i < nBays; i++) {
+          const bx0 = u0 + i * bayW + 0.18;
+          const bx1 = u0 + (i + 1) * bayW - 0.18;
+          pushQuad(M.glassLit, [bx0, 0.50, wArc - 0.02], [bx1, 0.50, wArc - 0.02],
+            [bx1, ARCADE_H - 0.35, wArc - 0.02], [bx0, ARCADE_H - 0.35, wArc - 0.02], 0, 0, 1, nextSeed(), 0.55);
+          pushBox(M.darkMetal, bx0 - 0.10, bx0, 0.45, ARCADE_H - 0.35, wArc - 0.12, wArc + 0.02, 19);
+        }
+        // Arcade piers along the south street edge (0.60 × 0.60 m every ~6 m)
+        const nPiers = Math.max(2, Math.round(span / 6.0) + 1);
+        for (let i = 0; i < nPiers; i++) {
+          const pu = u0 + 0.45 + (i / (nPiers - 1)) * (span - 0.90);
+          if (i === 0 && u0 > -124) continue;
+          pushBox(bodyMat, pu - 0.30, pu + 0.30, 0, ARCADE_H, wS - 0.70, wS - 0.10, 51);
+          pushBandCollider(pu - 0.30, pu + 0.30, wS - 0.70, wS - 0.10, 0, ARCADE_H);
+        }
+      }
+
+      // Overhanging 2nd storey (y = ARCADE_H..yRoof - 0.14): unique -y soffit over arcade + 2nd-floor facade
+      pushBox(bodyMat, u0, u1, ARCADE_H, ARCADE_H + 0.65, wN, wS, 59); // slab with -y soffit, no +y top
+      pushBox(bodyMat, u0, u1, ARCADE_H + 0.65, yRoof - 0.14, wN, wS - 0.14, 51);
+      pushBox(bodyMat, u0, u1, yRoof - 1.15, yRoof - 0.14, wS - 0.14, wS, 27); // upper fascia (+z, -y, ±x)
+      addFlatRoof(u0, u1, wN, wS, yRoof, yPar, bodyMat, 0.35);
+
+      if (isScreen) {
+        // APA Hotel Altus eastern podium: broad stylised perforated pale screen with recessed dark horizontal slots
+        const nSlats = 5;
+        const yS0 = ARCADE_H + 0.65;
+        const yS1 = yRoof - 1.15;
+        const slatStep = (yS1 - yS0) / nSlats;
+        pushQuad(M.darkMetal, [u0, yS0, wS - 0.10], [u1, yS0, wS - 0.10],
+          [u1, yS1, wS - 0.10], [u0, yS1, wS - 0.10], 0, 0, 1);
+        for (let s = 0; s < nSlats; s++) {
+          const ly0 = yS0 + s * slatStep + 0.16;
+          const ly1 = yS0 + (s + 1) * slatStep - 0.08;
+          pushBox(M.plasterWhite, u0, u1, ly0, ly1, wS - 0.08, wS, 27);
+        }
+        // Subtle vertical panel joints across the perforated screen
+        for (let u = u0 + 3.2; u < u1 - 1.0; u += 3.2) {
+          pushBox(M.stoneGrey, u - 0.06, u + 0.06, yS0, yS1, wS - 0.08, wS + 0.01, 19);
+        }
+      } else {
+        // 2nd-floor continuous commercial gallery glazing along ul. Święty Marcin (+w face)
+        const nG2 = Math.max(2, Math.round(span / 2.6));
+        const g2W = span / nG2;
+        for (let i = 0; i < nG2; i++) {
+          const gx0 = u0 + i * g2W + 0.12;
+          const gx1 = u0 + (i + 1) * g2W - 0.12;
+          pushQuad(M.glassLit, [gx0, ARCADE_H + 0.70, wS - 0.02], [gx1, ARCADE_H + 0.70, wS - 0.02],
+            [gx1, yRoof - 1.15, wS - 0.02], [gx0, yRoof - 1.15, wS - 0.02], 0, 0, 1, nextSeed(), 0.45);
+          pushBox(M.darkMetal, gx0 - 0.08, gx0, ARCADE_H + 0.65, yRoof - 1.15, wS - 0.14, wS + 0.02, 19);
+        }
+      }
+      // North courtyard ribbon windows on 2nd floor
+      for (let i = 0; i < nBays; i++) {
+        const bx0 = u0 + i * bayW + 0.25;
+        const bx1 = u0 + (i + 1) * bayW - 0.25;
+        pushQuad(M.glassLit, [bx1, ARCADE_H + 1.0, wN - 0.02], [bx0, ARCADE_H + 1.0, wN - 0.02],
+          [bx0, yRoof - 1.2, wN - 0.02], [bx1, yRoof - 1.2, wN - 0.02], 0, 0, -1, nextSeed(), 0.30);
+      }
+      // Podium colliders: ground-floor core (0..ARCADE_H) + elevated 2nd-floor deck & parapets
+      pushBandCollider(u0, u1, wN, wArc, 0, ARCADE_H);
+      addRoofColliders(u0, u1, wN, wS, ARCADE_H, yRoof, yPar, 0.35);
+    }
+
+    // Elevated Kantaka Link Span (OSM way/427825209, building:min_level=1, min_height=3): u -23.00..-6.10, w -6.85..9.90
+    // Spans cleanly over the Kazimierza Kantaka carriageway (u ≈ -16.5), west foot passage (u ≈ -21.0) and east foot
+    // passage (u ≈ -10.65) with a 4.35 m soffit clearance. Grounded supports sit strictly between the three passages.
+    {
+      const ku0 = -23.00, ku1 = -6.10, kwN = -6.85, kwS = 9.90, kyRoof = 9.85, kyPar = 10.15;
+      // Elevated 2nd-storey bridge deck (unique -y soffit at y = 4.35 m, no coplanar overlap)
+      pushBox(M.plasterWhite, ku0, ku1, ARCADE_H, ARCADE_H + 0.65, kwN, kwS, 59); // sides + visible -y soffit
+      pushBox(M.plasterWhite, ku0, ku1, ARCADE_H + 0.65, kyRoof - 0.14, kwN + 0.14, kwS - 0.14, 51); // solid bridge core behind glazing
+      pushBox(M.plasterWhite, ku0, ku1, kyRoof - 1.15, kyRoof - 0.14, kwS - 0.14, kwS, 27);
+      pushBox(M.plasterWhite, ku0, ku1, kyRoof - 1.15, kyRoof - 0.14, kwN, kwN + 0.14, 43);
+      addFlatRoof(ku0, ku1, kwN, kwS, kyRoof, kyPar, M.plasterWhite, 0.35);
+      // South & north glazed bridge ribbons
+      for (let i = 0; i < 6; i++) {
+        const gx0 = ku0 + i * ((ku1 - ku0) / 6) + 0.12;
+        const gx1 = ku0 + (i + 1) * ((ku1 - ku0) / 6) - 0.12;
+        pushQuad(M.glassLit, [gx0, ARCADE_H + 0.70, kwS - 0.02], [gx1, ARCADE_H + 0.70, kwS - 0.02],
+          [gx1, kyRoof - 1.15, kwS - 0.02], [gx0, kyRoof - 1.15, kwS - 0.02], 0, 0, 1, nextSeed(), 0.45);
+        pushQuad(M.glassLit, [gx1, ARCADE_H + 0.70, kwN + 0.02], [gx0, ARCADE_H + 0.70, kwN + 0.02],
+          [gx0, kyRoof - 1.15, kwN + 0.02], [gx1, kyRoof - 1.15, kwN + 0.02], 0, 0, -1, nextSeed(), 0.38);
+        pushBox(M.darkMetal, gx0 - 0.08, gx0, ARCADE_H + 0.65, kyRoof - 1.15, kwS - 0.14, kwS + 0.02, 19);
+        pushBox(M.darkMetal, gx0 - 0.08, gx0, ARCADE_H + 0.65, kyRoof - 1.15, kwN - 0.02, kwN + 0.14, 35);
+      }
+      // Slender structural piers strictly between the 3 passages (west footpath -21.0, carriageway -16.5, east footpath -10.65)
+      for (const pu of [-19.25, -13.60]) {
+        for (const pw of [-6.15, 9.20]) {
+          pushBox(M.concrete, pu - 0.28, pu + 0.28, 0, ARCADE_H, pw - 0.35, pw + 0.35, 51);
+          pushBandCollider(pu - 0.28, pu + 0.28, pw - 0.35, pw + 0.35, 0, ARCADE_H);
+        }
+      }
+      // East abutment pier flush against Tower 3 (u -7.8..-6.1, clear of east foot passage u = -10.65)
+      pushBox(M.concrete, -7.80, -6.10, 0, ARCADE_H, kwN, kwS, 51);
+      pushBandCollider(-7.80, -6.10, kwN, kwS, 0, ARCADE_H);
+      // Elevated span collider (minY = ARCADE_H = 4.35 m -> cars, trams/peds and player pass freely underneath!)
+      addRoofColliders(ku0, ku1, kwN, kwS, ARCADE_H, kyRoof, kyPar, 0.35);
+    }
+
+    // Small south podium projection directly in front of Tower 1 (u -101.65..-89.40, w 12.00..15.32) with recessed
+    // entrance notch (u -98.1..-92.9, w 9.0..15.3) matching OSM way/751066249
+    for (const [pu0, pu1] of [[-101.65, -98.10], [-92.90, -89.40]]) {
+      pushBox(M.concrete, pu0, pu1, ARCADE_H, 8.91, 12.00, 15.32, 59);
+      addFlatRoof(pu0, pu1, 12.00, 15.32, 9.05, 9.35, M.concrete, 0.30);
+      pushBox(M.concrete, pu0 + 0.2, pu0 + 0.8, 0, ARCADE_H, 14.62, 15.22, 51);
+      pushBandCollider(pu0 + 0.2, pu0 + 0.8, 14.62, 15.22, 0, ARCADE_H);
+      addRoofColliders(pu0, pu1, 12.00, 15.32, ARCADE_H, 9.05, 9.35, 0.30);
+    }
+
+    // Build all FIVE 12-storey towers (10 upper floors above the 2-storey podium) with disjoint spandrels, corner piers
+    // and mullions (zero coplanar overlapping faces anywhere on the exterior).
+    const buildTower = (u0, u1, w0, w1, yPod, yRoof, yPar, yPent, pU0, pU1, pW0, pW1, style, idx) => {
+      const spandrelMat = style === 'original' ? M.concrete : M.plasterWhite;
+      const mullionMat = style === 'original' ? M.stoneGrey : M.darkMetal;
+      const parapetMat = style === 'altus' ? M.plasterWhite : spandrelMat;
+      const cornerMat = style === 'altus' ? M.plasterOchre : spandrelMat; // Hotel Altus full-height orange corner trim
+      const coreInset = 0.14;
+      const glassInset = 0.02;
+
+      // Ground-floor lobby base with distinct per-building street entrance treatment
+      if (idx === 3) {
+        // Tower 4 (Św. Marcin 46/50, KRUS): ground-level institutional infill flush to street line with recessed entry
+        pushBox(M.granite, u0, u1, 0, 0.45, w0, w1, 51);
+        pushBox(M.concrete, u0, u1, 0.45, ARCADE_H, w0, w1 - 0.14, 51);
+        pushBox(M.concrete, u0, u0 + 3.2, 0.45, ARCADE_H, w1 - 0.14, w1, 19);
+        pushBox(M.concrete, u1 - 3.2, u1, 0.45, ARCADE_H, w1 - 0.14, w1, 19);
+        pushBox(M.concrete, u0 + 3.2, u1 - 3.2, 3.35, ARCADE_H, w1 - 0.14, w1, 27);
+        pushQuad(M.glassLit, [u0 + 3.3, 0.45, w1 - 0.06], [u1 - 3.3, 0.45, w1 - 0.06],
+          [u1 - 3.3, 3.35, w1 - 0.06], [u0 + 3.3, 3.35, w1 - 0.06], 0, 0, 1, nextSeed(), 0.55);
+        pushBandCollider(u0, u1, w0, w1, 0, ARCADE_H);
+      } else {
+        const wLobbyS = w1 - 2.60;
+        pushBox(M.granite, u0, u1, 0, 0.45, w0, wLobbyS, 51);
+        pushBox(M.stoneGrey, u0, u1, 0.45, ARCADE_H, w0, wLobbyS, 51);
+        // Corner piers carrying tower front over the entrance arcade
+        pushBox(spandrelMat, u0, u0 + 0.70, 0, ARCADE_H, w1 - 0.75, w1 - 0.05, 51);
+        pushBox(spandrelMat, u1 - 0.70, u1, 0, ARCADE_H, w1 - 0.75, w1 - 0.05, 51);
+        pushBandCollider(u0, u0 + 0.70, w1 - 0.75, w1 - 0.05, 0, ARCADE_H);
+        pushBandCollider(u1 - 0.70, u1, w1 - 0.75, w1 - 0.05, 0, ARCADE_H);
+        pushBandCollider(u0, u1, w0, wLobbyS, 0, ARCADE_H);
+
+        if (idx === 2) {
+          // Tower 3 (Św. Marcin 52/56, Bank Pekao): distinctive low-poly triangular entrance wedge projecting south
+          const wu0 = u0 + 2.4, wu1 = u1 - 2.4, wMid = (wu0 + wu1) * 0.5, wApex = w1 - 0.25;
+          const nL = Math.hypot(wApex - wLobbyS, wMid - wu0);
+          pushQuad(M.glassLit, [wu0, 0.30, wLobbyS + 0.04], [wMid, 0.30, wApex],
+            [wMid, 3.45, wApex], [wu0, 3.45, wLobbyS + 0.04], -(wApex - wLobbyS) / nL, 0, (wMid - wu0) / nL, nextSeed(), 0.65);
+          pushQuad(M.glassLit, [wMid, 0.30, wApex], [wu1, 0.30, wLobbyS + 0.04],
+            [wu1, 3.45, wLobbyS + 0.04], [wMid, 3.45, wApex], (wApex - wLobbyS) / nL, 0, (wu1 - wMid) / nL, nextSeed(), 0.65);
+          // Red Bank Pekao fascia cap over the triangular vestibule (y = 3.45..4.15)
+          pushBox(M.brick, wu0 - 0.15, wu1 + 0.15, 3.45, 4.15, wLobbyS, wApex + 0.10, 59);
+          pushBandCollider(wu0, wu1, wLobbyS, wApex, 0, 4.15);
+        } else if (style === 'altus') {
+          // Tower 5 (Św. Marcin 40, Hotel Altus): identifiable hotel portal with granite apron, dark-metal canopy & warm header
+          const hu0 = u0 + 2.2, hu1 = u1 - 2.2;
+          pushBox(M.granite, hu0 - 0.6, hu1 + 0.6, 0, 0.18, wLobbyS, w1 + 0.25, 55);
+          pushBox(M.darkMetal, hu0, hu0 + 0.35, 0.18, 3.65, wLobbyS, wLobbyS + 0.45, 51);
+          pushBox(M.darkMetal, hu1 - 0.35, hu1, 0.18, 3.65, wLobbyS, wLobbyS + 0.45, 51);
+          for (let i = 0; i < 3; i++) {
+            const dx0 = hu0 + 0.45 + i * ((hu1 - hu0 - 0.90) / 3) + 0.06;
+            const dx1 = hu0 + 0.45 + (i + 1) * ((hu1 - hu0 - 0.90) / 3) - 0.06;
+            pushQuad(M.glassLit, [dx0, 0.22, wLobbyS + 0.04], [dx1, 0.22, wLobbyS + 0.04],
+              [dx1, 3.55, wLobbyS + 0.04], [dx0, 3.55, wLobbyS + 0.04], 0, 0, 1, nextSeed(), 0.78);
+          }
+          // Projecting dark-metal & orange-trimmed hotel entrance canopy (minY = 3.65 m -> walkable underneath)
+          pushBox(M.darkMetal, hu0 - 0.40, hu1 + 0.40, 3.65, 4.08, wLobbyS, w1 + 0.35, 59);
+          pushBox(M.plasterOchre, hu0 - 0.42, hu1 + 0.42, 4.08, 4.24, w1 + 0.15, w1 + 0.38, 55);
+          pushQuad(M.warmLit, [hu0 + 0.4, 3.74, w1 + 0.37], [hu1 - 0.4, 3.74, w1 + 0.37],
+            [hu1 - 0.4, 4.02, w1 + 0.37], [hu0 + 0.4, 4.02, w1 + 0.37], 0, 0, 1);
+          pushBandCollider(hu0 - 0.40, hu1 + 0.40, wLobbyS, w1 + 0.35, 3.65, 4.24);
+        } else {
+          // Towers 1 & 2: recessed glazed lobby entrance under the arcade overhang
+          for (let i = 0; i < 4; i++) {
+            const dx0 = u0 + 1.0 + i * ((u1 - u0 - 2.0) / 4) + 0.12;
+            const dx1 = u0 + 1.0 + (i + 1) * ((u1 - u0 - 2.0) / 4) - 0.12;
+            pushQuad(M.glassLit, [dx0, 0.30, wLobbyS + 0.02], [dx1, 0.30, wLobbyS + 0.02],
+              [dx1, ARCADE_H - 0.35, wLobbyS + 0.02], [dx0, ARCADE_H - 0.35, wLobbyS + 0.02], 0, 0, 1, nextSeed(), 0.65);
+          }
+        }
+      }
+
+      // 2nd-floor transition band (ARCADE_H..yPod) with visible -y soffit over entrance + recessed structural core
+      pushBox(spandrelMat, u0, u1, ARCADE_H, yPod, w0, w1, 59);
+      pushBox(spandrelMat, u0 + coreInset, u1 - coreInset, yPod, yRoof - 0.12, w0 + coreInset, w1 - coreInset, 51);
+
+      // 10 upper storeys from yPod to yRoof - 0.45: strictly DISJOINT spandrel bands and window-band corner piers/mullions
+      const floors = 10;
+      const floorH = (yRoof - 0.45 - yPod) / floors;
+      const spH = 1.15;
+      const winH = floorH - spH;
+      const cpW = 0.35; // corner pier width
+
+      // Horizontal spandrel bands wrapping all four faces (disjoint y intervals: sy0..sy1)
+      // On Hotel Altus, corner strips carry full-height orange trim (M.plasterOchre) cleanly split from white spandrels
+      for (let f = 0; f <= floors; f++) {
+        const sy0 = f === 0 ? yPod : yPod + f * floorH - 0.15;
+        const sy1 = f === floors ? yRoof - 0.12 : sy0 + spH;
+        if (sy1 <= sy0) continue;
+        if (style === 'altus') {
+          // Middle spandrel runs between corner strips (disjoint in u and w -> zero coplanar overlap)
+          pushBox(spandrelMat, u0 + cpW, u1 - cpW, sy0, sy1, w0, w1, 48); // ±z faces
+          pushBox(spandrelMat, u0, u1, sy0, sy1, w0 + cpW, w1 - cpW, 3); // ±x faces
+          // Orange corner blocks matching spandrel y-band
+          for (const [cx0, cx1, maskX] of [[u0, u0 + cpW, 2], [u1 - cpW, u1, 1]]) {
+            for (const [cz0, cz1, maskZ] of [[w0, w0 + cpW, 32], [w1 - cpW, w1, 16]]) {
+              pushBox(cornerMat, cx0, cx1, sy0, sy1, cz0, cz1, maskX | maskZ);
+            }
+          }
+        } else {
+          pushBox(spandrelMat, u0, u1, sy0, sy1, w0, w1, 51);
+        }
+      }
+
+      // Continuous horizontal ribbon windows + DISJOINT corner piers & vertical mullions (strictly within wy0..wy1!)
+      const nLong = 10;
+      const nShort = 5;
+      const stepW = (w1 - w0 - 2 * cpW) / nLong;
+      const stepU = (u1 - u0 - 2 * cpW) / nShort;
+      const litShare = style === 'altus' ? 0.52 : 0.36;
+      for (let f = 0; f < floors; f++) {
+        const wy0 = yPod + f * floorH + spH - 0.15;
+        const wy1 = wy0 + winH;
+        // Corner piers strictly within window band wy0..wy1 (zero overlap with spandrel bands above/below!)
+        for (const [cx0, cx1, maskX] of [[u0, u0 + cpW, 2], [u1 - cpW, u1, 1]]) {
+          for (const [cz0, cz1, maskZ] of [[w0, w0 + cpW, 32], [w1 - cpW, w1, 16]]) {
+            pushBox(cornerMat, cx0, cx1, wy0, wy1, cz0, cz1, maskX | maskZ);
+          }
+        }
+        // Slim vertical mullions strictly within wy0..wy1
+        for (let i = 1; i < nLong; i++) {
+          const mz = w0 + cpW + i * stepW;
+          pushBox(mullionMat, u0 - 0.04, u0 + coreInset, wy0, wy1, mz - 0.07, mz + 0.07, 50);
+          pushBox(mullionMat, u1 - coreInset, u1 + 0.04, wy0, wy1, mz - 0.07, mz + 0.07, 49);
+        }
+        for (let i = 1; i < nShort; i++) {
+          const mu = u0 + cpW + i * stepU;
+          pushBox(mullionMat, mu - 0.07, mu + 0.07, wy0, wy1, w1 - coreInset, w1 + 0.04, 19);
+          pushBox(mullionMat, mu - 0.07, mu + 0.07, wy0, wy1, w0 - 0.04, w0 + coreInset, 35);
+        }
+        // East & west long-face window panes (single outward quads)
+        for (let i = 0; i < nLong; i++) {
+          const pz0 = w0 + cpW + i * stepW + 0.08;
+          const pz1 = w0 + cpW + (i + 1) * stepW - 0.08;
+          pushQuad(M.glassLit, [u0 + glassInset, wy0, pz0], [u0 + glassInset, wy0, pz1],
+            [u0 + glassInset, wy1, pz1], [u0 + glassInset, wy1, pz0], -1, 0, 0, nextSeed(), litShare);
+          pushQuad(M.glassLit, [u1 - glassInset, wy0, pz1], [u1 - glassInset, wy0, pz0],
+            [u1 - glassInset, wy1, pz0], [u1 - glassInset, wy1, pz1], 1, 0, 0, nextSeed(), litShare);
+        }
+        // South & north short-face window panes (single outward quads)
+        for (let i = 0; i < nShort; i++) {
+          const pu0 = u0 + cpW + i * stepU + 0.08;
+          const pu1 = u0 + cpW + (i + 1) * stepU - 0.08;
+          pushQuad(M.glassLit, [pu0, wy0, w1 - glassInset], [pu1, wy0, w1 - glassInset],
+            [pu1, wy1, w1 - glassInset], [pu0, wy1, w1 - glassInset], 0, 0, 1, nextSeed(), litShare);
+          pushQuad(M.glassLit, [pu1, wy0, w0 + glassInset], [pu0, wy0, w0 + glassInset],
+            [pu0, wy1, w0 + glassInset], [pu1, wy1, w0 + glassInset], 0, 0, -1, nextSeed(), litShare);
+        }
+      }
+
+      // Unique exposed slate roof deck + perimeter parapet
+      addFlatRoof(u0, u1, w0, w1, yRoof, yPar, parapetMat, 0.38);
+      addRoofColliders(u0, u1, w0, w1, ARCADE_H, yRoof, yPar, 0.38);
+
+      // Rooftop elevator/stair penthouse (unique slate deck + low parapet)
+      const pDeck = yPent - 0.22;
+      pushBox(M.concrete, pU0, pU1, yRoof, pDeck - 0.12, pW0, pW1, 51);
+      addFlatRoof(pU0, pU1, pW0, pW1, pDeck, yPent, M.stoneGrey, 0.28);
+      addRoofColliders(pU0, pU1, pW0, pW1, yRoof, pDeck, yPent, 0.28);
+    };
+
+    TOWERS.forEach((t, idx) => buildTower(...t, idx));
+
+    // Tower 2 (Św. Marcin 58/64) iconic red-and-white rooftop telecom mast at exact measured 2024 LiDAR summit cell
+    // EPSG:2180 (358730.0, 506620.5) -> site-local (u = -47.49, w = -6.65), with one tight collider per taper band.
+    const mx = -47.49;
+    const mz = -6.65;
+    for (const [mat, hw, y0, y1] of [
+      [M.brick, 0.32, 44.63, 47.40],
+      [M.plasterWhite, 0.26, 47.40, 50.20],
+      [M.brick, 0.20, 50.20, 53.00],
+      [M.plasterWhite, 0.14, 53.00, 55.60]
+    ]) {
+      pushBox(mat, mx - hw, mx + hw, y0, y1, mz - hw, mz + hw, 55);
+      pushBandCollider(mx - hw, mx + hw, mz - hw, mz + hw, y0, y1);
+    }
+
+    // Emit merged per-material meshes (zero rotated inner groups -> exact scale 1.000)
+    for (const [mat, b] of byMat) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(b.norm, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+      const m = new THREE.Mesh(g, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      obj.add(m);
+    }
+    group.add(obj);
+    fitToSite([obj], site('Alfa'), colliders, c0, { height: 55.6, horizontal: 1, offset: frameOffset(obj) });
+  }
+
   return disco ? (dt, elapsed) => disco.update(dt, elapsed) : null;
 }
 

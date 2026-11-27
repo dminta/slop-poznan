@@ -2339,7 +2339,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51702, 'exact city-wide generic collider count (51,726 -> 51,702: 24 removed on Palmiarnia, 0 reshaped)');
+  assert.equal(city.colliders.length, 51670, 'exact city-wide generic collider count (51,702 -> 51,670: 32 removed on Alfa, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -2644,4 +2644,285 @@ test('Palmiarnia Poznańska: 18.7 m LiDAR height, zero inner rotation, tight OBB
     return u >= -88 && u <= 88 && w >= -21 && w <= 22;
   });
   assert.equal(strayInPalmiarnia.length, 0, 'zero generic building colliders remain inside Palmiarnia footprint/vestibule/bay');
+});
+
+test('Domy Towarowe Alfa: 55.6 m LiDAR height, all five 12-storey towers, walkable arcade, unique surfaces, closed joints, and neighbour preservation', () => {
+  const s = LANDMARK_SITES['Alfa'];
+  assert.ok(s, 'Alfa site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 55.6) < 0.05, `site height ${s.h} should be 55.6 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'alfa');
+  assert.ok(pin, 'Alfa map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Domy Towarowe Alfa');
+  assert.equal(pin.short, 'Alfa');
+  assert.equal(pin.district, 'Centrum');
+
+  const towersSrc = readFileSync(join(__dirname, '../js/landmarks-towers.js'), 'utf8');
+  const towers = loadModule(towersSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './baltyk-disco.js': baltykDiscoStub },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  towers.buildTowerLandmarks({ group, colliders, M });
+  const root = findBySite(group, 'Alfa');
+  assert.ok(root, 'Alfa root group fitted onto site');
+  root.updateMatrixWorld(true);
+
+  // Zero inner rotation, exact scale 1.000, exact site origin, zero M.steel
+  assert.ok(Math.abs(root.scale.x - 1) < 1e-3 && Math.abs(root.scale.y - 1) < 1e-3 && Math.abs(root.scale.z - 1) < 1e-3,
+    `expected scale 1.000, got (${root.scale.x.toFixed(4)}, ${root.scale.y.toFixed(4)}, ${root.scale.z.toFixed(4)})`);
+  assert.ok(Math.hypot(root.position.x - s.x, root.position.z - s.z) < 0.05, 'root placed at exact site origin');
+  for (const child of root.children) {
+    assert.ok(Math.abs(child.rotation.x) < 1e-6 && Math.abs(child.rotation.y) < 1e-6 && Math.abs(child.rotation.z) < 1e-6,
+      'zero inner rotation on every merged mesh');
+    assert.ok(Math.abs(child.position.x) < 1e-6 && Math.abs(child.position.y) < 1e-6 && Math.abs(child.position.z) < 1e-6,
+      'zero inner offset on every merged mesh');
+    assert.notEqual(child.material, M.steel, 'zero M.steel mirror meshes in Alfa');
+  }
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const invRoot = root.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  root.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < pos.count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-5) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((a, b) => a.t - b.t);
+    return hits;
+  };
+  const ctrlSrc = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const ctrlMatch = ctrlSrc.match(/function buildingContact[\s\S]*?\n\}/);
+  assert.ok(ctrlMatch, 'buildingContact found in js/controllers.js');
+  const buildingContact = new Function(`${ctrlMatch[0]}; return buildingContact;`)();
+  const maxY = Math.max(...worldTris.flatMap((t) => [t.a.y, t.b.y, t.c.y]));
+  assert.ok(Math.abs(maxY - 55.6) < 0.05, `summit height ${maxY.toFixed(3)} m should be 55.6 m (Tower 2 mast)`);
+
+  // Gameplay buildingContact probes (0.48 m circle, 1.9 m walker height)
+  const siteColls = colliders.filter((c) => {
+    const cx = (c.minX + c.maxX) * 0.5, cz = (c.minZ + c.maxZ) * 0.5;
+    const dx = cx - s.x, dz = cz - s.z;
+    const u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+    return u >= -130 && u <= 130 && w >= -20 && w <= 20;
+  });
+  assert.ok(siteColls.length >= 100, `expected >= 100 Alfa OBB colliders, got ${siteColls.length}`);
+  const walkerBody = { bottom: 0, top: 1.9, radius: 0.48, extX: 0.48, extZ: 0.48 };
+  const contactOut = { nx: 0, nz: 0, depth: 0 };
+  const walkerHits = (wx, wz, feetY) => siteColls.some((c) => buildingContact(c, wx, feetY, wz, walkerBody, contactOut));
+
+  for (const [u, w, y, want, label] of [
+    [-116.0, 13.5, 0, false, 'Walkable street-side arcade mid-bay under west 66/72 overhang'],
+    [-113.18, 14.9, 0, true, 'Inside west 66/72 concrete arcade pier'],
+    [-116.0, 11.0, 0, true, 'Inside recessed ground-floor shopfront (66/72)'],
+    [-116.0, 13.5, 4.5, true, 'Inside 2nd-floor commercial gallery above arcade'],
+    [-116.0, 13.5, 9.20, false, 'Open air above west podium deck inside parapet'],
+    [-62.0, 10.0, 0, false, 'Walkable street-side arcade between Tower 1 & Tower 2'],
+    [-62.0, 7.5, 0, true, 'Inside recessed ground-floor shopfront between Tower 1 & 2'],
+    [-95.5, 10.8, 0, false, 'Walkable recessed entrance under Tower 1'],
+    [-95.5, 8.0, 0, true, 'Inside Tower 1 ground-floor lobby'],
+    // Elevated Kantaka span (u -23.0..-6.1, w -6.85..9.90, soffit y = 4.35 m): all 3 route centrelines & both openings FREE
+    [-21.0, -6.85, 0, false, 'Kantaka west foot passage north opening edge'],
+    [-21.0, -6.0, 0, false, 'Kantaka west foot passage north interior'],
+    [-21.0, 0.0, 0, false, 'Kantaka west foot passage centre'],
+    [-21.0, 6.0, 0, false, 'Kantaka west foot passage south interior'],
+    [-21.0, 9.90, 0, false, 'Kantaka west foot passage south opening edge'],
+    [-16.5, -6.85, 0, false, 'Kantaka carriageway north opening edge'],
+    [-16.5, -6.0, 0, false, 'Kantaka carriageway north interior'],
+    [-16.5, 0.0, 0, false, 'Kantaka carriageway centre'],
+    [-16.5, 6.0, 0, false, 'Kantaka carriageway south interior'],
+    [-16.5, 9.90, 0, false, 'Kantaka carriageway south opening edge'],
+    [-10.65, -6.85, 0, false, 'Kantaka east foot passage north opening edge'],
+    [-10.65, -6.0, 0, false, 'Kantaka east foot passage north interior'],
+    [-10.65, 0.0, 0, false, 'Kantaka east foot passage centre'],
+    [-10.65, 6.0, 0, false, 'Kantaka east foot passage south interior'],
+    [-10.65, 9.90, 0, false, 'Kantaka east foot passage south opening edge'],
+    [-16.5, 0.0, 4.5, true, 'Inside elevated Kantaka bridge span above 4.35 m soffit'],
+    [-19.25, 9.20, 0, true, 'Inside Kantaka south-west divider pier'],
+    [-13.60, -6.15, 0, true, 'Inside Kantaka north-east divider pier'],
+    // Bank Pekao triangular entrance (52/56), KRUS infill (46/50) & Hotel Altus entrance (40)
+    [0.3, 10.6, 0, true, 'Inside Bank Pekao triangular entrance wedge (52/56)'],
+    [48.3, 10.5, 0, true, 'Inside KRUS ground-level street infill (46/50)'],
+    [62.0, 10.5, 0, true, 'Inside KRUS ground-level infill podium bay (46/50)'],
+    [96.3, 10.8, 0, false, 'Walkable Hotel Altus entrance under 3.65 m canopy'],
+    [96.3, 10.8, 3.85, true, 'Inside Hotel Altus projecting entrance canopy'],
+    [96.3, 8.0, 0, true, 'Inside Hotel Altus ground-floor lobby'],
+    [20.0, 10.3, 0, false, 'Walkable street-side arcade between Tower 3 & Tower 4'],
+    [20.0, 10.3, 10.00, false, 'Open air above east podium deck inside parapet'],
+    [-95.5, 8.0, 41.80, false, 'Open air above Tower 1 roof deck inside parapet'],
+    [-95.5, 11.8, 41.80, true, 'Tower 1 south roof parapet rim'],
+    // Tower 2 telecom mast at measured LiDAR summit (-47.49, -6.65): inside/outside probes at EVERY taper band
+    [-47.49, -6.65, 46.0, true, 'Inside Tower 2 mast band 1 (hw 0.32 m)'],
+    [-47.49 + 0.32 + 0.56, -6.65, 46.0, false, 'Just outside Tower 2 mast band 1'],
+    [-47.49, -6.65, 48.8, true, 'Inside Tower 2 mast band 2 (hw 0.26 m)'],
+    [-47.49 + 0.26 + 0.56, -6.65, 48.8, false, 'Just outside Tower 2 mast band 2'],
+    [-47.49, -6.65, 51.6, true, 'Inside Tower 2 mast band 3 (hw 0.20 m)'],
+    [-47.49 + 0.20 + 0.56, -6.65, 51.6, false, 'Just outside Tower 2 mast band 3'],
+    [-47.49, -6.65, 54.0, true, 'Inside Tower 2 mast band 4 (hw 0.14 m)'],
+    [-47.49 + 0.14 + 0.56, -6.65, 54.0, false, 'Just outside Tower 2 mast band 4 (0.56 m clear of top band)'],
+    [0.3, 8.0, 42.70, false, 'Open air above Tower 3 roof deck inside parapet'],
+    [48.3, 8.0, 42.60, false, 'Open air above Tower 4 roof deck inside parapet'],
+    [96.3, 8.0, 43.00, false, 'Open air above Tower 5 (Hotel Altus) roof deck inside parapet'],
+    [0.0, 13.2, 0, false, 'Just south of Alfa on ul. Święty Marcin sidewalk']
+  ]) {
+    const p = toWorld(u, w, y);
+    assert.equal(walkerHits(p.x, p.z, y), want, `${label} at local (${u}, ${w}, y=${y})`);
+  }
+
+  // Unique exposed top surface on every tower roof, penthouse, and podium deck (zero coplanar z-fighting)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [-113.0, 2.0, 9.02, 9.08, M.slate, 'West podium deck (66/72)'],
+    [-62.0, 0.0, 9.02, 9.08, M.slate, 'Podium deck between Tower 1 & 2'],
+    [-16.5, 0.0, 9.82, 9.88, M.slate, 'Elevated Kantaka span roof deck'],
+    [20.0, 0.0, 9.82, 9.88, M.slate, 'East podium deck between Tower 3 & 4'],
+    [63.0, 0.0, 9.82, 9.88, M.slate, 'KRUS infill podium deck east of Tower 4'],
+    [78.0, 0.0, 9.82, 9.88, M.slate, 'East podium deck west of Tower 5'],
+    [-95.5, 8.0, 41.58, 41.63, M.slate, 'Tower 1 (66/72) roof deck'],
+    [-95.5, -2.0, 44.35, 44.42, M.slate, 'Tower 1 penthouse deck'],
+    [-47.6, 8.0, 41.82, 41.88, M.slate, 'Tower 2 (58/64) roof deck'],
+    [0.3, 8.0, 42.48, 42.53, M.slate, 'Tower 3 (52/56) roof deck'],
+    [0.3, -2.0, 45.95, 46.02, M.slate, 'Tower 3 penthouse deck'],
+    [48.3, 8.0, 42.38, 42.43, M.slate, 'Tower 4 (46/50) roof deck'],
+    [96.3, 8.0, 42.78, 42.83, M.slate, 'Tower 5 (Hotel Altus) roof deck'],
+    [96.3, -2.0, 45.35, 45.42, M.slate, 'Tower 5 penthouse deck']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 60, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 60 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Unique nearest-hit probes on exterior corners, seams and the Kantaka soffit (zero coplanar pier/spandrel overlap)
+  for (const [orig, dir, expectedMat, label] of [
+    [new THREE.Vector3(-101.50, 9.70, 20), new THREE.Vector3(0, 0, -1), M.concrete, 'Tower 1 SW corner spandrel'],
+    [new THREE.Vector3(-101.50, 11.20, 20), new THREE.Vector3(0, 0, -1), M.concrete, 'Tower 1 SW corner window-band pier'],
+    [new THREE.Vector3(90.10, 10.40, 20), new THREE.Vector3(0, 0, -1), M.plasterOchre, 'Hotel Altus SW orange corner spandrel'],
+    [new THREE.Vector3(90.10, 12.00, 20), new THREE.Vector3(0, 0, -1), M.plasterOchre, 'Hotel Altus SW orange corner window-band pier'],
+    [new THREE.Vector3(-16.5, 1.0, 0.0), new THREE.Vector3(0, 1, 0), M.plasterWhite, 'Elevated Kantaka span underside soffit']
+  ]) {
+    const hits = rayHits(localTris, orig, dir);
+    assert.ok(hits.length > 0, `${label}: ray must hit`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: nearest material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar duplicate face (${((hits[1].t - hits[0].t) * 1000).toFixed(2)} mm)`);
+    }
+  }
+
+  // Tight grazing joint probes (tol 0.15 m): sealed tower-to-podium and Kantaka soffit seams
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.15) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(-75, 28, 18), toWorld(-89.40, 15.29, 9.35), 'Tower 1 east podium parapet joint');
+  assertJointClosed(toWorld(-25, 28, 18), toWorld(-41.45, 11.65, 9.35), 'Tower 2 east podium joint');
+  assertJointClosed(toWorld(20, 28, 18), toWorld(6.65, 12.0, 10.15), 'Tower 3 east podium joint');
+  assertJointClosed(toWorld(75, 28, 18), toWorld(89.95, 12.0, 10.15), 'Tower 5 (Hotel Altus) west podium joint');
+  assertJointClosed(toWorld(-16.5, 16, 2.0), toWorld(-16.5, 9.90, 4.35), 'Kantaka elevated span south soffit edge');
+
+  // Production tree wall-clearance check (OSM squeeze 0.3, wide procedural horse chestnut squeeze 0.82):
+  // all 25 surveyed Święty Marcin OSM trees pass production OSM squeeze; the 3 removed wide-street horse chestnuts
+  // at (-719.49, 187.48), (-704.96, 191.35) and (-691.87, 195.03) are filtered by Alfa's raised podium/tower colliders.
+  const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
+  const nearOsm = cityConfig.OSM_TREES.filter((t) => {
+    const dx = t.x - s.x, dz = t.z - s.z;
+    const u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+    return u >= -135 && u <= 135 && w >= -22 && w <= 22;
+  });
+  assert.equal(nearOsm.length, 25, '25 surveyed OSM trees along ul. Święty Marcin near Alfa');
+  for (const t of nearOsm) {
+    const sp = t.species >= 0 ? t.species : 0;
+    const scale = t.height > 0 ? Math.max(0.55, Math.min(1.35, t.height / 11.5)) : 0.85;
+    assert.equal(isClearOfWalls(t.x, t.z, scale, sp, 0.3), true,
+      `Św. Marcin OSM tree (${t.x}, ${t.z}) stays clear under production 0.3 squeeze`);
+  }
+  for (const [tx, tz, sc, label] of [
+    [-719.49, 187.48, 0.96, 'Removed wide-street horse chestnut #1'],
+    [-704.96, 191.35, 0.89, 'Removed wide-street horse chestnut #2'],
+    [-691.87, 195.03, 0.88, 'Removed wide-street horse chestnut #3']
+  ]) {
+    assert.equal(isClearOfWalls(tx, tz, sc, 2, 0.82), false,
+      `${label} (${tx}, ${tz}) is filtered by Alfa under production 0.82 wide-row squeeze`);
+  }
+
+  // Post-subdivision reserve check: pin exact block 687 retained footprints (49/49, 29 removed, 0 added) and
+  // neighbouring blocks 751 (12/12) and 768 (194/194) byte-identical to c785974 baseline.
+  const { createHash } = require('node:crypto');
+  const inert = () => {
+    const fn = function () {};
+    const proxy = new Proxy(fn, {
+      get(_t, key) {
+        if (key === Symbol.toPrimitive) return () => 0;
+        if (key === Symbol.iterator || key === 'then') return undefined;
+        return proxy;
+      },
+      set: () => true, apply: () => proxy, construct: () => proxy
+    });
+    return proxy;
+  };
+  const stub = inert();
+  const { GEO } = require('../js/geodata.js');
+  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
+  const { buildCityBlocks } = loadModule(bldSrc, {
+    imports: {
+      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
+      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
+      './city-config.js': cityConfig, './geodata.js': { GEO },
+      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
+    },
+    globals: {
+      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
+      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
+    },
+    filename: 'buildings.js'
+  });
+  const city = buildCityBlocks(stub);
+  const fp687 = city.footprintsByBlock.get(687) || [];
+  assert.equal(fp687.length, 49, 'Block 687 retains exact 49 non-Alfa footprints (78 -> 49: 29 removed, 0 added)');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp687)).digest('hex').slice(0, 16), '432f03c0db0a4a86',
+    'Block 687 retained footprints are byte-identical to c785974 baseline');
+  const fp751 = city.footprintsByBlock.get(751) || [];
+  assert.equal(fp751.length, 12, 'Block 751 keeps all 12 baseline footprints');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp751)).digest('hex').slice(0, 16), '4557cd24a63cb53e',
+    'Block 751 footprints are byte-identical to c785974 baseline');
+  const fp768 = city.footprintsByBlock.get(768) || [];
+  assert.equal(fp768.length, 194, 'Block 768 keeps all 194 baseline footprints');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp768)).digest('hex').slice(0, 16), '301d629d5596ff8e',
+    'Block 768 footprints are byte-identical to c785974 baseline');
 });

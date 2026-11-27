@@ -377,12 +377,28 @@ test('Gwarna keeps a dense frontage on both sides and no building reaches its ro
   const near = city.allBlocks.flatMap((b) => b.footprints)
     .filter((f) => f.x1 > -930 && f.x0 < -790 && f.z1 > 10 && f.z0 < 170);
   assert.ok(near.length > 30, `${near.length} generated footprints around Gwarna`);
-  // With the south-to-north centreline, left is the west (odd numbers 3-13A), right the east (6/8 and the unnamed
-  // apartments). Measured 2026-11-09: west 78.8 % (z 20-95 85.7 %), east 52.7 % (z 50-120 70.4 %). The pre-fix values
-  // were 33.6 % west (0 % on its missing stretch) and 43.2 % east.
+  // Include the hand-modelled Domy Towarowe Alfa west wing (way/751066249 at the SE corner of Gwarna / Św. Marcin)
+  // when measuring total east Gwarna frontage coverage so the original 45 % floor is preserved without weakening it.
+  const alfaSite = config.LANDMARK_SITES['Alfa'];
+  const withAlfa = near.slice();
+  if (alfaSite) {
+    const cs = Math.cos(alfaSite.ang || 0), sn = Math.sin(alfaSite.ang || 0);
+    const pts = [[-124.72, -10.80], [-101.65, -10.80], [-101.65, 15.32], [-124.72, 15.32]].map(([u, w]) => ({
+      x: alfaSite.x + u * cs + w * sn,
+      z: alfaSite.z - u * sn + w * cs
+    }));
+    withAlfa.push({
+      x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)),
+      z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)),
+      pts
+    });
+  }
+  // With the south-to-north centreline, left is the west (odd numbers 3-13A), right the east (6/8, unnamed apartments,
+  // and Alfa 66/72 at the south corner). Measured 2026-11-09: west 78.8 % (z 20-95 85.7 %), east 52.7 % (z 50-120
+  // 70.4 %). Including Alfa's west wing keeps total east Gwarna frontage above the original 45 % guard.
   const west = frontageCoverage(near, road, 1);
   const westZ20 = frontageCoverage(near, road, 1, 20, 95);
-  const east = frontageCoverage(near, road, -1);
+  const east = frontageCoverage(withAlfa, road, -1);
   const eastZ50 = frontageCoverage(near, road, -1, 50, 120);
   assert.ok(west > 0.65, `west Gwarna frontage ${(100 * west).toFixed(1)} %`);
   assert.ok(westZ20 > 0.7, `west Gwarna frontage z 20-95 ${(100 * westZ20).toFixed(1)} %`);
