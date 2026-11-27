@@ -44,6 +44,10 @@ const PALAC_ARC = { top: 17.9 };
 const PSALTERIA = { top: 21.4 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1): central palm hall ridge 18.7 m (18.89 m pointwise, 18.65 m vs ±20 m summit NMT median), flanking tall pavilions 14.8–15.0 m, connectors 8.3–11.4 m, end pavilions 8.4–8.9 m, north wing 6.15 m, entrance vestibule 4.15 m
 const PALMIARNIA = { top: 18.7 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1): nave eaves 11.2 m, ridge 19.8 m, west tower 11.6/12.8 m, S/N chapels 7.5/12.2 m, stepped west gable 21.0 m + cross summit 21.6 m (21.39 m pointwise, 21.68 m vs ±20 m site NMT median)
+const MALGORZATA = { top: 21.6 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1): nave eaves 9.5 m / N aisle 6.0 m / ridge 16.6 m, chancel 15.0 m / N sacristy 4.5 m, NW tower eaves 9.8 m / spire 16.6 m + finial 18.0 m, S Baroque dome 13.5 m / lantern 16.2 m, dividing gable bell-cote summit 18.2 m (18.07 m pointwise, 18.22 m vs ±20 m site NMT median)
+const KOMANDORIA = { top: 18.2 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -4045,6 +4049,581 @@ function buildPalmiarnia(group, colliders, M) {
   group.add(obj);
 }
 
+// Push a site-local oriented box collider directly in world space after fitToSite (for angled apse walls and diagonal
+// buttresses whose local yaw differs from site.ang; uses the same (u, w) -> world convention as fitTurned & gface).
+function pushLocalObb(colliders, sSite, cu, cw, hx, hz, aLocal, minY, maxY) {
+  const sCs = Math.cos(sSite.ang || 0), sSn = Math.sin(sSite.ang || 0);
+  const cx = sSite.x + cu * sCs + cw * sSn;
+  const cz = sSite.z - cu * sSn + cw * sCs;
+  const ang = (sSite.ang || 0) + aLocal;
+  const cs = Math.cos(ang), sn = Math.sin(ang);
+  const ex = Math.abs(cs) * hx + Math.abs(sn) * hz;
+  const ez = Math.abs(sn) * hx + Math.abs(cs) * hz;
+  colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, obb: { cx, cz, hx, hz, cs, sn } });
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// Kościół pw. św. Małgorzaty Panny Męczennicy (Rynek Śródecki 5, Śródka; OSM way/129450547, 34.39 × 24.95 m,
+// ang -8.36°). Late-Gothic 14th/15th-century single-nave red-brick church with 3-sided polygonal east apse, white
+// plastered eaves frieze, steep red clay-tile roof (eaves 11.2 m, ridge 19.8 m, no ridge turret), dramatic 7-tier
+// stepped Gothic brick west gable with white plastered blendes (21.0 m masonry + iron cross to 21.6 m), squat
+// early-16th-century west brick belfry tower (11.6 m eaves, 12.8 m hipped cap) with heavy stepped corner buttresses
+// and low cream-plaster side lean-to porches, south Kaplica św. Filipa Nereusza (7.5 m eaves, Baroque scrolled south
+// gable 12.2 m), north Kaplica św. Barbary (7.5 m eaves, 12.2 m gable) and north sacristy with broken roof (5.4/11.8 m).
+// -------------------------------------------------------------------------------------------------------------------
+function buildKosciolSwMalgorzaty(group, colliders, M) {
+  const sSite = site('Kościół św. Małgorzaty');
+  if (!sSite) return;
+  const obj = new THREE.Group();
+  const c0 = colliders.length;
+  const b = parts(0.20);
+
+  const brick = M.brick;
+  const clinker = M.clinker;
+  const tile = M.tileRed;
+  const plaster = M.plasterCream;
+  const white = M.plasterWhite;
+  const stone = M.stoneGrey;
+  const metal = M.darkMetal;
+  const wood = M.wood;
+
+  // Main nave: u in [-10.00, 12.60], w in [-4.50, 7.50], centre w = 1.50, eaves 11.20 m, ridge 19.80 m
+  const NU0 = -10.00, NU1 = 12.60, NW0 = -4.50, NW1 = 7.50, NWC = 1.50;
+  const NEAVE = 11.20, NRIDGE = 19.80;
+  // Nave walls: south & north flanks; west end closed by stepped gable wall (u = -10.65..-10.00); east joins apse
+  put(b, brick, [NU1 - NU0, NEAVE, NW1 - NW0, (NU0 + NU1) / 2, 0, NWC, PZ | NZ]);
+  // Clinker plinth & white eaves frieze along exposed south & north nave flanks
+  const fNaveS = face('z', NW1, 1);
+  const fNaveN = face('z', NW0, -1);
+  band(b, clinker, fNaveS, NU0, NU1, 0, 0.95, 0.08, SIDES | PY);
+  band(b, white, fNaveS, NU0, NU1, 10.35, 0.85, 0.05, SIDES | NY);
+  band(b, clinker, fNaveN, NU0, -4.30, 0, 0.95, 0.08, SIDES | PY);
+  band(b, white, fNaveN, NU0, NU1, 10.35, 0.85, 0.05, SIDES | NY);
+
+  // Steep red clay-tile nave roof sharing exact eave vertices at y = NEAVE (slight 0.12 m eave overhang)
+  const roofSlope = (p0, p1, p2, p3, ny = 0.6) => {
+    const n = newell([p0, p1, p2, p3]);
+    put(b, tile, { poly: [p0, p1, p2, p3], n: n[1] < 0 ? [-n[0], -n[1], -n[2]] : [n[0], Math.max(ny, n[1]), n[2]] });
+  };
+  const roofTri = (p0, p1, p2) => {
+    const n = newell([p0, p1, p2]);
+    put(b, tile, { poly: [p0, p1, p2], n: n[1] < 0 ? [-n[0], -n[1], -n[2]] : n });
+  };
+  roofSlope([NU0, NEAVE, NW1 + 0.12], [NU1, NEAVE, NW1 + 0.12], [NU1, NRIDGE, NWC], [NU0, NRIDGE, NWC]);
+  roofSlope([NU1, NEAVE, NW0 - 0.12], [NU0, NEAVE, NW0 - 0.12], [NU0, NRIDGE, NWC], [NU1, NRIDGE, NWC]);
+  // Closed underside eave soffits (no sky slivers from street level)
+  put(b, tile, { poly: [[NU0, NEAVE, NW1], [NU1, NEAVE, NW1], [NU1, NEAVE, NW1 + 0.12], [NU0, NEAVE, NW1 + 0.12]], n: [0, -1, 0] });
+  put(b, tile, { poly: [[NU1, NEAVE, NW0], [NU0, NEAVE, NW0], [NU0, NEAVE, NW0 - 0.12], [NU1, NEAVE, NW0 - 0.12]], n: [0, -1, 0] });
+
+  // Tall Gothic pointed windows with white plaster pointed surrounds on south nave wall & exposed west-north flank
+  const churchWin = (f, u, v, w = 1.65, h = 4.90) => {
+    panel(b, white, f, pointOutline(w + 0.42, h + 0.35), u, v - 0.10, 0.02);
+    panel(b, M.glassLit, f, pointOutline(w, h), u, v, 0.045, 0.20);
+  };
+  for (const u of [-7.10, 6.60, 10.30]) churchWin(fNaveS, u, 3.60, 1.65, 4.90);
+  churchWin(fNaveN, -7.10, 3.60, 1.55, 4.60);
+
+  // Stepped brick buttresses with red-tile weatherings; `embed` seats diagonal corner buttresses solidly into the wall corner
+  const diagObbs = [];
+  const addButtress = (f, u, w = 0.85, dnLo = 1.15, dnHi = 0.72, hLo = 4.6, hHi = 9.4, embed = 0) => {
+    put(b, brick, fbox(f, u, w, 0, hLo, (dnLo - embed) / 2, dnLo + embed, SIDES));
+    put(b, brick, fbox(f, u, w, hLo, hHi - hLo, (dnHi - embed) / 2, dnHi + embed, SIDES));
+    const p = (du, dv, off) => facePt(f, u + du, dv, off);
+    const n = faceN(f);
+    put(b, tile, { poly: [p(-w / 2, hLo, dnLo), p(w / 2, hLo, dnLo), p(w / 2, hLo + 0.45, dnHi), p(-w / 2, hLo + 0.45, dnHi)], n: [n[0], 0.6, n[2]] });
+    put(b, tile, { poly: [p(-w / 2, hHi, dnHi), p(w / 2, hHi, dnHi), p(w / 2, hHi + 0.55, -embed), p(-w / 2, hHi + 0.55, -embed)], n: [n[0], 0.6, n[2]] });
+    if (f.axis === 'g') {
+      const [cLoX, , cLoZ] = facePt(f, u, 0, (dnLo - embed) / 2);
+      const [cHiX, , cHiZ] = facePt(f, u, 0, (dnHi - embed) / 2);
+      diagObbs.push([cLoX, cLoZ, w / 2, (dnLo + embed) / 2, f.a, 0, hLo + 0.25]);
+      diagObbs.push([cHiX, cHiZ, w / 2, (dnHi + embed) / 2, f.a, hLo + 0.25, hHi]);
+    }
+  };
+  for (const u of [-9.50, -3.95, 4.65, 8.45, 12.35]) addButtress(fNaveS, u, 0.85, 1.10, 0.70, 4.4, 9.2);
+
+  // 3-sided polygonal east apse: matches OSM vertices (12.60, 7.50) -> (15.70, 3.65) -> (16.23, -1.37) -> (12.60, -4.50)
+  // Compute one mitered eave point per corner so adjoining hip faces share exact vertices (zero open hip seams)
+  const apsePts = [[12.60, 7.50], [15.70, 3.65], [16.23, -1.37], [12.60, -4.50]];
+  const ridgeEast = [NU1, NRIDGE, NWC];
+  const apseNorms = [];
+  for (let i = 0; i < 3; i++) {
+    const [x0, z0] = apsePts[i], [x1, z1] = apsePts[i + 1];
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+    let nx = -dz / len, nz = dx / len;
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    if (nx * (mx - 12.0) + nz * (mz - NWC) < 0) { nx = -nx; nz = -nz; }
+    apseNorms.push([nx, nz]);
+  }
+  const miterCorner = (p, na, nb, oh) => {
+    const mx = na[0] + nb[0], mz = na[1] + nb[1];
+    const s = oh / (na[0] * mx + na[1] * mz);
+    return [p[0] + s * mx, p[1] + s * mz];
+  };
+  const apseEaves = [
+    [12.60, 7.50 + 0.12],
+    miterCorner(apsePts[1], apseNorms[0], apseNorms[1], 0.12),
+    miterCorner(apsePts[2], apseNorms[1], apseNorms[2], 0.12),
+    [12.60, -4.50 - 0.12]
+  ];
+  for (let i = 0; i < 3; i++) {
+    const [x0, z0] = apsePts[i], [x1, z1] = apsePts[i + 1];
+    const [ex0, ez0] = apseEaves[i], [ex1, ez1] = apseEaves[i + 1];
+    const [nx, nz] = apseNorms[i];
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    // Apse wall face
+    put(b, brick, { poly: [[x0, 0, z0], [x1, 0, z1], [x1, NEAVE, z1], [x0, NEAVE, z0]], n: [nx, 0, nz] });
+    // White eaves frieze & clinker plinth on each apse facet
+    const ang = Math.atan2(nx, nz);
+    const fApse = gface(mx, mz, ang);
+    band(b, clinker, fApse, -len / 2, len / 2, 0, 0.95, 0.08, SIDES | PY);
+    band(b, white, fApse, -len / 2, len / 2, 10.35, 0.85, 0.05, SIDES | NY);
+    // Pointed window on SE and E facets; plastered blende on NE facet (matches photos)
+    if (i < 2) churchWin(fApse, 0, 3.55, 1.55, 4.75);
+    else panel(b, white, fApse, pointOutline(1.55, 4.50), 0, 3.55, 0.02);
+    // Polygonal hip roof triangle sharing exact mitered eave corners & meeting nave ridge at (12.60, 19.80, 1.50)
+    roofTri([ex0, NEAVE, ez0], [ex1, NEAVE, ez1], ridgeEast);
+    put(b, tile, { poly: [[x0, NEAVE, z0], [x1, NEAVE, z1], [ex1, NEAVE, ez1], [ex0, NEAVE, ez0]], n: [0, -1, 0] });
+    // Oriented wall collider flush to this angled apse facet (0.55 m thick inward)
+    diagObbs.push([mx - nx * 0.275, mz - nz * 0.275, len / 2, 0.275, ang, 0, NEAVE]);
+  }
+  // Two east polygonal corner buttresses at B (15.70, 3.65) and C (16.23, -1.37), seated into the apse corners
+  addButtress(gface(15.70, 3.65, Math.atan2(0.92, 0.39)), 0, 0.85, 1.15, 0.72, 4.4, 9.2, 0.45);
+  addButtress(gface(16.23, -1.37, Math.atan2(0.93, -0.37)), 0, 0.85, 1.15, 0.72, 4.4, 9.2, 0.45);
+
+  // Stepped Gothic brick west gable (u = -10.65..-10.00, w centred at NWC = 1.50, rising from 0..21.00 m + cross 21.60 m)
+  const GW0 = -10.65, GW1 = -10.00, GWT = GW1 - GW0, GWC = (GW0 + GW1) / 2;
+  // Base west wall below eaves (0..NEAVE)
+  put(b, brick, [GWT, NEAVE, NW1 - NW0, GWC, 0, NWC, SIDES]);
+  const gableTiers = [
+    [12.10, 11.20, 12.80],
+    [10.10, 12.80, 14.40],
+    [8.10, 14.40, 16.00],
+    [6.30, 16.00, 17.50],
+    [4.60, 17.50, 18.90],
+    [3.00, 18.90, 20.10],
+    [1.50, 20.10, 21.00]
+  ];
+  for (const [tw, y0, y1] of gableTiers) {
+    put(b, brick, [GWT, y1 - y0, tw, GWC, y0, NWC, SIDES | PY]);
+  }
+  // Five tall white plastered Gothic blendes on west gable face (u = GW0)
+  const fGableW = face('x', GW0, -1);
+  panel(b, white, fGableW, pointOutline(1.25, 5.80), NWC, 13.60, 0.03);
+  for (const dw of [-1.85, 1.85]) panel(b, white, fGableW, pointOutline(1.15, 4.40), NWC + dw, 12.90, 0.03);
+  for (const dw of [-3.55, 3.55]) panel(b, white, fGableW, pointOutline(1.05, 3.10), NWC + dw, 11.90, 0.03);
+  // Wrought-iron cross atop stepped west gable (y = 21.00..21.60 m = MALGORZATA.top)
+  put(b, metal, [0.06, 0.60, 0.06, GWC, 21.00, NWC, SIDES | PY]);
+  put(b, metal, [0.05, 0.06, 0.42, GWC, 21.38, NWC, SIDES | PY | NY]);
+
+  // Squat early-16th-century west brick belfry tower (u in [-15.20, -10.65], w in [-1.50, 4.50])
+  const TU0 = -15.20, TU1 = GW0, TW0 = -1.50, TW1 = 4.50, TUC = (TU0 + TU1) / 2, TWC = 1.50;
+  const TEAVE = 11.60, TTOP = 12.80;
+  put(b, brick, [TU1 - TU0, TEAVE, TW1 - TW0, TUC, 0, TWC, NX | PZ | NZ]);
+  const fTowW = face('x', TU0, -1);
+  const fTowS = face('z', TW1, 1);
+  const fTowN = face('z', TW0, -1);
+  band(b, clinker, fTowW, TW0, TW1, 0, 0.95, 0.08, SIDES | PY);
+  // Low hipped red clay-tile cap on west tower (11.60..12.80 m)
+  const tu0 = TU0 - 0.10, tu1 = TU1, tw0 = TW0 - 0.10, tw1 = TW1 + 0.10;
+  const tPeakW = [TUC, TTOP, TWC], tPeakE = [TU1, TTOP, TWC];
+  roofTri([tu0, TEAVE, tw1], [tu0, TEAVE, tw0], tPeakW);
+  roofSlope([tu0, TEAVE, tw1], [tu1, TEAVE, tw1], tPeakE, tPeakW);
+  roofSlope([tu1, TEAVE, tw0], [tu0, TEAVE, tw0], tPeakW, tPeakE);
+  // Pointed-arch west entrance portal & arched belfry sound openings
+  panel(b, clinker, fTowW, pointOutline(2.50, 3.65), TWC, 0, 0.02);
+  panel(b, wood, fTowW, pointOutline(1.90, 3.15), TWC, 0, 0.05);
+  panel(b, metal, fTowW, archOutline(1.10, 1.85), TWC, 8.40, 0.035);
+  panel(b, metal, fTowS, archOutline(0.95, 1.65), TUC, 8.40, 0.035);
+  panel(b, metal, fTowN, archOutline(0.95, 1.65), TUC, 8.40, 0.035);
+  // Heavy stepped corner buttresses on west tower, seated into the tower corners (matching OSM projections to u = -16.9 / -17.2)
+  addButtress(gface(TU0, TW0, Math.atan2(-0.78, -0.62)), 0, 1.35, 1.75, 1.25, 5.2, 10.6, 0.65);
+  addButtress(gface(TU0, TW1, Math.atan2(-0.78, 0.62)), 0, 1.35, 1.75, 1.25, 5.2, 10.6, 0.65);
+
+  // Low cream-plaster side lean-to porches flanking the west tower (S: w = 4.50..8.30, N: w = -4.50..-1.50)
+  const addLeanTo = (u0, u1, wInner, wOuter, yLow, yHigh) => {
+    const s = wOuter > wInner ? 1 : -1;
+    const wMin = Math.min(wInner, wOuter), wMax = Math.max(wInner, wOuter);
+    const outerBit = s > 0 ? PZ : NZ;
+    put(b, plaster, [u1 - u0, yLow, wMax - wMin, (u0 + u1) / 2, 0, (wMin + wMax) / 2, NX | outerBit]);
+    // Triangular west cheek above yLow
+    put(b, plaster, { poly: [[u0, yLow, wInner], [u0, yLow, wOuter], [u0, yHigh, wInner]], n: [-1, 0, 0] });
+    // Red-tile lean-to slope
+    const pA = [u0 - 0.08, yLow, wOuter + s * 0.08], pB = [u1, yLow, wOuter + s * 0.08];
+    const pC = [u1, yHigh, wInner], pD = [u0 - 0.08, yHigh, wInner];
+    roofSlope(pA, pB, pC, pD);
+  };
+  addLeanTo(-14.80, GW0, TW1, 8.30, 3.60, 6.20);
+  addLeanTo(-14.80, GW0, TW0, -4.50, 3.60, 6.00);
+
+  // South chapel: Kaplica św. Filipa Nereusza (u in [-3.35, 4.25], w in [7.50, 12.30], ridge along u = 0.45)
+  const SCU0 = -3.35, SCU1 = 4.25, SCUC = (SCU0 + SCU1) / 2, SCW0 = NW1, SCW1 = 12.30;
+  const SCEAVE = 7.50, SCRIDGE = 11.60;
+  put(b, plaster, [SCU1 - SCU0, SCEAVE, SCW1 - SCW0, SCUC, 0, (SCW0 + SCW1) / 2, PX | NX | PZ]);
+  // Rough fieldstone plinth visible on south chapel corners & white cornice
+  const fScS = face('z', SCW1, 1), fScW = face('x', SCU0, -1), fScE = face('x', SCU1, 1);
+  band(b, stone, fScS, SCU0, SCU1, 0, 1.80, 0.10, SIDES | PY);
+  band(b, stone, fScW, SCW0, SCW1, 0, 1.80, 0.10, SIDES | PY);
+  band(b, stone, fScE, SCW0, SCW1, 0, 1.80, 0.10, SIDES | PY);
+  band(b, white, fScS, SCU0, SCU1, 7.20, 0.30, 0.12, SIDES | PY | NY);
+  win(b, M, fScW, 9.90, 2.55, 1.35, 2.95, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  win(b, M, fScE, 9.90, 2.55, 1.35, 2.95, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  // Gabled red-tile roof on south chapel
+  roofSlope([SCU0 - 0.10, SCEAVE, SCW0], [SCU0 - 0.10, SCEAVE, SCW1], [SCUC, SCRIDGE, SCW1], [SCUC, SCRIDGE, SCW0]);
+  roofSlope([SCU1 + 0.10, SCEAVE, SCW1], [SCU1 + 0.10, SCEAVE, SCW0], [SCUC, SCRIDGE, SCW0], [SCUC, SCRIDGE, SCW1]);
+  // Baroque scrolled cream-plaster south gable (w = 12.00..12.35, rising 7.50..12.20 m)
+  const scGableTiers = [
+    [7.60, 7.50, 9.20],
+    [5.60, 9.20, 10.60],
+    [3.40, 10.60, 11.65],
+    [1.60, 11.65, 12.20]
+  ];
+  for (const [gw, y0, y1] of scGableTiers) {
+    put(b, plaster, [gw, y1 - y0, 0.35, SCUC, y0, SCW1 - 0.175, SIDES | PY]);
+  }
+  band(b, white, fScS, SCUC - 2.90, SCUC + 2.90, 9.15, 0.18, 0.12, SIDES | PY | NY);
+  band(b, white, fScS, SCUC - 1.80, SCUC + 1.80, 10.55, 0.16, 0.12, SIDES | PY | NY);
+
+  // North chapel: Kaplica św. Barbary (u in [-4.30, 3.50], w in [-12.40, -4.50], ridge along u = -0.40)
+  const NCU0 = -4.30, NCU1 = 3.50, NCUC = (NCU0 + NCU1) / 2, NCW0 = -12.40, NCW1 = NW0;
+  const NCEAVE = 7.50, NCRIDGE = 11.80;
+  put(b, plaster, [NCU1 - NCU0, NCEAVE, NCW1 - NCW0, NCUC, 0, (NCW0 + NCW1) / 2, NX | NZ]);
+  const fNcN = face('z', NCW0, -1), fNcW = face('x', NCU0, -1);
+  band(b, white, fNcN, NCU0, NCU1, 7.20, 0.30, 0.10, SIDES | PY | NY);
+  win(b, M, fNcN, NCUC, 2.60, 1.50, 3.10, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  win(b, M, fNcW, -8.50, 2.60, 1.35, 2.90, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  roofSlope([NCU0 - 0.10, NCEAVE, NCW1], [NCU0 - 0.10, NCEAVE, NCW0], [NCUC, NCRIDGE, NCW0], [NCUC, NCRIDGE, NCW1]);
+  roofSlope([NCU1, NCEAVE, NCW0], [NCU1, NCEAVE, NCW1], [NCUC, NCRIDGE, NCW1], [NCUC, NCRIDGE, NCW0]);
+  // North chapel gable (w = -12.40..-12.05, rising 7.50..12.20 m)
+  put(b, plaster, { poly: [[NCU0, NCEAVE, NCW0], [NCU1, NCEAVE, NCW0], [NCUC, 12.20, NCW0]], n: [0, 0, -1] });
+  put(b, plaster, { poly: [[NCU1, NCEAVE, NCW0 + 0.35], [NCU0, NCEAVE, NCW0 + 0.35], [NCUC, 12.20, NCW0 + 0.35]], n: [0, 0, 1] });
+
+  // North sacristy (u in [3.50, 13.50], w in [-12.40, -4.50], broken roof: north eave 5.40 m -> ridge 11.80 m at w = -7.20)
+  const NSU0 = 3.50, NSU1 = 13.50, NSW0 = -12.40, NSW1 = NW0;
+  const NSEAVE = 5.40, NSRIDGE = 11.80, NSWR = -7.20;
+  put(b, plaster, [NSU1 - NSU0, NSEAVE, NSW1 - NSW0, (NSU0 + NSU1) / 2, 0, (NSW0 + NSW1) / 2, PX | NZ]);
+  const fNsN = face('z', NSW0, -1), fNsE = face('x', NSU1, 1);
+  for (const u of [6.0, 9.5, 12.0]) win(b, M, fNsN, u, 1.80, 1.15, 2.00, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  win(b, M, fNsE, -8.50, 1.80, 1.15, 2.00, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  // Broken/mansard-gabled red-tile roof on north sacristy + closed east gable triangle
+  roofSlope([NSU1 + 0.10, NSEAVE, NSW0 - 0.10], [NSU0, NSEAVE, NSW0 - 0.10], [NSU0, NSRIDGE, NSWR], [NSU1 + 0.10, NSRIDGE, NSWR]);
+  roofSlope([NSU0, NSRIDGE, NSWR], [NSU0, 9.80, NSW1], [NSU1 + 0.10, 9.80, NSW1], [NSU1 + 0.10, NSRIDGE, NSWR]);
+  put(b, plaster, { poly: [[NSU1, NSEAVE, NSW0], [NSU1, NSEAVE, NSW1], [NSU1, 9.80, NSW1], [NSU1, NSRIDGE, NSWR]], n: [1, 0, 0] });
+
+  emit(obj, b);
+
+  // --- Tight OBB colliders ---
+  // Main nave walls (to eave 11.20 m) + 5 stepped roof bands (11.20..19.80 m)
+  collider(colliders, NU0, NU1, NW0, NW1, NEAVE);
+  for (let k = 1; k <= 5; k++) {
+    const y0 = NEAVE + ((NRIDGE - NEAVE) * (k - 1)) / 5;
+    const y1 = NEAVE + ((NRIDGE - NEAVE) * k) / 5;
+    const hw = Math.max(0.25, 6.0 * (1 - k / 5.5));
+    colliders.push({ minX: NU0, maxX: NU1, minZ: NWC - hw, maxZ: NWC + hw, minY: y0, maxY: y1 });
+  }
+  // Polygonal east apse core (angled facet walls + east corner buttresses are added as exact oriented OBBs below)
+  collider(colliders, 12.60, 15.20, -2.0, 4.20, NEAVE);
+  colliders.push({ minX: 12.60, maxX: 15.20, minZ: -2.0, maxZ: 5.0, minY: NEAVE, maxY: 16.50 });
+  // Stepped west gable tiers + thin iron cross (21.00..21.60 m)
+  collider(colliders, GW0, GW1, NW0, NW1, NEAVE);
+  for (const [tw, y0, y1] of gableTiers) {
+    colliders.push({ minX: GW0, maxX: GW1, minZ: NWC - tw / 2, maxZ: NWC + tw / 2, minY: y0, maxY: y1 });
+  }
+  colliders.push({ minX: GWC - 0.15, maxX: GWC + 0.15, minZ: NWC - 0.25, maxZ: NWC + 0.25, minY: 21.00, maxY: MALGORZATA.top });
+  // West belfry tower + hipped cap + side lean-to porches (diagonal corner buttresses added as exact oriented OBBs below)
+  collider(colliders, TU0, TU1, TW0, TW1, TEAVE);
+  colliders.push({ minX: TU0 + 0.8, maxX: TU1, minZ: TW0 + 0.8, maxZ: TW1 - 0.8, minY: TEAVE, maxY: TTOP });
+  collider(colliders, -14.80, GW0, TW1, 8.30, 3.60);
+  colliders.push({ minX: -14.80, maxX: GW0, minZ: TW1, maxZ: 6.40, minY: 3.60, maxY: 6.20 });
+  collider(colliders, -14.80, GW0, -4.50, TW0, 3.60);
+  colliders.push({ minX: -14.80, maxX: GW0, minZ: -3.00, maxZ: TW0, minY: 3.60, maxY: 6.00 });
+  // South nave buttresses
+  for (const u of [-9.50, -3.95, 4.65, 8.45, 12.35]) {
+    collider(colliders, u - 0.45, u + 0.45, NW1, NW1 + 1.10, 4.65);
+    colliders.push({ minX: u - 0.45, maxX: u + 0.45, minZ: NW1, maxZ: NW1 + 0.70, minY: 4.65, maxY: 9.20 });
+  }
+  // South chapel (Kaplica św. Filipa Nereusza) + roof + south gable
+  collider(colliders, SCU0, SCU1, SCW0, SCW1, SCEAVE);
+  colliders.push({ minX: SCU0 + 1.1, maxX: SCU1 - 1.1, minZ: SCW0, maxZ: SCW1, minY: SCEAVE, maxY: SCRIDGE });
+  colliders.push({ minX: SCUC - 1.7, maxX: SCUC + 1.7, minZ: SCW1 - 0.35, maxZ: SCW1, minY: SCRIDGE, maxY: 12.20 });
+  // North chapel (Kaplica św. Barbary) + roof + upper north gable band (11.80..12.20 m)
+  collider(colliders, NCU0, NCU1, NCW0, NCW1, NCEAVE);
+  colliders.push({ minX: NCU0 + 1.1, maxX: NCU1 - 1.1, minZ: NCW0, maxZ: NCW1, minY: NCEAVE, maxY: NCRIDGE });
+  colliders.push({ minX: NCUC - 0.85, maxX: NCUC + 0.85, minZ: NCW0, maxZ: NCW0 + 0.35, minY: NCRIDGE, maxY: 12.20 });
+  // North sacristy + broken roof
+  collider(colliders, NSU0, NSU1, NSW0, NSW1, NSEAVE);
+  colliders.push({ minX: NSU0, maxX: NSU1, minZ: -9.80, maxZ: NSW1, minY: NSEAVE, maxY: NSRIDGE });
+
+  const bb = new THREE.Box3().setFromObject(obj);
+  const bc = bb.getCenter(new THREE.Vector3());
+  fitToSite([obj], sSite, colliders, c0, { height: MALGORZATA.top, horizontal: 1, offset: [bc.x, bc.z] });
+  for (const [cu, cw, hx, hz, aLocal, minY, maxY] of diagObbs) {
+    pushLocalObb(colliders, sSite, cu, cw, hx, hz, aLocal, minY, maxY);
+  }
+  group.add(obj);
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// Kościół pw. św. Jana Jerozolimskiego za Murami ("Komandoria", ul. Świętojańska 1a; OSM way/104784424,
+// 24.84 × 25.34 m, ang -35.69°). Late-12th/early-13th-century Knights Hospitaller late-Romanesque / Gothic brick
+// church — one of the oldest brick churches in Poland: exposed red-brick west facade with Romanesque round-arched
+// portal, sandstone colonnettes, statue niche, brick oculus, 4 white circular oculi in a diamond and Maltese cross
+// finial (18.0 m); continuous sweeping red clay-tile roof over nave (south eaves 9.5 m, ridge 16.6 m) and cream-plaster
+// north aisle (north eaves 6.0 m); dividing nave/chancel gable with cream-plaster bell-cote summit (18.2 m); lower
+// east chancel (ridge 15.0 m, east gable 15.4 m) and cream-plaster north sacristy (eaves 4.5 m); squat NW brick tower
+// (eaves 9.8 m) with heavy stepped buttresses and flared pyramidal red-tile spire (16.6 m) + gold orb & weathervane
+// finial (18.0 m); and the 1736 Baroque Kaplica Świętego Krzyża on the south flank in cream plaster (eaves 9.0 m)
+// topped by a dark-slate ribbed dome (13.5 m), windowed octagonal lantern (15.2 m), cupola and cross (16.2 m).
+// -------------------------------------------------------------------------------------------------------------------
+function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
+  const sSite = site('Kościół św. Jana Jerozolimskiego');
+  if (!sSite) return;
+  const obj = new THREE.Group();
+  const c0 = colliders.length;
+  const b = parts(0.20);
+
+  const brick = M.brick;
+  const clinker = M.clinker;
+  const tile = M.tileRed;
+  const plaster = M.plasterCream;
+  const white = M.plasterWhite;
+  const stone = M.sandstone;
+  const slate = M.slate;
+  const metal = M.darkMetal;
+  const bronze = M.bronze;
+  const wood = M.wood;
+
+  const roofSlope = (p0, p1, p2, p3, ny = 0.6) => {
+    const n = newell([p0, p1, p2, p3]);
+    put(b, tile, { poly: [p0, p1, p2, p3], n: n[1] < 0 ? [-n[0], -n[1], -n[2]] : [n[0], Math.max(ny, n[1]), n[2]] });
+  };
+  const diagObbs = [];
+  const addButtress = (f, u, w = 1.05, dnLo = 1.55, dnHi = 0.95, hLo = 4.2, hHi = 8.4, embed = 0, wallMat = brick) => {
+    put(b, wallMat, fbox(f, u, w, 0, hLo, (dnLo - embed) / 2, dnLo + embed, SIDES));
+    put(b, wallMat, fbox(f, u, w, hLo, hHi - hLo, (dnHi - embed) / 2, dnHi + embed, SIDES));
+    const p = (du, dv, off) => facePt(f, u + du, dv, off);
+    const n = faceN(f);
+    put(b, tile, { poly: [p(-w / 2, hLo, dnLo), p(w / 2, hLo, dnLo), p(w / 2, hLo + 0.42, dnHi), p(-w / 2, hLo + 0.42, dnHi)], n: [n[0], 0.6, n[2]] });
+    put(b, tile, { poly: [p(-w / 2, hHi, dnHi), p(w / 2, hHi, dnHi), p(w / 2, hHi + 0.48, -embed), p(-w / 2, hHi + 0.48, -embed)], n: [n[0], 0.6, n[2]] });
+    if (f.axis === 'g') {
+      const [cLoX, , cLoZ] = facePt(f, u, 0, (dnLo - embed) / 2);
+      const [cHiX, , cHiZ] = facePt(f, u, 0, (dnHi - embed) / 2);
+      diagObbs.push([cLoX, cLoZ, w / 2, (dnLo + embed) / 2, f.a, 0, hLo + 0.25]);
+      diagObbs.push([cHiX, cHiZ, w / 2, (dnHi + embed) / 2, f.a, hLo + 0.25, hHi]);
+    }
+  };
+
+  // --- 1. Main Nave (u in [-10.15, 4.55], w in [-4.50, 4.65]) & North Aisle (u in [-4.80, 4.55], w in [-10.85, -4.50]) ---
+  const NU0 = -10.15, NU1 = 4.55, NW0 = -4.50, NW1 = 4.65, NRIDGE_W = -0.50;
+  const NEAVE_S = 9.50, NRIDGE = 16.60, NAISLE_W0 = -10.85, NAISLE_EAVE = 6.00;
+  // Brick nave walls: west facade (u = NU0) and south wall (w = NW1)
+  put(b, brick, [NU1 - NU0, NEAVE_S, NW1 - NW0, (NU0 + NU1) / 2, 0, (NW0 + NW1) / 2, NX | PZ]);
+  // Cream-plaster north aisle wall (u = -4.80..4.55, w = -10.85..-4.50, eaves 6.00 m)
+  put(b, plaster, [NU1 - (-4.80), NAISLE_EAVE, NW0 - NAISLE_W0, (-4.80 + NU1) / 2, 0, (NAISLE_W0 + NW0) / 2, NZ]);
+  // Arched windows & low plaster buttresses on cream-plaster north aisle wall (matches komandoria_4.jpg)
+  const fAisleN = face('z', NAISLE_W0, -1);
+  win(b, M, fAisleN, -2.50, 1.55, 1.35, 2.70, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  win(b, M, fAisleN, 1.65, 1.55, 1.35, 2.70, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  for (const u of [-0.45, 3.85]) {
+    put(b, plaster, fbox(fAisleN, u, 0.72, 0, 4.40, 0.35, 0.70, SIDES));
+    put(b, tile, { poly: [[u - 0.36, 4.40, NAISLE_W0 - 0.70], [u + 0.36, 4.40, NAISLE_W0 - 0.70], [u + 0.36, 4.78, NAISLE_W0], [u - 0.36, 4.78, NAISLE_W0]], n: [0, 0.6, -1] });
+  }
+  // South nave arched window west of Baroque chapel + stepped brick buttresses
+  const fNaveS = face('z', NW1, 1);
+  win(b, M, fNaveS, -5.20, 4.20, 1.25, 2.85, { shape: 'arch', trim: brick, sill: false, litShare: 0.20 });
+  addButtress(fNaveS, -7.10, 1.10, 1.55, 0.95, 4.2, 8.2);
+  // Seat SW diagonal corner buttress solidly into the corner (0.72 m embed)
+  addButtress(gface(NU0, NW1, Math.atan2(-0.72, 0.69)), 0, 1.25, 1.85, 1.15, 4.2, 8.8, 0.72);
+
+  // West brick triangular gable (u = NU0, rising from NEAVE_S = 9.50 to 16.90 m at w = NRIDGE_W = -0.50)
+  const WG_TOP = 16.90;
+  put(b, brick, { poly: [[NU0, NEAVE_S, NW1], [NU0, NEAVE_S, NW0], [NU0, WG_TOP, NRIDGE_W]], n: [-1, 0, 0] });
+  put(b, brick, { poly: [[NU0 + 0.45, NEAVE_S, NW0], [NU0 + 0.45, NEAVE_S, NW1], [NU0 + 0.45, WG_TOP, NRIDGE_W]], n: [1, 0, 0] });
+  // Raking brick verge edges on west gable
+  put(b, brick, { poly: [[NU0, NEAVE_S, NW1], [NU0 + 0.45, NEAVE_S, NW1], [NU0 + 0.45, WG_TOP, NRIDGE_W], [NU0, WG_TOP, NRIDGE_W]], n: [0, 0.6, 0.8] });
+  put(b, brick, { poly: [[NU0 + 0.45, NEAVE_S, NW0], [NU0, NEAVE_S, NW0], [NU0, WG_TOP, NRIDGE_W], [NU0 + 0.45, WG_TOP, NRIDGE_W]], n: [0, 0.6, -0.8] });
+
+  // West facade signature details (matches komandoria_1.jpg & komandoria_3.jpg):
+  // Romanesque round-arched portal, sandstone colonnettes, central statue niche, 2 slit windows, central oculus, 4 white circular oculi
+  const fWest = face('x', NU0, -1);
+  panel(b, clinker, fWest, archOutline(2.35, 3.25), NRIDGE_W, 0, 0.02);
+  panel(b, wood, fWest, archOutline(1.75, 2.75), NRIDGE_W, 0, 0.05);
+  for (const sw of [-1, 1]) put(b, stone, { ring: [0.14, 0.14, 2.05, 6, NU0 - 0.10, 0, NRIDGE_W + sw * 0.96] });
+  panel(b, white, fWest, archOutline(0.82, 1.55), NRIDGE_W, 4.10, 0.025);
+  statue(b, stone, NU0 - 0.14, 4.18, NRIDGE_W, 1.15);
+  for (const sw of [-1, 1]) {
+    panel(b, M.glassLit, fWest, archOutline(0.48, 1.15), NRIDGE_W + sw * 1.95, 6.20, 0.035, 0.20);
+  }
+  panel(b, clinker, fWest, discOutline(0.95, 12), NRIDGE_W, 9.20, 0.02);
+  panel(b, M.glassLit, fWest, discOutline(0.72, 12), NRIDGE_W, 9.43, 0.045, 0.20);
+  // 4 white plastered circular oculi in diamond pattern near apex
+  for (const [dw, y] of [[0, 13.70], [-0.62, 14.32], [0.62, 14.32], [0, 14.94]]) {
+    panel(b, white, fWest, discOutline(0.32, 10), NRIDGE_W + dw, y, 0.03);
+  }
+  // Maltese cross finial atop west gable (y = 16.90..18.00 m)
+  put(b, metal, [0.06, 1.10, 0.06, NU0 + 0.22, WG_TOP, NRIDGE_W, SIDES | PY]);
+  put(b, metal, [0.05, 0.08, 0.64, NU0 + 0.22, WG_TOP + 0.68, NRIDGE_W, SIDES | PY | NY]);
+
+  // Continuous sweeping red clay-tile roof over nave + north aisle (starts at u = NU0 + 0.22 inside the 0.45 m west
+  // gable and shares exact south eave (NW1, NEAVE_S) so zero sky gap opens along the west rake)
+  const roofU0 = NU0 + 0.22;
+  const sSlopeDy = (NRIDGE - NEAVE_S) / (NW1 - NRIDGE_W);
+  roofSlope([roofU0, NEAVE_S - 0.12 * sSlopeDy, NW1 + 0.12], [NU1, NEAVE_S - 0.12 * sSlopeDy, NW1 + 0.12], [NU1, NRIDGE, NRIDGE_W], [roofU0, NRIDGE, NRIDGE_W]);
+  // North slope: west segment (roofU0..-4.80) down to tower wall w = -4.50 at y = yAtTower; east segment (-4.80..NU1) all the way to north aisle eave (w = -10.95, y = 6.00)
+  const yAtTower = NRIDGE - (NRIDGE - NAISLE_EAVE) * ((NRIDGE_W - NW0) / (NRIDGE_W - NAISLE_W0));
+  roofSlope([-4.80, yAtTower, NW0], [roofU0, yAtTower, NW0], [roofU0, NRIDGE, NRIDGE_W], [-4.80, NRIDGE, NRIDGE_W]);
+  roofSlope([NU1, NAISLE_EAVE, NAISLE_W0 - 0.12], [-4.80, NAISLE_EAVE, NAISLE_W0 - 0.12], [-4.80, NRIDGE, NRIDGE_W], [NU1, NRIDGE, NRIDGE_W]);
+  // Seal the nave north wall above tower eaves (y = 9.50..yAtTower) and the west cheek of the sweeping north-aisle roof against the NW tower (zero sky slivers)
+  put(b, brick, { poly: [[NU0, NEAVE_S, NW0], [-4.80, NEAVE_S, NW0], [-4.80, yAtTower, NW0], [NU0, yAtTower, NW0]], n: [0, 0, -1] });
+  put(b, brick, { poly: [[-4.80, NAISLE_EAVE, NAISLE_W0], [-4.80, NAISLE_EAVE, NW0], [-4.80, yAtTower, NW0]], n: [-1, 0, 0] });
+
+  // --- 2. Dividing Nave/Chancel Cream-Plaster Gable & Bell-Cote (u = 4.15..4.55, summit 18.20 m = KOMANDORIA.top) ---
+  // Trim the dividing gable cleanly at y = 16.40 m across w in [-1.35, -0.15] so the bell-cote piers start strictly
+  // above y = 16.40 m with zero duplicate coplanar east-facing triangles
+  const DG_U0 = 4.15, DG_U1 = NU1, DG_TOP = 16.40;
+  put(b, plaster, { poly: [[DG_U1, NAISLE_EAVE, NAISLE_W0], [DG_U1, NEAVE_S, NW1], [DG_U1, DG_TOP, -0.15], [DG_U1, DG_TOP, -1.35]], n: [1, 0, 0] });
+  put(b, plaster, { poly: [[DG_U0, NEAVE_S, NW1], [DG_U0, NAISLE_EAVE, NAISLE_W0], [DG_U0, DG_TOP, -1.35], [DG_U0, DG_TOP, -0.15]], n: [-1, 0, 0] });
+  // Cream-plaster bell-cote ("dzwonnica parawanowa", u = 4.15..4.55, w = -1.35..-0.15, y = 16.40..18.20 m)
+  put(b, plaster, [0.40, 1.50, 0.30, 4.35, DG_TOP, -1.20, SIDES]);
+  put(b, plaster, [0.40, 1.50, 0.30, 4.35, DG_TOP, -0.30, SIDES]);
+  put(b, plaster, [0.44, 0.30, 1.24, 4.35, 17.90, -0.75, SIDES | PY | NY]);
+  put(b, metal, { ring: [0.16, 0.08, 0.35, 6, 4.35, 17.15, -0.75], cap: true });
+
+  // --- 3. East Chancel (u in [4.55, 12.40], w in [-4.50, 2.45]) & North Sacristy (w in [-10.80, -4.50]) ---
+  const CU0 = NU1, CU1 = 12.40, CW1 = 2.45, CRIDGE_W = -1.00, CRIDGE = 15.00, CEAVE_S = 9.50;
+  const SAC_W0 = -10.80, SAC_EAVE = 4.50, EG_TOP = 15.40;
+  put(b, brick, [CU1 - CU0, CEAVE_S, CW1 - NW0, (CU0 + CU1) / 2, 0, (NW0 + CW1) / 2, PX | PZ]);
+  put(b, plaster, [CU1 - CU0, SAC_EAVE, NW0 - SAC_W0, (CU0 + CU1) / 2, 0, (SAC_W0 + NW0) / 2, PX | NZ]);
+  // North sacristy dark-wood door (matches komandoria_4.jpg) & east chancel window
+  const fSacN = face('z', SAC_W0, -1);
+  panel(b, wood, fSacN, rectOutline(1.25, 2.45), 6.20, 0, 0.035);
+  const fEast = face('x', CU1, 1);
+  win(b, M, fEast, CRIDGE_W, 3.80, 1.50, 3.60, { shape: 'arch', trim: brick, sill: false, litShare: 0.20 });
+  // East stepped gable strictly above sacristy (y = 4.50..yEgAtNW0) and chancel (y = 9.50..15.40): zero gap at low
+  // north return and zero coplanar overlap with the chancel east wall below y = 9.50 m
+  const yEgAtNW0 = EG_TOP - (EG_TOP - SAC_EAVE) * ((CRIDGE_W - NW0) / (CRIDGE_W - SAC_W0));
+  put(b, brick, { poly: [[CU1, SAC_EAVE, SAC_W0], [CU1, SAC_EAVE, NW0], [CU1, yEgAtNW0, NW0]], n: [1, 0, 0] });
+  put(b, brick, { poly: [[CU1, CEAVE_S, NW0], [CU1, CEAVE_S, CW1], [CU1, EG_TOP, CRIDGE_W], [CU1, yEgAtNW0, NW0]], n: [1, 0, 0] });
+  put(b, brick, { poly: [[CU1 - 0.40, SAC_EAVE, NW0], [CU1 - 0.40, SAC_EAVE, SAC_W0], [CU1 - 0.40, yEgAtNW0, NW0]], n: [-1, 0, 0] });
+  put(b, brick, { poly: [[CU1 - 0.40, CEAVE_S, CW1], [CU1 - 0.40, CEAVE_S, NW0], [CU1 - 0.40, yEgAtNW0, NW0], [CU1 - 0.40, EG_TOP, CRIDGE_W]], n: [-1, 0, 0] });
+  // Continuous sweeping red clay-tile roof over chancel + north sacristy (tucked into 0.40 m east gable)
+  roofSlope([CU0, CEAVE_S, CW1 + 0.12], [CU1 - 0.20, CEAVE_S, CW1 + 0.12], [CU1 - 0.20, CRIDGE, CRIDGE_W], [CU0, CRIDGE, CRIDGE_W]);
+  roofSlope([CU1 - 0.20, SAC_EAVE, SAC_W0 - 0.12], [CU0, SAC_EAVE, SAC_W0 - 0.12], [CU0, CRIDGE, CRIDGE_W], [CU1 - 0.20, CRIDGE, CRIDGE_W]);
+
+  // --- 4. NW Brick Tower (u in [-10.95, -4.80], w in [-11.15, -4.50], eaves 9.80 m, flared spire 16.60 m + finial 18.00 m) ---
+  const TU0 = -10.95, TU1 = -4.80, TW0 = -11.15, TW1 = NW0, TUC = (TU0 + TU1) / 2, TWC = (TW0 + TW1) / 2;
+  const TEAVE = 9.80, TW = TU1 - TU0, TD = TW1 - TW0;
+  put(b, brick, [TW, TEAVE, TD, TUC, 0, TWC, NX | NZ | PX | PZ]);
+  // White plastered eaves frieze around NW tower
+  const fTowW = face('x', TU0, -1), fTowN = face('z', TW0, -1);
+  band(b, white, fTowW, TW0, TW1, 9.35, 0.45, 0.05, SIDES | NY);
+  band(b, white, fTowN, TU0, TU1, 9.35, 0.45, 0.05, SIDES | NY);
+  // Arched belfry & lower windows on NW tower (matches komandoria_1.jpg & komandoria_5.jpg)
+  win(b, M, fTowW, TWC, 6.20, 1.55, 2.35, { shape: 'arch', trim: clinker, sill: false, litShare: 0.20 });
+  win(b, M, fTowW, TWC, 2.40, 1.05, 1.80, { shape: 'arch', trim: clinker, sill: false, litShare: 0.20 });
+  win(b, M, fTowN, TUC, 6.20, 1.45, 2.25, { shape: 'arch', trim: clinker, sill: false, litShare: 0.20 });
+  // Heavy stepped brick buttresses on NW tower (diagonal corner buttress seated 0.72 m into the tower corner)
+  addButtress(fTowW, TW1 - 0.65, 1.15, 1.40, 0.88, 4.2, 8.2);
+  addButtress(gface(TU0, TW0, Math.atan2(-0.72, -0.69)), 0, 1.25, 1.75, 1.10, 4.2, 8.2, 0.72);
+  addButtress(fTowN, TU1 - 0.90, 1.15, 1.40, 0.88, 4.2, 8.2);
+  // Flared concave-pitched pyramidal red-tile spire (2 stacked frustums: 9.80..12.60 -> 12.60..16.20 m)
+  const spireTier = (w0, d0, y0, w1, d1, y1, mat = tile) => {
+    const c = (w, d, py) => [[TUC - w / 2, py, TWC - d / 2], [TUC + w / 2, py, TWC - d / 2], [TUC + w / 2, py, TWC + d / 2], [TUC - w / 2, py, TWC + d / 2]];
+    const lo = c(w0, d0, y0), hi = c(w1, d1, y1);
+    const outs = [[0, 0.4, -1], [1, 0.4, 0], [0, 0.4, 1], [-1, 0.4, 0]];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      put(b, mat, { poly: [lo[i], lo[j], hi[j], hi[i]], n: outs[i] });
+    }
+  };
+  spireTier(TW + 0.35, TD + 0.35, TEAVE, 2.20, 2.30, 12.60, tile);
+  spireTier(2.20, 2.30, 12.60, 0.36, 0.36, 16.20, tile);
+  spireTier(0.36, 0.36, 16.20, 0.08, 0.08, 16.60, metal);
+  // Bronze orb (merges into existing Landmarks batch: +0 extra drawables) & wrought-iron weathervane finial (16.60..18.00 m)
+  put(b, bronze, { ring: [0.18, 0.18, 0.32, 8, TUC, 16.60, TWC], cap: true });
+  put(b, metal, [0.05, 1.08, 0.05, TUC, 16.92, TWC, SIDES | PY]);
+  put(b, metal, [0.46, 0.14, 0.04, TUC + 0.20, 17.65, TWC, SIDES | PY | NY]);
+
+  // --- 5. South Baroque Chapel: Kaplica Świętego Krzyża (1736, u in [-2.75, 5.35], w in [4.65, 12.40], centre (1.30, 8.52)) ---
+  const BCU0 = -2.75, BCU1 = 5.35, BCW0 = NW1, BCW1 = 12.40, BCUC = (BCU0 + BCU1) / 2, BCWC = (BCW0 + BCW1) / 2;
+  const BCEAVE = 9.00, BCW = BCU1 - BCU0, BCD = BCW1 - BCW0;
+  put(b, plaster, [BCW, BCEAVE, BCD, BCUC, 0, BCWC, PX | NX | PZ]);
+  const fBcS = face('z', BCW1, 1), fBcW = face('x', BCU0, -1), fBcE = face('x', BCU1, 1);
+  // White corner pilasters, brick-red frieze band & white cornice (matches komandoria_south.jpg!)
+  for (const [f, u0, u1] of [[fBcS, BCU0, BCU1], [fBcW, BCW0, BCW1], [fBcE, BCW0, BCW1]]) {
+    band(b, brick, f, u0, u1, 8.40, 0.32, 0.06, SIDES);
+    band(b, white, f, u0 - 0.08, u1 + 0.08, 8.72, 0.28, 0.18, SIDES | PY | NY);
+    pilaster(b, white, f, u0 + 0.55, 0, 8.40, 0.65, 0.14);
+    pilaster(b, white, f, u1 - 0.55, 0, 8.40, 0.65, 0.14);
+  }
+  win(b, M, fBcW, BCWC, 2.70, 1.45, 3.25, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  win(b, M, fBcS, BCUC, 2.70, 1.45, 3.25, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  win(b, M, fBcE, BCWC, 2.70, 1.45, 3.25, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
+  // Closed slate deck at y = BCEAVE across the rectangular chapel perimeter (seals all 4 corners outside the octagonal dome)
+  put(b, slate, { poly: [[BCU0, BCEAVE, BCW0], [BCU1, BCEAVE, BCW0], [BCU1, BCEAVE, BCW1], [BCU0, BCEAVE, BCW1]], n: [0, 1, 0] });
+  // Dark-slate ribbed Baroque dome (2-tier octagonal frustum 9.00..11.40..13.50 m), windowed lantern (13.50..15.10 m), cupola & cross (16.20 m)
+  put(b, slate, { ring: [4.15, 3.35, 2.40, 8, BCUC, BCEAVE, BCWC], a0: Math.PI / 8 });
+  put(b, slate, { ring: [3.35, 1.35, 2.10, 8, BCUC, 11.40, BCWC], a0: Math.PI / 8, cap: true });
+  put(b, metal, { ring: [1.18, 1.18, 1.60, 8, BCUC, 13.50, BCWC], a0: Math.PI / 8 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    panel(b, M.glassLit, rface(BCUC, BCWC, 1.19, a), archOutline(0.55, 1.05), 0, 13.75, 0.02, 0.20);
+  }
+  put(b, slate, { ring: [1.30, 0.25, 0.60, 8, BCUC, 15.10, BCWC], a0: Math.PI / 8, cap: true });
+  put(b, metal, [0.05, 0.50, 0.05, BCUC, 15.70, BCWC, SIDES | PY]);
+  put(b, metal, [0.34, 0.05, 0.05, BCUC, 16.00, BCWC, SIDES | PY | NY]);
+
+  emit(obj, b);
+
+  // --- Tight OBB colliders ---
+  // Main nave walls (to south eave 9.50 m) + north aisle (to 6.00 m) + 2 north-aisle buttresses + banded sweeping roof
+  collider(colliders, NU0, NU1, NW0, NW1, NEAVE_S);
+  collider(colliders, -4.80, NU1, NAISLE_W0, NW0, NAISLE_EAVE);
+  for (const u of [-0.45, 3.85]) collider(colliders, u - 0.36, u + 0.36, NAISLE_W0 - 0.70, NAISLE_W0, 4.65);
+  colliders.push({ minX: -4.80, maxX: NU1, minZ: -8.60, maxZ: NW0, minY: NAISLE_EAVE, maxY: 9.50 });
+  for (let k = 1; k <= 4; k++) {
+    const y0 = NEAVE_S + ((NRIDGE - NEAVE_S) * (k - 1)) / 4;
+    const y1 = NEAVE_S + ((NRIDGE - NEAVE_S) * k) / 4;
+    const f = 1 - k / 4.4;
+    colliders.push({ minX: NU0, maxX: NU1, minZ: NRIDGE_W - 6.8 * f, maxZ: NRIDGE_W + 5.0 * f, minY: y0, maxY: y1 });
+  }
+  // West gable Maltese cross & dividing gable bell-cote (16.40..18.20 m)
+  colliders.push({ minX: NU0, maxX: NU0 + 0.45, minZ: NRIDGE_W - 0.35, maxZ: NRIDGE_W + 0.35, minY: NRIDGE, maxY: 18.00 });
+  colliders.push({ minX: DG_U0, maxX: DG_U1, minZ: -1.35, maxZ: -0.15, minY: 16.40, maxY: KOMANDORIA.top });
+  // East chancel + north sacristy + sweeping chancel roof
+  collider(colliders, CU0, CU1, NW0, CW1, CEAVE_S);
+  collider(colliders, CU0, CU1, SAC_W0, NW0, SAC_EAVE);
+  colliders.push({ minX: CU0, maxX: CU1, minZ: -8.00, maxZ: NW0, minY: SAC_EAVE, maxY: CEAVE_S });
+  colliders.push({ minX: CU0, maxX: CU1, minZ: -4.20, maxZ: 1.40, minY: CEAVE_S, maxY: 12.60 });
+  colliders.push({ minX: CU0, maxX: CU1, minZ: -2.40, maxZ: 0.40, minY: 12.60, maxY: CRIDGE });
+  // NW tower shaft + 2-tier axial buttresses (diagonal NW corner buttress added as exact 2-tier OBB below) + spire + finial
+  collider(colliders, TU0, TU1, TW0, TW1, TEAVE);
+  collider(colliders, TU0 - 1.40, TU0, TW1 - 1.225, TW1 - 0.075, 4.45);
+  colliders.push({ minX: TU0 - 0.88, maxX: TU0, minZ: TW1 - 1.225, maxZ: TW1 - 0.075, minY: 4.45, maxY: 8.20 });
+  collider(colliders, TU1 - 1.475, TU1 - 0.325, TW0 - 1.40, TW0, 4.45);
+  colliders.push({ minX: TU1 - 1.475, maxX: TU1 - 0.325, minZ: TW0 - 0.88, maxZ: TW0, minY: 4.45, maxY: 8.20 });
+  colliders.push({ minX: TU0 + 0.8, maxX: TU1 - 0.8, minZ: TW0 + 0.8, maxZ: TW1 - 0.8, minY: TEAVE, maxY: 12.60 });
+  colliders.push({ minX: TUC - 1.1, maxX: TUC + 1.1, minZ: TWC - 1.1, maxZ: TWC + 1.1, minY: 12.60, maxY: 16.60 });
+  colliders.push({ minX: TUC - 0.25, maxX: TUC + 0.25, minZ: TWC - 0.25, maxZ: TWC + 0.25, minY: 16.60, maxY: 18.00 });
+  // South nave 2-tier buttress (lower step to 4.45 m weathering, upper tier to 8.20 m; SW diagonal buttress added as exact 2-tier OBB below)
+  collider(colliders, -7.65, -6.55, NW1, NW1 + 1.55, 4.45);
+  colliders.push({ minX: -7.65, maxX: -6.55, minZ: NW1, maxZ: NW1 + 0.95, minY: 4.45, maxY: 8.20 });
+  // South Baroque chapel + dome + lantern + cross
+  collider(colliders, BCU0, BCU1, BCW0, BCW1, BCEAVE);
+  colliders.push({ minX: BCU0 + 0.6, maxX: BCU1 - 0.6, minZ: BCW0 + 0.6, maxZ: BCW1 - 0.6, minY: BCEAVE, maxY: 11.40 });
+  colliders.push({ minX: BCU0 + 1.6, maxX: BCU1 - 1.6, minZ: BCW0 + 1.6, maxZ: BCW1 - 1.6, minY: 11.40, maxY: 13.50 });
+  colliders.push({ minX: BCUC - 1.2, maxX: BCUC + 1.2, minZ: BCWC - 1.2, maxZ: BCWC + 1.2, minY: 13.50, maxY: 15.70 });
+  colliders.push({ minX: BCUC - 0.2, maxX: BCUC + 0.2, minZ: BCWC - 0.2, maxZ: BCWC + 0.2, minY: 15.70, maxY: 16.20 });
+
+  const bb = new THREE.Box3().setFromObject(obj);
+  const bc = bb.getCenter(new THREE.Vector3());
+  fitToSite([obj], sSite, colliders, c0, { height: KOMANDORIA.top, horizontal: 1, offset: [bc.x, bc.z] });
+  for (const [cu, cw, hx, hz, aLocal, minY, maxY] of diagObbs) {
+    pushLocalObb(colliders, sSite, cu, cw, hx, hz, aLocal, minY, maxY);
+  }
+  group.add(obj);
+}
+
 function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -4066,6 +4645,8 @@ function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   buildPalacArcybiskupi(group, colliders, M, entranceClearances);
   buildPsalteria(group, colliders, M);
   buildPalmiarnia(group, colliders, M);
+  buildKosciolSwMalgorzaty(group, colliders, M);
+  buildKosciolSwJanaJerozolimskiego(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

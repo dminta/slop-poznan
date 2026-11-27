@@ -18,6 +18,7 @@ const EXPECTED_LANDMARKS = [
   'Collegium Maius', 'Kościół Bernardynów', 'Kościół Franciszkanów', 'Kościół Najświętszej Marii Panny',
   'Kościół św. Wojciecha', 'Kościół Bożego Ciała', 'Kościół Najświętszego Zbawiciela', 'Kościół św. Marcina',
   'Bazylika św. Józefa', 'Nowa Synagoga', 'Collegium Novum', 'Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia', 'Alfa',
+  'Kościół św. Małgorzaty', 'Kościół św. Jana Jerozolimskiego',
   // The three Piotrowo footprints are model-only landmarks.
   'Centrum Wykładowe PP', 'Biblioteka Techniczna PP', 'Hala Sportowa PP'
 ];

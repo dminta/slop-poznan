@@ -15312,6 +15312,566 @@
         "wikidata": "Q9209948",
         "wikipedia": "pl:Alfa (kompleks wysokościowców)"
       }
+    },
+    {
+      "type": "way",
+      "id": 129450547,
+      "bounds": {
+        "minlat": 52.4111223,
+        "minlon": 16.9540713,
+        "maxlat": 52.4113526,
+        "maxlon": 16.9545865
+      },
+      "geometry": [
+        {
+          "lat": 52.4112885,
+          "lon": 16.954204
+        },
+        {
+          "lat": 52.411302,
+          "lon": 16.9541885
+        },
+        {
+          "lat": 52.4112963,
+          "lon": 16.9541757
+        },
+        {
+          "lat": 52.4112791,
+          "lon": 16.954107
+        },
+        {
+          "lat": 52.4112753,
+          "lon": 16.9540993
+        },
+        {
+          "lat": 52.4112711,
+          "lon": 16.9540909
+        },
+        {
+          "lat": 52.4112635,
+          "lon": 16.9541012
+        },
+        {
+          "lat": 52.4112568,
+          "lon": 16.9541102
+        },
+        {
+          "lat": 52.4112504,
+          "lon": 16.9541092
+        },
+        {
+          "lat": 52.4112476,
+          "lon": 16.9541134
+        },
+        {
+          "lat": 52.4112473,
+          "lon": 16.9541167
+        },
+        {
+          "lat": 52.4112254,
+          "lon": 16.9541122
+        },
+        {
+          "lat": 52.4112256,
+          "lon": 16.9541087
+        },
+        {
+          "lat": 52.4112224,
+          "lon": 16.9541039
+        },
+        {
+          "lat": 52.4112191,
+          "lon": 16.9540934
+        },
+        {
+          "lat": 52.4112087,
+          "lon": 16.9540713
+        },
+        {
+          "lat": 52.4112036,
+          "lon": 16.9540782
+        },
+        {
+          "lat": 52.4111986,
+          "lon": 16.9540849
+        },
+        {
+          "lat": 52.4111932,
+          "lon": 16.9540845
+        },
+        {
+          "lat": 52.4111894,
+          "lon": 16.9540906
+        },
+        {
+          "lat": 52.4111664,
+          "lon": 16.954151
+        },
+        {
+          "lat": 52.411175,
+          "lon": 16.9541757
+        },
+        {
+          "lat": 52.4111703,
+          "lon": 16.9542691
+        },
+        {
+          "lat": 52.4111443,
+          "lon": 16.9542648
+        },
+        {
+          "lat": 52.4111447,
+          "lon": 16.9542601
+        },
+        {
+          "lat": 52.4111295,
+          "lon": 16.9542576
+        },
+        {
+          "lat": 52.4111223,
+          "lon": 16.9543705
+        },
+        {
+          "lat": 52.4111368,
+          "lon": 16.9543742
+        },
+        {
+          "lat": 52.4111377,
+          "lon": 16.9543666
+        },
+        {
+          "lat": 52.4111528,
+          "lon": 16.9543706
+        },
+        {
+          "lat": 52.4111524,
+          "lon": 16.9543741
+        },
+        {
+          "lat": 52.4111635,
+          "lon": 16.9543772
+        },
+        {
+          "lat": 52.4111561,
+          "lon": 16.9545007
+        },
+        {
+          "lat": 52.411146,
+          "lon": 16.9545066
+        },
+        {
+          "lat": 52.4111494,
+          "lon": 16.9545197
+        },
+        {
+          "lat": 52.4111589,
+          "lon": 16.9545147
+        },
+        {
+          "lat": 52.4111831,
+          "lon": 16.9545535
+        },
+        {
+          "lat": 52.4111782,
+          "lon": 16.954569
+        },
+        {
+          "lat": 52.4111861,
+          "lon": 16.9545767
+        },
+        {
+          "lat": 52.4111908,
+          "lon": 16.9545644
+        },
+        {
+          "lat": 52.411227,
+          "lon": 16.9545722
+        },
+        {
+          "lat": 52.411229,
+          "lon": 16.9545865
+        },
+        {
+          "lat": 52.4112379,
+          "lon": 16.9545828
+        },
+        {
+          "lat": 52.4112356,
+          "lon": 16.9545684
+        },
+        {
+          "lat": 52.4112629,
+          "lon": 16.954533
+        },
+        {
+          "lat": 52.411271,
+          "lon": 16.9545405
+        },
+        {
+          "lat": 52.4113291,
+          "lon": 16.9545588
+        },
+        {
+          "lat": 52.4113526,
+          "lon": 16.9542972
+        },
+        {
+          "lat": 52.411283,
+          "lon": 16.9542806
+        },
+        {
+          "lat": 52.4112885,
+          "lon": 16.954204
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:city:simc": "0969400",
+        "addr:country": "PL",
+        "addr:housenumber": "5",
+        "addr:postcode": "61-123",
+        "addr:street": "Rynek Śródecki",
+        "addr:street:sym_ul": "22424",
+        "amenity": "place_of_worship",
+        "building": "church",
+        "church:id": "17334",
+        "church:type": "auxiliary",
+        "deanery": "Dekanat Poznań – Nowe Miasto",
+        "denomination": "roman_catholic",
+        "diocese": "Archidiecezja poznańska",
+        "heritage": "2",
+        "heritage:operator": "nid",
+        "historic": "church",
+        "image": "https://photos.app.goo.gl/FCgXRezG63ejjJSX9",
+        "name": "Kościół pw. Świętej Małgorzaty Panny Męczennicy",
+        "nid:inscription_date": "1930-02-14",
+        "nid:website": "https://zabytek.pl/pl/obiekty/zabytek?inspire_id=PL.1.9.ZIPOZ.NID_N_30_BK.165650&rejestr=rejestr-zabytkow",
+        "parish": "Parafia archikatedralna Świętych Apostołów Piotra i Pawła w Poznaniu",
+        "parish:wikidata": "Q11807390",
+        "parish:wikipedia": "pl:Parafia Świętych Apostołów Piotra i Pawła w Poznaniu",
+        "ref:inspire": "PL.1.9.ZIPOZ.NID_N_30_BK.165650",
+        "ref:nid": "A-168",
+        "religion": "christian",
+        "service_times": "Su 09:00,11:00; Mo-Sa 08:30,18:00",
+        "url": "https://polska-org.pl/7977963,Poznan,Kosciol_sw_Malgorzaty.html",
+        "url:0": "https://fotopolska.eu/55272,obiekt.html?map_z=19",
+        "wikidata": "Q11747183",
+        "wikimedia_commons": "File:Kościół_św_Małgorzaty_Poznań_RB1.JPG",
+        "wikipedia": "pl:Kościół św. Małgorzaty w Poznaniu"
+      }
+    },
+    {
+      "type": "way",
+      "id": 104784424,
+      "bounds": {
+        "minlat": 52.4093085,
+        "minlon": 16.9586132,
+        "maxlat": 52.4095726,
+        "maxlon": 16.959046
+      },
+      "geometry": [
+        {
+          "lat": 52.4095118,
+          "lon": 16.9588916
+        },
+        {
+          "lat": 52.4095082,
+          "lon": 16.958888
+        },
+        {
+          "lat": 52.4095272,
+          "lon": 16.9588414
+        },
+        {
+          "lat": 52.4095418,
+          "lon": 16.9588532
+        },
+        {
+          "lat": 52.4095478,
+          "lon": 16.9588347
+        },
+        {
+          "lat": 52.409538,
+          "lon": 16.9588264
+        },
+        {
+          "lat": 52.4095403,
+          "lon": 16.9588209
+        },
+        {
+          "lat": 52.4095378,
+          "lon": 16.9588155
+        },
+        {
+          "lat": 52.4095501,
+          "lon": 16.9587852
+        },
+        {
+          "lat": 52.4095549,
+          "lon": 16.9587856
+        },
+        {
+          "lat": 52.4095576,
+          "lon": 16.9587795
+        },
+        {
+          "lat": 52.4095726,
+          "lon": 16.9587683
+        },
+        {
+          "lat": 52.4095678,
+          "lon": 16.9587507
+        },
+        {
+          "lat": 52.4095531,
+          "lon": 16.9587613
+        },
+        {
+          "lat": 52.4095255,
+          "lon": 16.9587264
+        },
+        {
+          "lat": 52.4095314,
+          "lon": 16.9587146
+        },
+        {
+          "lat": 52.4095213,
+          "lon": 16.9586988
+        },
+        {
+          "lat": 52.4095098,
+          "lon": 16.9587209
+        },
+        {
+          "lat": 52.4094856,
+          "lon": 16.9586941
+        },
+        {
+          "lat": 52.4094835,
+          "lon": 16.9586992
+        },
+        {
+          "lat": 52.4094767,
+          "lon": 16.9586919
+        },
+        {
+          "lat": 52.4094702,
+          "lon": 16.9586848
+        },
+        {
+          "lat": 52.4094723,
+          "lon": 16.9586795
+        },
+        {
+          "lat": 52.4094491,
+          "lon": 16.9586538
+        },
+        {
+          "lat": 52.4094485,
+          "lon": 16.9586132
+        },
+        {
+          "lat": 52.4094326,
+          "lon": 16.9586146
+        },
+        {
+          "lat": 52.4094341,
+          "lon": 16.9586575
+        },
+        {
+          "lat": 52.4094297,
+          "lon": 16.9586694
+        },
+        {
+          "lat": 52.409417,
+          "lon": 16.9586583
+        },
+        {
+          "lat": 52.4094115,
+          "lon": 16.9586738
+        },
+        {
+          "lat": 52.4094241,
+          "lon": 16.9586857
+        },
+        {
+          "lat": 52.4094085,
+          "lon": 16.9587273
+        },
+        {
+          "lat": 52.4094006,
+          "lon": 16.9587199
+        },
+        {
+          "lat": 52.4094,
+          "lon": 16.9587209
+        },
+        {
+          "lat": 52.4093558,
+          "lon": 16.9586794
+        },
+        {
+          "lat": 52.4093566,
+          "lon": 16.9586775
+        },
+        {
+          "lat": 52.409349,
+          "lon": 16.9586703
+        },
+        {
+          "lat": 52.409348,
+          "lon": 16.9586727
+        },
+        {
+          "lat": 52.4093412,
+          "lon": 16.9586764
+        },
+        {
+          "lat": 52.4093397,
+          "lon": 16.9586749
+        },
+        {
+          "lat": 52.4093351,
+          "lon": 16.9586871
+        },
+        {
+          "lat": 52.4093364,
+          "lon": 16.9586885
+        },
+        {
+          "lat": 52.4093143,
+          "lon": 16.9587481
+        },
+        {
+          "lat": 52.4093129,
+          "lon": 16.9587469
+        },
+        {
+          "lat": 52.4093085,
+          "lon": 16.9587591
+        },
+        {
+          "lat": 52.4093099,
+          "lon": 16.9587606
+        },
+        {
+          "lat": 52.4093117,
+          "lon": 16.9587724
+        },
+        {
+          "lat": 52.409311,
+          "lon": 16.9587748
+        },
+        {
+          "lat": 52.4093185,
+          "lon": 16.9587819
+        },
+        {
+          "lat": 52.4093192,
+          "lon": 16.95878
+        },
+        {
+          "lat": 52.4093628,
+          "lon": 16.9588219
+        },
+        {
+          "lat": 52.4093624,
+          "lon": 16.9588233
+        },
+        {
+          "lat": 52.4093704,
+          "lon": 16.9588309
+        },
+        {
+          "lat": 52.4093661,
+          "lon": 16.958842
+        },
+        {
+          "lat": 52.4093724,
+          "lon": 16.9588481
+        },
+        {
+          "lat": 52.4093405,
+          "lon": 16.9589329
+        },
+        {
+          "lat": 52.4094137,
+          "lon": 16.9590191
+        },
+        {
+          "lat": 52.4094215,
+          "lon": 16.9590282
+        },
+        {
+          "lat": 52.4094366,
+          "lon": 16.959046
+        },
+        {
+          "lat": 52.4094774,
+          "lon": 16.9589515
+        },
+        {
+          "lat": 52.4094853,
+          "lon": 16.9589606
+        },
+        {
+          "lat": 52.4094898,
+          "lon": 16.9589498
+        },
+        {
+          "lat": 52.4094855,
+          "lon": 16.9589447
+        },
+        {
+          "lat": 52.4095041,
+          "lon": 16.9588985
+        },
+        {
+          "lat": 52.4095076,
+          "lon": 16.9589021
+        },
+        {
+          "lat": 52.4095118,
+          "lon": 16.9588916
+        }
+      ],
+      "tags": {
+        "addr:city": "Poznań",
+        "addr:city:simc": "0969400",
+        "addr:country": "PL",
+        "addr:housenumber": "1a",
+        "addr:postcode": "61-113",
+        "addr:street": "Świętojańska",
+        "addr:street:sym_ul": "22548",
+        "amenity": "place_of_worship",
+        "building": "church",
+        "building:material": "brick",
+        "church:id": "14941",
+        "church:type": "parish",
+        "deanery": "Dekanat Poznań – Nowe Miasto",
+        "denomination": "roman_catholic",
+        "diocese": "Archidiecezja poznańska",
+        "email": "janjerozolimski@archpoznan.pl",
+        "facebook": "https://www.facebook.com/janjerozolimski",
+        "heritage": "2",
+        "heritage:operator": "nid",
+        "historic": "church",
+        "name": "Kościół pw. Świętego Jana Jerozolimskiego za Murami",
+        "parish": "Parafia św. Jana Jerozolimskiego za Murami w Poznaniu",
+        "parish:wikidata": "Q11808876",
+        "parish:wikipedia": "pl:Parafia św. Jana Jerozolimskiego za Murami w Poznaniu",
+        "phone": "+48 61 877 17 17",
+        "ref:ckkp": "WP00297",
+        "ref:nid": "422/Wlkp/A",
+        "religion": "christian",
+        "service_times": "Su 07:30,09:00,10:30,12:00,15:00,17:00; Mo-Sa 07:30,18:30",
+        "source:addr": "gugik.gov.pl",
+        "website": "https://www.janjerozolimski.archpoznan.pl/",
+        "wheelchair": "yes",
+        "wikidata": "Q5117246",
+        "wikimedia_commons": "File:Kościół_św._Jana_Jerozolimskiego_za_murami_w_Poznaniu_2014.jpg",
+        "wikipedia": "pl:Kościół św. Jana Jerozolimskiego za murami w Poznaniu"
+      }
     }
   ]
 }

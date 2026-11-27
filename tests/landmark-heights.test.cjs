@@ -2339,7 +2339,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51670, 'exact city-wide generic collider count (51,702 -> 51,670: 32 removed on Alfa, 0 reshaped)');
+  assert.equal(city.colliders.length, 51668, 'exact city-wide generic collider count (51,670 -> 51,668: 2 removed inside Kościół św. Małgorzaty on block 528, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -2925,4 +2925,326 @@ test('Domy Towarowe Alfa: 55.6 m LiDAR height, all five 12-storey towers, walkab
   assert.equal(fp768.length, 194, 'Block 768 keeps all 194 baseline footprints');
   assert.equal(createHash('sha256').update(JSON.stringify(fp768)).digest('hex').slice(0, 16), '301d629d5596ff8e',
     'Block 768 footprints are byte-identical to c785974 baseline');
+});
+
+function collectTriangles(lm, world) {
+  const invRoot = lm.matrixWorld.clone().invert();
+  const tris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const m = world ? n.matrixWorld : new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vs = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < pos.count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        vs[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(m);
+      }
+      tris.push({ a: vs[0].clone(), b: vs[1].clone(), c: vs[2].clone(), mat: n.material });
+    }
+  });
+  return tris;
+}
+
+function rayHits(tris, orig, dir) {
+  const hits = [];
+  for (const tri of tris) {
+    const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+    const p = dir.clone().cross(e2);
+    const det = e1.dot(p);
+    if (det < 1e-8) continue;
+    const inv = 1 / det;
+    const s0 = orig.clone().sub(tri.a);
+    const u = s0.dot(p) * inv;
+    if (u < -1e-6 || u > 1 + 1e-6) continue;
+    const q = s0.cross(e1);
+    const v = dir.dot(q) * inv;
+    if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+    const t = e2.dot(q) * inv;
+    if (t > 1e-5) hits.push({ t, mat: tri.mat });
+  }
+  hits.sort((a, b) => a.t - b.t);
+  return hits;
+}
+
+function makeBuildingContactFn() {
+  const ctrlSrc = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const bcStart = ctrlSrc.indexOf('function buildingContact(');
+  const bcEnd = ctrlSrc.indexOf('\n}\n', bcStart) + 2;
+  assert.ok(bcStart > 0 && bcEnd > bcStart, 'Slice buildingContact from js/controllers.js');
+  const fn = require('node:vm').runInNewContext(`(${ctrlSrc.slice(bcStart, bcEnd)})`, { Math });
+  return (x, z, radius, y, height, colls) => colls.some((c) => fn(c, x, y, z, { radius, extX: radius, extZ: radius, bottom: 0, top: height }));
+}
+const buildingContact = makeBuildingContactFn();
+
+test('Kościół św. Małgorzaty (Śródka): 21.6 m LiDAR height, stepped west gable, squat west tower, chapels, unique surfaces, closed joints, and tight OBB colliders', () => {
+  const s = LANDMARK_SITES['Kościół św. Małgorzaty'];
+  assert.ok(s, 'Kościół św. Małgorzaty site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 21.6) < 0.05, `site height ${s.h} should be 21.6 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'kosciolswmalgorzaty');
+  assert.ok(pin, 'Kościół św. Małgorzaty map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Kościół św. Małgorzaty');
+  assert.equal(pin.short, 'Św. Małgorzata');
+  assert.equal(pin.district, 'Śródka');
+
+  const histSrc = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const hist = loadModule(histSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  hist.buildHistoricLandmarks({ group, colliders, M });
+  const root = findBySite(group, 'Kościół św. Małgorzaty');
+  assert.ok(root, 'Kościół św. Małgorzaty root group fitted onto site');
+  root.updateMatrixWorld(true);
+
+  assert.ok(Math.abs(root.scale.x - 1) < 1e-3 && Math.abs(root.scale.y - 1) < 1e-3 && Math.abs(root.scale.z - 1) < 1e-3,
+    `expected scale 1.000, got (${root.scale.x.toFixed(4)}, ${root.scale.y.toFixed(4)}, ${root.scale.z.toFixed(4)})`);
+  assert.ok(Math.hypot(root.position.x - s.x, root.position.z - s.z) < 0.05, 'root placed at exact site origin');
+  for (const child of root.children) {
+    assert.ok(Math.abs(child.rotation.x) < 1e-6 && Math.abs(child.rotation.y) < 1e-6 && Math.abs(child.rotation.z) < 1e-6,
+      'zero inner rotation on every merged mesh');
+    assert.ok(Math.abs(child.position.x) < 1e-6 && Math.abs(child.position.y) < 1e-6 && Math.abs(child.position.z) < 1e-6,
+      'zero inner offset on every merged mesh');
+    assert.notEqual(child.material, M.steel, 'zero M.steel mirror meshes in Kościół św. Małgorzaty');
+  }
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const localTris = collectTriangles(root, false);
+  const worldTris = collectTriangles(root, true);
+  const siteColls = colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 35);
+  assert.ok(siteColls.length >= 35, `expected >= 35 OBB colliders, got ${siteColls.length}`);
+
+  // Downward unique-surface probes (zero coplanar z-fighting)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [-10.32, 1.49, 21.55, 21.65, M.darkMetal, 'Stepped west gable iron cross (summit)'],
+    [-10.30, 1.85, 20.95, 21.05, M.brick, 'Stepped west gable apex masonry'],
+    [-10.30, -2.10, 15.95, 16.05, M.brick, 'Stepped west gable tier 3 step'],
+    [-13.00, 1.65, 12.60, 12.85, M.tileRed, 'West belfry tower hipped roof'],
+    [1.00, 1.75, 19.35, 19.75, M.tileRed, 'Main nave roof near ridge'],
+    [1.00, 4.50, 15.30, 15.70, M.tileRed, 'Main nave south roof slope'],
+    [14.20, 1.65, 14.50, 16.60, M.tileRed, 'East polygonal apse hip roof'],
+    [14.207, 2.599, 15.00, 16.40, M.tileRed, 'East apse SE/E mitered hip seam'],
+    [14.471, 0.041, 15.00, 16.40, M.tileRed, 'East apse E/NE mitered hip seam'],
+    [0.65, 9.90, 11.20, 11.70, M.tileRed, 'South chapel (Filip Neri) roof'],
+    [-0.20, -8.50, 11.35, 11.90, M.tileRed, 'North chapel (Barbara) roof'],
+    [8.50, -9.80, 8.20, 9.10, M.tileRed, 'North sacristy broken roof slope'],
+    [-12.80, 6.40, 4.60, 5.20, M.tileRed, 'South lean-to porch roof']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 26, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 26 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Grazing joint probes: sealed eaves, tower-to-gable, chapels-to-nave, apse hip
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.45) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(-7.0, 22.0, 4.0), toWorld(-7.0, 7.50, 11.20), 'Nave south eave joint');
+  assertJointClosed(toWorld(-24.0, 1.5, 6.0), toWorld(-15.20, 1.5, 11.60), 'West tower eave joint');
+  assertJointClosed(toWorld(-3.0, 12.0, 16.0), toWorld(-10.00, 1.5, 19.80), 'Stepped west gable to nave ridge joint');
+  assertJointClosed(toWorld(26.0, 1.5, 4.0), toWorld(15.95, 1.5, 11.20), 'Polygonal east apse eave joint');
+  assertJointClosed(toWorld(0.45, 22.0, 4.0), toWorld(0.45, 12.30, 7.50), 'South chapel eave joint');
+
+  // Both-sides gameplay buildingContact probes (0.48 m circle, 1.9 m walker height)
+  const checkWallSide = (uIn, wIn, uOut, wOut, y, label) => {
+    const pIn = toWorld(uIn, wIn, y), pOut = toWorld(uOut, wOut, y);
+    assert.equal(buildingContact(pIn.x, pIn.z, 0.48, y, 1.9, siteColls), true, `${label}: inside must be BLOCKED`);
+    assert.equal(buildingContact(pOut.x, pOut.z, 0.48, y, 1.9, siteColls), false, `${label}: just outside must be FREE`);
+  };
+  checkWallSide(-14.76, 1.50, -15.72, 1.50, 0, 'West tower entrance face');
+  checkWallSide(-7.00, 7.06, -7.00, 8.02, 0, 'Nave south flank (west of chapel)');
+  checkWallSide(0.45, 11.86, 0.45, 12.82, 0, 'South chapel south wall');
+  checkWallSide(-0.40, -11.96, -0.40, -12.92, 0, 'North chapel north wall');
+  checkWallSide(8.50, -11.96, 8.50, -12.92, 0, 'North sacristy north wall');
+  checkWallSide(15.79, 1.50, 16.75, 1.50, 0, 'Polygonal east apse face');
+  // Reviewer Finding 4 probes: pavement outside sloped SE apse wall FREE; angled apse corner buttress BLOCKED; north chapel upper gable band BLOCKED
+  const pSePave = toWorld(15.25, 6.10, 0);
+  assert.equal(buildingContact(pSePave.x, pSePave.z, 0.48, 0, 1.9, siteColls), false, 'Pavement outside sloped SE apse wall must be FREE');
+  const pApseBut = toWorld(17.00, 3.85, 0);
+  assert.equal(buildingContact(pApseBut.x, pApseBut.z, 0.48, 0, 1.9, siteColls), true, 'Angled east apse corner buttress must be BLOCKED');
+  const pNcGable = toWorld(-0.40, -12.22, 11.95);
+  assert.equal(buildingContact(pNcGable.x, pNcGable.z, 0.48, 11.95, 1.9, siteColls), true, 'North chapel upper gable band (11.80..12.20 m) must be BLOCKED');
+  // Air above lower south lean-to porch (3.60..6.20 m) is FREE at y = 7.0 m
+  const pAir = toWorld(-12.80, 7.20, 7.0);
+  assert.equal(buildingContact(pAir.x, pAir.z, 0.48, 7.0, 1.9, siteColls), false, 'Air above south lean-to porch must be FREE');
+
+  // OSM tree wall clearance check
+  const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
+  const nearOsm = cityConfig.OSM_TREES.filter((t) => Math.hypot(t.x - s.x, t.z - s.z) <= 50);
+  assert.equal(nearOsm.length, 8, '8 OSM trees within 50 m of Kościół św. Małgorzaty');
+  for (const t of nearOsm) {
+    assert.equal(isClearOfWalls(t.x, t.z, 0.85, t.species >= 0 ? t.species : 0, 1.2), true,
+      `OSM tree (${t.x}, ${t.z}) stays clear of Kościół św. Małgorzaty`);
+  }
+  assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Kościół św. Małgorzaty footprint is rejected');
+});
+
+test('Kościół św. Jana Jerozolimskiego (Komandoria): 18.2 m LiDAR height, NW tower spire, Baroque dome, unique surfaces, closed joints, and neighbour preservation', () => {
+  const s = LANDMARK_SITES['Kościół św. Jana Jerozolimskiego'];
+  assert.ok(s, 'Kościół św. Jana Jerozolimskiego site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 18.2) < 0.05, `site height ${s.h} should be 18.2 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'kosciolswjanajerozolimskiego');
+  assert.ok(pin, 'Kościół św. Jana Jerozolimskiego map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Kościół św. Jana Jerozolimskiego');
+  assert.equal(pin.short, 'Komandoria');
+  assert.equal(pin.district, 'Komandoria');
+
+  const histSrc = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const hist = loadModule(histSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  hist.buildHistoricLandmarks({ group, colliders, M });
+  const root = findBySite(group, 'Kościół św. Jana Jerozolimskiego');
+  assert.ok(root, 'Kościół św. Jana Jerozolimskiego root group fitted onto site');
+  root.updateMatrixWorld(true);
+
+  assert.ok(Math.abs(root.scale.x - 1) < 1e-3 && Math.abs(root.scale.y - 1) < 1e-3 && Math.abs(root.scale.z - 1) < 1e-3,
+    `expected scale 1.000, got (${root.scale.x.toFixed(4)}, ${root.scale.y.toFixed(4)}, ${root.scale.z.toFixed(4)})`);
+  assert.ok(Math.hypot(root.position.x - s.x, root.position.z - s.z) < 0.05, 'root placed at exact site origin');
+  for (const child of root.children) {
+    assert.ok(Math.abs(child.rotation.x) < 1e-6 && Math.abs(child.rotation.y) < 1e-6 && Math.abs(child.rotation.z) < 1e-6,
+      'zero inner rotation on every merged mesh');
+    assert.ok(Math.abs(child.position.x) < 1e-6 && Math.abs(child.position.y) < 1e-6 && Math.abs(child.position.z) < 1e-6,
+      'zero inner offset on every merged mesh');
+    assert.notEqual(child.material, M.steel, 'zero M.steel mirror meshes in Kościół św. Jana Jerozolimskiego');
+  }
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const localTris = collectTriangles(root, false);
+  const worldTris = collectTriangles(root, true);
+  const siteColls = colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 35);
+  assert.ok(siteColls.length >= 25, `expected >= 25 OBB colliders, got ${siteColls.length}`);
+
+  // Downward unique-surface probes (zero coplanar z-fighting)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [4.30, -0.70, 18.15, 18.25, M.plasterCream, 'Dividing gable bell-cote cap (summit)'],
+    [-2.00, -0.25, 16.10, 16.55, M.tileRed, 'Main nave roof near ridge'],
+    [-2.00, -7.50, 9.20, 9.90, M.tileRed, 'Continuous sweeping north aisle roof'],
+    [8.00, -0.75, 14.40, 14.95, M.tileRed, 'East chancel roof near ridge'],
+    [8.00, -7.50, 7.80, 8.60, M.tileRed, 'North sacristy sweeping roof'],
+    [-7.87, -7.82, 17.95, 18.05, M.darkMetal, 'NW tower finial'],
+    [-7.88, -9.80, 10.70, 11.90, M.tileRed, 'NW tower flared pyramidal spire'],
+    [1.31, 8.53, 16.15, 16.25, M.darkMetal, 'South Baroque chapel lantern cross'],
+    [1.30, 11.40, 10.60, 11.90, M.slate, 'South Baroque chapel dark-slate dome'],
+    [-2.68, 12.33, 8.95, 9.05, M.slate, 'South Baroque chapel closed NW/SW corner deck']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 24, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 24 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Grazing joint probes: sealed eaves, west gable, NW tower spire, Baroque dome, north aisle
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.45) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(-22.0, -0.5, 4.0), toWorld(-10.15, -0.5, 9.50), 'West brick facade gable base');
+  assertJointClosed(toWorld(-18.0, -18.0, 6.0), toWorld(-10.95, -7.83, 9.80), 'NW tower spire eave joint');
+  assertJointClosed(toWorld(-20.0, -5.0, 10.5), toWorld(-4.80, -4.50, 11.20), 'NW tower to nave roof sealed cheek joint');
+  assertJointClosed(toWorld(1.3, 22.0, 5.0), toWorld(1.30, 12.40, 9.00), 'South Baroque chapel dome eave joint');
+  assertJointClosed(toWorld(0.0, -22.0, 3.0), toWorld(0.0, -10.85, 6.00), 'North aisle sweeping roof eave joint');
+  assertJointClosed(toWorld(8.0, -22.0, 2.5), toWorld(8.0, -10.80, 4.50), 'North sacristy roof eave joint');
+
+  // Reviewer Finding 2 & 3 probes: east low sacristy gable closed at (25, 5, -7.5) hitting u = 12.40;
+  // unique single east-facing hit at chancel/gable boundary (-4.388, 7.019) and dividing-gable/bell-cote (-0.427, 16.481)
+  const westDir = new THREE.Vector3(-1, 0, 0);
+  const lowEastHits = rayHits(localTris, new THREE.Vector3(25, 5.0, -7.5), westDir);
+  assert.ok(lowEastHits.length > 0 && Math.abs((25 - lowEastHits[0].t) - 12.40) < 0.05,
+    `East sacristy gable must seal (25, 5, -7.5) at u = 12.40 (hit u = ${lowEastHits.length ? (25 - lowEastHits[0].t).toFixed(3) : 'none'})`);
+  for (const [w, y, expectedU, label] of [
+    [-4.388, 7.019, 12.40, 'East chancel wall/gable boundary'],
+    [-0.427, 16.481, 4.55, 'Dividing gable / bell-cote pier boundary']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(20, y, w), westDir);
+    assert.ok(hits.length > 0, `${label}: east-facing ray must hit`);
+    assert.ok(Math.abs((20 - hits[0].t) - expectedU) < 0.05, `${label}: hit u = ${(20 - hits[0].t).toFixed(3)} vs ${expectedU}`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: duplicate coplanar east face (${((hits[1].t - hits[0].t) * 1000).toFixed(2)} mm)`);
+    }
+  }
+
+  // Both-sides gameplay buildingContact probes (0.48 m circle, 1.9 m walker height)
+  const checkWallSide = (uIn, wIn, uOut, wOut, y, label) => {
+    const pIn = toWorld(uIn, wIn, y), pOut = toWorld(uOut, wOut, y);
+    assert.equal(buildingContact(pIn.x, pIn.z, 0.48, y, 1.9, siteColls), true, `${label}: inside must be BLOCKED`);
+    assert.equal(buildingContact(pOut.x, pOut.z, 0.48, y, 1.9, siteColls), false, `${label}: just outside must be FREE`);
+  };
+  checkWallSide(-9.71, -0.50, -10.67, -0.50, 0, 'West brick portal facade');
+  checkWallSide(-7.88, -10.71, -7.88, -11.67, 0, 'NW tower north wall');
+  checkWallSide(1.30, 11.96, 1.30, 12.92, 0, 'South Baroque chapel south wall');
+  checkWallSide(11.96, -1.00, 12.92, -1.00, 0, 'East chancel gable wall');
+  checkWallSide(8.00, -10.36, 8.00, -11.32, 0, 'North sacristy north wall');
+  // Reviewer Finding 5 probes: north-aisle buttresses BLOCKED; south nave buttress lower step BLOCKED at y = 0 & FREE above weathering
+  for (const bu of [-0.45, 3.85]) {
+    const pNb = toWorld(bu, -11.76, 0);
+    assert.equal(buildingContact(pNb.x, pNb.z, 0.48, 0, 1.9, siteColls), true, `North-aisle buttress at u = ${bu} must be BLOCKED`);
+  }
+  const pSbLo = toWorld(-7.10, 6.15, 0), pSbAir = toWorld(-7.10, 6.15, 5.0);
+  assert.equal(buildingContact(pSbLo.x, pSbLo.z, 0.48, 0, 1.9, siteColls), true, 'South nave buttress lower step must be BLOCKED at y = 0');
+  assert.equal(buildingContact(pSbAir.x, pSbAir.z, 0.48, 5.0, 1.9, siteColls), false, 'Air above south nave buttress lower step must be FREE at y = 5.0 m');
+  // Air above north sacristy low eave (4.50 m) is FREE at y = 7.5 m
+  const pAir = toWorld(8.00, -10.20, 7.5);
+  assert.equal(buildingContact(pAir.x, pAir.z, 0.48, 7.5, 1.9, siteColls), false, 'Air above north sacristy low eave must be FREE');
+
+  // Post-subdivision reserve preservation on block 612 (byte-identical to 489f935 baseline)
+  const { createHash } = require('node:crypto');
+  const inert = () => {
+    const fn = function () {};
+    const proxy = new Proxy(fn, {
+      get(_t, key) {
+        if (key === Symbol.toPrimitive) return () => 0;
+        if (key === Symbol.iterator || key === 'then') return undefined;
+        return proxy;
+      },
+      set: () => true, apply: () => proxy, construct: () => proxy
+    });
+    return proxy;
+  };
+  const stub = inert();
+  const { GEO } = require('../js/geodata.js');
+  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
+  const { buildCityBlocks } = loadModule(bldSrc, {
+    imports: {
+      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
+      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
+      './city-config.js': cityConfig, './geodata.js': { GEO },
+      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
+    },
+    globals: {
+      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
+      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
+    },
+    filename: 'buildings.js'
+  });
+  const city = buildCityBlocks(stub);
+  const fp612 = city.footprintsByBlock.get(612) || [];
+  assert.equal(fp612.length, 240, 'Block 612 retains all 240 baseline footprints');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp612)).digest('hex').slice(0, 16), '7e45008a0edd8602',
+    'Block 612 footprints are byte-identical to 489f935 baseline');
 });

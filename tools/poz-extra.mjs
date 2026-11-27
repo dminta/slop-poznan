@@ -240,6 +240,8 @@ const LANDMARK_ELEMENTS = {
   'Hala Arena': ['way/279682863'],
   'Palmiarnia': ['way/35270118'],
   'Alfa': ['way/751066249', 'way/751066248', 'way/129761676', 'way/751066250', 'way/751066251'],
+  'Kościół św. Małgorzaty': ['way/129450547'],
+  'Kościół św. Jana Jerozolimskiego': ['way/104784424'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -282,7 +284,11 @@ const LANDMARK_H = {
   // Palmiarnia Poznańska (ul. Jana Matejki 18, Park Wilsona): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-1) central palm hall ridge 18.7 m (18.89 m pointwise, 18.65 m vs ±20 m summit NMT median), flanking tall pavilions 14.8–15.0 m, connectors 8.3–11.4 m, end pavilions 8.4–8.9 m, north wing 6.15 m, entrance vestibule 4.15 m
   'Palmiarnia': 18.7,
   // Domy Towarowe Alfa (ul. Święty Marcin 40–72, five 12-storey slabs + 2-storey commercial podium): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-2) tower roofs 41.6–42.8 m, penthouses 44.6–46.2 m, podium 9.1–10.2 m, Tower 2 (58/64) telecom mast summit 55.60 m (55.72 m vs ±20 m summit NMT median)
-  'Alfa': 55.6
+  'Alfa': 55.6,
+  // Kościół św. Małgorzaty (Rynek Śródecki 5, Śródka): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) nave eaves 11.2 m, ridge 19.8 m, west tower 11.6/12.8 m, S/N chapels 7.5/12.2 m, stepped west gable 21.0 m + cross summit 21.6 m (21.39 m pointwise, 21.68 m vs ±20 m site NMT median)
+  'Kościół św. Małgorzaty': 21.6,
+  // Kościół św. Jana Jerozolimskiego za Murami (ul. Świętojańska 1a, Komandoria): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) nave eaves 9.5 m / N aisle 6.0 m / ridge 16.6 m, chancel 15.0 m / N sacristy 4.5 m, NW tower eaves 9.8 m / spire 16.6 m + finial 18.0 m, S Baroque dome 13.5 m / lantern 16.2 m, dividing gable bell-cote summit 18.2 m (18.07 m pointwise, 18.22 m vs ±20 m site NMT median)
+  'Kościół św. Jana Jerozolimskiego': 18.2
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights
