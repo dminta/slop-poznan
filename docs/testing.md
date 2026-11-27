@@ -43,6 +43,10 @@ are recorded in `.agent-task/REPORT.md`; headless tests do not verify appearance
 
 No test runs a browser, WebGPU, TSL shader compilation or a screenshot comparison. Tests that touch shader or scene code (`facade-projection`, `vehicle-lights`) re-implement or stub the TSL nodes and check only the math. Any change to geometry, materials, TSL nodes, lighting, post-processing or culling has to be checked by hand: serve the app and look in a WebGPU browser. `WebGPURenderer` falls back to WebGL2 when WebGPU is unavailable, and `js/main.js` branches on `renderer.backend.isWebGPUBackend` (for example for instanced attributes). If you touch that kind of code, check the fallback too. Watch the browser console, because shader and node errors show up only there.
 
+Do not commit browser-check screenshots. Keep them in the untracked `.agent-task/` scratch for review and approval; the
+observation record in `docs/observations/` describes in words what each view (backend, quality, camera, time of day)
+showed. Since 2026-11-27 the landmark records keep only these descriptions; their screenshots were removed from history.
+
 The [worker boundary study](observations/perf-workers-2026-11-12.md) stopped at Stage 1: no production worker,
 fallback switch or new module exists, so no test markers or module-preload counts change. Its scratch harnesses
 rebuild the browser boot profiler, measure builder call trees and payload sizes, and compare a canonical tram layout;
