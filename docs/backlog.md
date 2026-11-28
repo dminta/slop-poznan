@@ -325,6 +325,12 @@ share are not thinned; [central-density record](observations/central-density-202
      demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish. Its night
      glazing glows a uniform heavy orange; tone it down after a browser check
      ([record](observations/palmiarnia-2026-11-27.md)).
+     Termy Maltańskie follow-ups: the modelled entrance forecourt is not joined to any park path or road, and block 612's
+     generic layout puts suburban villas right beside the entrance stairs and slides; connect the forecourt to the mapped
+     paths and keep generic houses off the Termy surroundings ([record](observations/termy-maltanskie-2026-11-28.md)).
+     Reserve list: the post-subdivision `commitLandmarkReserves` in `js/buildings.js` is a hand-kept list of landmark
+     names next to `LANDMARK_RESERVE`; derive it from one table before adding the next landmark, so a new landmark cannot
+     be reserved in one list and forgotten in the other.
   2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
      each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
      1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets
