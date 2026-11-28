@@ -405,6 +405,41 @@ function buildCityBlocks(scene) {
   let srcTarget = 0; // the block's real built area (m², steerProfile's T × BLOCKS[i].area)
   let srcObjectArea = 0; // mapped objects committed before the generic pieces (their area was removed from the lots)
   let srcPieceBudget = 0; // the current piece's share of the unspent target (m²)
+  // The single landmark reserve table: every modelled landmark that keeps its block's generic lots clear is listed
+  // once, with the mechanism it uses:
+  //   'lot'    – cut the landmark outline (plus RESERVE_MARGIN, 3 m) out of the block's lot raster before subdivision
+  //              (LANDMARK_RESERVE below). The eleven 2026-11-06 historic models and the early landmarks use this; cutting
+  //              the raster can trim a neighbouring frontage lot on the same frame.
+  //   'commit' – leave the lot raster alone and suppress only the individual generic buildings whose footprints overlap
+  //              the landmark ring after subdivision (commitLandmarkReserves), so untouched neighbouring lots stay
+  //              byte-identical. Every landmark added since Pałac Arcybiskupi uses this: use 'commit' for new landmarks.
+  const LANDMARK_RESERVE_MODES = [
+    ['Ratusz', 'lot'], ['Wieża Wójtowska', 'lot'], ['Domki Budnicze', 'lot'],
+    ['Waga Miejska', 'lot'], ['Odwach', 'lot'], ['Wielkopolskie Muzeum Wojskowe', 'lot'],
+    ['Galeria Miejska Arsenał', 'lot'],
+    ['Fara', 'lot'], ['Zamek Królewski', 'lot'], ['Katedra', 'lot'], ['Brama Poznania', 'lot'],
+    ['Zamek Cesarski', 'lot'], ['Bałtyk', 'lot'], ['Okrąglak', 'lot'], ['Collegium Minus', 'lot'],
+    ['Teatr Wielki', 'lot'], ['Pomnik Czerwca 1956', 'lot'], ['Poznań Główny', 'lot'],
+    ['Stary Dworzec', 'lot'], ['Avenida', 'lot'], ['Stary Browar', 'lot'], ['Iglica', 'lot'],
+    ['Collegium Altum', 'lot'], ['Collegium Novum', 'lot'], ['Andersia', 'lot'],
+    ['Poznań Financial Centre', 'lot'], ['Novotel', 'lot'], ['AND2', 'lot'], ['Nowy Rynek', 'lot'],
+    ['Delta', 'lot'],
+    ['Biblioteka Raczyńskich', 'lot'], ['Pałac Działyńskich', 'lot'], ['Hotel Bazar', 'lot'],
+    ['Muzeum Narodowe', 'lot'], ['Teatr Polski', 'lot'],
+    ['Collegium Maius', 'lot'], ['Kościół Bernardynów', 'lot'], ['Kościół Franciszkanów', 'lot'],
+    ['Kościół Najświętszej Marii Panny', 'lot'],
+    ['Kościół św. Wojciecha', 'lot'], ['Kościół Bożego Ciała', 'lot'],
+    ['Kościół Najświętszego Zbawiciela', 'lot'], ['Kościół św. Marcina', 'lot'],
+    ['Bazylika św. Józefa', 'lot'], ['Nowa Synagoga', 'lot'],
+    // Enea Stadion: its park block (GEO.blockFootprints[1658]) would otherwise put a generic facility hall on the bowl
+    ['Enea Stadion', 'lot'], ['Centrum Wykładowe PP', 'lot'], ['Biblioteka Techniczna PP', 'lot'],
+    ['Hala Sportowa PP', 'lot'],
+    ['Pałac Arcybiskupi', 'commit'], ['Psałteria', 'commit'], ['Hala Arena', 'commit'],
+    ['Palmiarnia', 'commit'], ['Alfa', 'commit'], ['Kościół św. Małgorzaty', 'commit'],
+    ['Kościół św. Jana Jerozolimskiego', 'commit'], ['Termy Maltańskie', 'commit'],
+    ['Kościół Wszystkich Świętych', 'commit']
+  ];
+  const landmarkReserveNames = (mode) => LANDMARK_RESERVE_MODES.filter(([, m]) => m === mode).map(([name]) => name);
   const toWorld = (x, z) => (xf
     ? [xf.px + (x - xf.px) * xf.cs + (z - xf.pz) * xf.sn, xf.pz - (x - xf.px) * xf.sn + (z - xf.pz) * xf.cs]
     : [x, z]);
@@ -1037,7 +1072,7 @@ function buildCityBlocks(scene) {
   // Post-subdivision landmark suppression (same RNG-preserving rewind as campusRings): suppresses only individual
   // generic buildings whose footprint overlaps these landmark rings without cutting pre-subdivision lot strips or
   // reshaping untouched neighbouring lots on the same frontage frame.
-  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia', 'Alfa', 'Kościół św. Małgorzaty', 'Kościół św. Jana Jerozolimskiego', 'Termy Maltańskie'].map((name) => {
+  const commitLandmarkReserves = landmarkReserveNames('commit').map((name) => {
     const t = LANDMARK_SITES[name];
     if (!t || !t.ring || t.ring.length < 6) return null;
     const pts = [];
@@ -4372,20 +4407,7 @@ function buildCityBlocks(scene) {
   // its world AABB
   // ============================================================================
   const RESERVE_MARGIN = 3;
-  const LANDMARK_RESERVE = [
-    'Ratusz', 'Wieża Wójtowska', 'Domki Budnicze',
-    'Waga Miejska', 'Odwach', 'Wielkopolskie Muzeum Wojskowe', 'Galeria Miejska Arsenał',
-    'Fara', 'Zamek Królewski', 'Katedra', 'Brama Poznania',
-    'Zamek Cesarski', 'Bałtyk', 'Okrąglak', 'Collegium Minus', 'Teatr Wielki', 'Pomnik Czerwca 1956', 'Poznań Główny',
-    'Stary Dworzec', 'Avenida', 'Stary Browar', 'Iglica', 'Collegium Altum', 'Collegium Novum', 'Andersia', 'Poznań Financial Centre',
-    'Novotel', 'AND2', 'Nowy Rynek', 'Delta',
-    'Biblioteka Raczyńskich', 'Pałac Działyńskich', 'Hotel Bazar', 'Muzeum Narodowe', 'Teatr Polski',
-    'Collegium Maius', 'Kościół Bernardynów', 'Kościół Franciszkanów', 'Kościół Najświętszej Marii Panny',
-    'Kościół św. Wojciecha', 'Kościół Bożego Ciała', 'Kościół Najświętszego Zbawiciela', 'Kościół św. Marcina',
-    'Bazylika św. Józefa', 'Nowa Synagoga',
-    // Enea Stadion: its park block (GEO.blockFootprints[1658]) would otherwise put a generic facility hall on the bowl
-    'Enea Stadion', 'Centrum Wykładowe PP', 'Biblioteka Techniczna PP', 'Hala Sportowa PP'
-  ].map((name) => {
+  const LANDMARK_RESERVE = landmarkReserveNames('lot').map((name) => {
     const t = LANDMARK_SITES[name];
     if (!t) return null;
     let pts = [];

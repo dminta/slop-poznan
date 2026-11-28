@@ -60,10 +60,11 @@ const HISTORIC_LANDMARKS = [
   { name: 'Psałteria', targetH: 21.4, id: 'psalteria', district: 'Ostrów Tumski' },
   { name: 'Palmiarnia', targetH: 18.7, id: 'palmiarnia', district: 'Łazarz' },
   { name: 'Kościół św. Małgorzaty', targetH: 21.6, id: 'kosciolswmalgorzaty', district: 'Śródka' },
-  { name: 'Kościół św. Jana Jerozolimskiego', targetH: 18.2, id: 'kosciolswjanajerozolimskiego', district: 'Komandoria' }
+  { name: 'Kościół św. Jana Jerozolimskiego', targetH: 18.2, id: 'kosciolswjanajerozolimskiego', district: 'Komandoria' },
+  { name: 'Kościół Wszystkich Świętych', targetH: 36.0, id: 'kosciolwszystkichswietych', district: 'Stare Miasto' }
 ];
 
-test('all 14 historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
+test('all historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
   for (const { name, id, district } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
     assert.ok(site, `Site '${name}' exists in LANDMARK_SITES`);
@@ -82,7 +83,7 @@ test('historic landmarks build and match documented LiDAR elevations within 0.2 
   const colliders = [];
   historic.buildHistoricLandmarks({ group, colliders, M });
 
-  assert.equal(group.children.length, 20, 'emits 20 landmark building groups');
+  assert.equal(group.children.length, 21, 'emits 21 landmark building groups');
 
   for (const { name, targetH } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
@@ -515,8 +516,8 @@ test('lit window panes carry a per-pane seed in UV (all vertices of a pane share
     }
   });
 
-  assert.equal(totalPanes, 1490, 'all 1490 modelled M.glassLit window panes are identified');
-  assert.equal(seenSeeds.size, 1490, 'every pane has a distinct seed');
+  assert.equal(totalPanes, 1530, 'all 1530 modelled M.glassLit window panes are identified');
+  assert.equal(seenSeeds.size, 1530, 'every pane has a distinct seed');
 });
 
 test('createLitWindowMaterial uses uInteriorGlow, UV per-pane hash and vertex lit probability', () => {

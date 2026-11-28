@@ -2339,7 +2339,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51649, 'exact city-wide generic collider count (51,668 -> 51,649: 19 removed inside Termy Maltańskie on block 612, 0 reshaped)');
+  assert.equal(city.colliders.length, 51642, 'exact city-wide generic collider count (51,668 -> 51,642: 19 removed inside Termy Maltańskie on block 612 and 7 inside Kościół Wszystkich Świętych on block 607, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -3492,4 +3492,224 @@ test('Termy Maltańskie: 21.6 m LiDAR height, zero inner rotation, tight OBB col
   assertJointClosed(toWorld(4.0, 82.0, 6.0), toWorld(4.0, 66.15, 9.30), 'Aquapark south panoramic eave joint');
   assertJointClosed(toWorld(118.0, -38.0, 6.0), toWorld(95.86, -38.0, 8.50), 'East entrance portal gate fascia');
   assertJointClosed(toWorld(118.0, -38.0, 3.0), toWorld(104.00, -38.0, 3.80), 'Grand staircase to broad eastern landing join');
+});
+
+test('Kościół Wszystkich Świętych (Grobla): 36.0 m LiDAR summit, hipped slate nave, west patinated-copper-helm tower, east sacristy, unique surfaces, closed joints, and stock-layout preservation', () => {
+  const s = LANDMARK_SITES['Kościół Wszystkich Świętych'];
+  assert.ok(s, 'Kościół Wszystkich Świętych site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 36.0) < 0.05, `site height ${s.h} should be 36.0 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'kosciolwszystkichswietych');
+  assert.ok(pin, 'Kościół Wszystkich Świętych map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Kościół Wszystkich Świętych');
+  assert.equal(pin.short, 'Wszyscy Święci');
+  assert.equal(pin.district, 'Stare Miasto');
+
+  const histSrc = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const hist = loadModule(histSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  hist.buildHistoricLandmarks({ group, colliders, M });
+  const root = findBySite(group, 'Kościół Wszystkich Świętych');
+  assert.ok(root, 'Kościół Wszystkich Świętych root group fitted onto site');
+  root.updateMatrixWorld(true);
+  assert.ok(Math.abs(root.scale.x - 1) < 1e-3 && Math.abs(root.scale.y - 1) < 1e-3 && Math.abs(root.scale.z - 1) < 1e-3,
+    `expected scale 1.000, got (${root.scale.x.toFixed(4)}, ${root.scale.y.toFixed(4)}, ${root.scale.z.toFixed(4)})`);
+  assert.ok(Math.hypot(root.position.x - s.x, root.position.z - s.z) < 0.05, 'root placed at exact site origin');
+  for (const child of root.children) {
+    assert.ok(Math.abs(child.rotation.x) < 1e-6 && Math.abs(child.rotation.y) < 1e-6 && Math.abs(child.rotation.z) < 1e-6,
+      'zero inner rotation on every merged mesh');
+    assert.ok(Math.abs(child.position.x) < 1e-6 && Math.abs(child.position.y) < 1e-6 && Math.abs(child.position.z) < 1e-6,
+      'zero inner offset on every merged mesh');
+    assert.notEqual(child.material, M.steel, 'zero M.steel mirror meshes in Kościół Wszystkich Świętych');
+  }
+  const box = new THREE.Box3().setFromObject(root);
+  assert.ok(Math.abs(box.max.y - 36.0) < 0.05, `summit ${box.max.y.toFixed(3)} m matches the 36.0 m cross`);
+  assert.ok(Math.abs(box.min.y) < 0.05, 'church stands on the ground');
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const localTris = collectTriangles(root, false);
+  const worldTris = collectTriangles(root, true);
+  const siteColls = colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 40);
+  assert.ok(siteColls.length >= 28, `expected >= 28 OBB colliders, got ${siteColls.length}`);
+  assert.ok(siteColls.every((c) => c.obb), 'all Kościół Wszystkich Świętych colliders are turned OBBs');
+
+  // Downward unique-surface probes (zero coplanar z-fighting)
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [-13.00, 0.55, 34.80, 34.90, M.darkMetal, 'Wrought-iron cross horizontal bar'],
+    [-12.50, 0.55, 31.0, 32.2, M.slate, 'Tower patinated-copper helm west slope'],
+    [1.00, 2.00, 22.2, 22.5, M.slate, 'Nave slate roof near the ridge'],
+    [4.00, 6.00, 19.5, 20.0, M.slate, 'Nave south-east slate slope'],
+    [12.00, 2.00, 17.8, 18.3, M.slate, 'East sacristy hipped slate roof'],
+    [-0.65, -16.00, 19.5, 20.2, M.slate, 'Nave hip roof at the north end']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 40, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 40 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Eave soffit corner seen from below: the x- and z-side soffits must meet edge-to-edge (one upward hit at 15.0).
+  const soffitUp = rayHits(localTris, new THREE.Vector3(-10.62, 10, -19.42), new THREE.Vector3(0, 1, 0));
+  assert.ok(soffitUp.length > 0 && Math.abs(10 + soffitUp[0].t - 15) < 0.02 && soffitUp[0].mat === M.slate,
+    `Eave soffit corner must hit one slate underside at 15.0 m (hit ${soffitUp.length ? (10 + soffitUp[0].t).toFixed(2) : 'none'})`);
+  if (soffitUp.length > 1) assert.ok(soffitUp[1].t - soffitUp[0].t >= 0.05, 'Eave soffit corner has a coplanar second surface');
+
+  // Grazing joint probes: sealed eaves, tower helm base and sacristy pediment/eave
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.45) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(-23.0, 10.0, 8.0), toWorld(-10.55, 10.0, 15.0), 'West nave eave joint');
+  assertJointClosed(toWorld(-13.30, 16.0, 28.0), toWorld(-13.30, 4.55, 26.0), 'Tower shaft to patinated-copper helm base joint');
+  assertJointClosed(toWorld(26.0, 0.0, 10.0), toWorld(16.30, 0.0, 15.2), 'East sacristy pediment/eave joint');
+  assertJointClosed(toWorld(0.0, 24.0, 10.0), toWorld(-0.65, 20.47, 17.55), 'South end pediment apex joint');
+
+  // REVIEW point probes for the previously open joints, aimed exactly as in REVIEW.md.
+  const inward = new THREE.Vector3(1, 0, 0);
+  const shoulderHits = rayHits(localTris, new THREE.Vector3(-22, 10, 4.90), inward);
+  assert.ok(shoulderHits.length > 0 && Math.abs(shoulderHits[0].t - 11.45) < 0.10 && shoulderHits[0].mat === M.plasterCream,
+    `Inward ray (-22, 10, 4.90) must hit the restored west-wall strip at x = -10.55 (hit ${shoulderHits.length ? (-22 + shoulderHits[0].t).toFixed(2) : 'none'})`);
+  const shoulderDown = rayHits(localTris, new THREE.Vector3(-14, 45, 5.03), downDir);
+  assert.ok(shoulderDown.length > 0 && Math.abs(45 - shoulderDown[0].t - 6.8) < 0.03 && shoulderDown[0].mat === M.plasterCream,
+    `Downward ray (-14, 45, 5.03) must hit the capped tower-base shoulder at y = 6.80 (top ${shoulderDown.length ? (45 - shoulderDown[0].t).toFixed(2) : 'none'})`);
+  const pedimentSide = rayHits(localTris, new THREE.Vector3(-7, 16, -20.37), inward);
+  assert.ok(pedimentSide.length > 0 && Math.abs(-7 + pedimentSide[0].t - (-3.09)) < 0.20 && pedimentSide[0].mat === M.plasterWhite,
+    `Lateral ray (-7, 16, -20.37) must hit the north pediment rake return near x = -3.09 (hit ${pedimentSide.length ? (-7 + pedimentSide[0].t).toFixed(2) : 'none'})`);
+
+  // Trim joins: one exposed surface per patch (no coplanar doubled plinth/cornice vs soffit). Both rays start just
+  // above the joint so a second surface at the same plane is the first pair the check sees.
+  const plinthJoin = rayHits(localTris, new THREE.Vector3(-10.61, 0.80, 5.67), downDir).filter((h) => h.mat === M.stoneGrey);
+  assert.ok(plinthJoin.length > 0 && Math.abs(0.80 - plinthJoin[0].t - 0.55) < 0.02,
+    `Plinth join downward ray must hit one stone top at 0.55 m (top ${plinthJoin.length ? (0.80 - plinthJoin[0].t).toFixed(2) : 'none'})`);
+  if (plinthJoin.length > 1) assert.ok(plinthJoin[1].t - plinthJoin[0].t >= 0.05, 'Plinth join has a coplanar second stone surface');
+  const corniceUp = rayHits(localTris, new THREE.Vector3(-10.61, 10, 12.0), new THREE.Vector3(0, 1, 0)).filter((h) => h.mat === M.slate);
+  const corniceTop = corniceUp.length ? 10 + corniceUp[0].t : NaN;
+  assert.ok(corniceUp.length > 0 && Math.abs(corniceTop - 15.0) < 0.01,
+    `Cornice/soffit join upward ray must hit one slate soffit at 15.0 m (top ${Number.isFinite(corniceTop) ? corniceTop.toFixed(2) : 'none'})`);
+  if (corniceUp.length > 1) assert.ok(corniceUp[1].t - corniceUp[0].t >= 0.05, 'Cornice/soffit join has a coplanar second soffit surface');
+
+  // Both-sides gameplay buildingContact probes (0.48 m circle, 1.9 m walker height)
+  const checkWallSide = (uIn, wIn, uOut, wOut, y, label) => {
+    const pIn = toWorld(uIn, wIn, y), pOut = toWorld(uOut, wOut, y);
+    assert.equal(buildingContact(pIn.x, pIn.z, 0.48, y, 1.9, siteColls), true, `${label}: inside must be BLOCKED`);
+    assert.equal(buildingContact(pOut.x, pOut.z, 0.48, y, 1.9, siteColls), false, `${label}: just outside must be FREE`);
+  };
+  checkWallSide(-10.0, 12.0, -11.3, 12.0, 0, 'Nave west flank north of the tower');
+  checkWallSide(8.8, 12.0, 10.0, 12.0, 0, 'Nave east flank south of the sacristy');
+  checkWallSide(-16.0, 4.6, -17.0, 4.6, 0, 'Tower west wall north of the entrance steps');
+  checkWallSide(-16.0, -4.0, -17.0, -4.0, 0, 'Tower west wall south of the entrance');
+  checkWallSide(15.0, 0.0, 17.2, 0.0, 3.4, 'Sacristy east wall above the plinth');
+  checkWallSide(12.0, -5.0, 12.0, -6.2, 0, 'Sacristy north wall');
+  checkWallSide(12.0, 5.0, 12.0, 6.2, 0, 'Sacristy south wall');
+  checkWallSide(7.0, -19.0, 7.0, -20.0, 0, 'North end wall east of the avant-corps');
+  checkWallSide(-7.0, 19.0, -7.0, 20.0, 0, 'South end wall west of the avant-corps');
+  checkWallSide(-13.3, 0.55, -16.0, 0.55, 30.0, 'Tower helm band');
+  // Pediment band, air above the nave roof, steps and the cross
+  for (const [u, y, w, expected, label] of [
+    [0.0, 16.0, -20.15, true, 'North pediment prism (14.55..17.55 m)'],
+    [0.0, 16.0, -21.0, false, 'Air in front of the north pediment'],
+    [4.0, 24.5, 6.0, false, 'Air above the nave slate roof'],
+    [4.0, 19.0, 6.0, true, 'Nave roof band below the slate slope'],
+    [4.0, 20.0, 6.0, false, 'Air above the nave slate slope'],
+    [12.0, 20.5, 2.0, false, 'Air above the sacristy hipped roof'],
+    [12.0, 17.0, 2.0, true, 'Sacristy roof band below the hip'],
+    [12.0, 19.0, 2.0, false, 'Air above the sacristy hip'],
+    [-16.5, 30.0, 0.55, false, 'Air beside the tower helm band'],
+    [-16.5, 0.2, 0.0, true, 'Main entrance granite step'],
+    [-17.2, 1.0, 0.0, false, 'Air above the entrance step'],
+    [-13.3, 35.0, 0.55, true, 'Cross shaft at y = 35 m'],
+    [-14.5, 35.0, 0.55, false, 'Air beside the cross shaft'],
+    // REVIEW.md probes: the corrected roof/hip/pediment/cross colliders must block solid and free clear air.
+    [8.0, 15.5, 1.10, true, 'REVIEW nave slope at x = 8 m, y = 15.50 m'],
+    [8.0, 16.6, 1.10, false, 'REVIEW air above the nave slope at x = 8 m (slate 16.226 m)'],
+    [15.10, 17.70, 2.10, false, 'REVIEW air above the sacristy east hip (hip 16.615 m)'],
+    [15.10, 16.00, 2.10, true, 'REVIEW sacristy east hip below the rendered face'],
+    [3.20, 16.50, -20.60, false, 'REVIEW air beside the north pediment triangle'],
+    [0.0, 16.0, -20.10, true, 'REVIEW north pediment solid'],
+    [-12.40, 35.0, 1.20, false, 'REVIEW air beside the cross'],
+    [-13.30, 35.0, 0.55, true, 'REVIEW cross shaft solid']
+  ]) {
+    const p = toWorld(u, w, y);
+    assert.equal(buildingContact(p.x, p.z, 0.48, y, 1.9, siteColls), expected, `${label} at (${u}, ${y}, ${w}) must be ${expected ? 'BLOCKED' : 'FREE'}`);
+  }
+
+  // No doubled coplanar faces, either same-facing (two tops on one patch) or back-to-back (opposite normals): a real
+  // polygon intersection area > 1e-3 m² would z-fight. Bounding-box overlap alone would flag the two halves of one
+  // quad, so clip the projected triangles.
+  const planeInfo = localTris.map((t) => {
+    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
+    const l = n.length();
+    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
+  }).filter(Boolean);
+  const polyArea = (p) => {
+    let a = 0;
+    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+    return a / 2;
+  };
+  const clipArea = (pa, pb) => {
+    if (polyArea(pa) < 0) pa.reverse();
+    if (polyArea(pb) < 0) pb.reverse();
+    let out = pa;
+    for (let i = 0; i < pb.length && out.length; i++) {
+      const a = pb[i], b = pb[(i + 1) % pb.length];
+      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
+      const inp = out;
+      out = [];
+      for (let j = 0; j < inp.length; j++) {
+        const p = inp[j], q = inp[(j + 1) % inp.length];
+        if (inside(p)) out.push(p);
+        if (inside(p) !== inside(q)) {
+          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
+          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        }
+      }
+    }
+    return Math.abs(polyArea(out));
+  };
+  let doubledFaces = 0;
+  for (let i = 0; i < planeInfo.length; i++) {
+    const A = planeInfo[i];
+    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = up.clone().cross(A.n).normalize();
+    const v = A.n.clone().cross(u).normalize();
+    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
+    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
+    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
+    for (let j = i + 1; j < planeInfo.length; j++) {
+      const B = planeInfo[j];
+      if (Math.abs(A.n.dot(B.n)) < 0.999) continue;
+      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > 0.01) continue;
+      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
+      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
+      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
+      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
+          Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
+      if (clipArea(pA, pB) > 1e-3) doubledFaces++;
+    }
+  }
+  assert.equal(doubledFaces, 0, 'no same-facing or back-to-back doubled coplanar faces in Kościół Wszystkich Świętych');
+
+  // OSM tree wall clearance: the six surveyed trees within 50 m stand north of the church and stay clear
+  const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
+  const nearOsm = cityConfig.OSM_TREES.filter((t) => Math.hypot(t.x - s.x, t.z - s.z) <= 50);
+  assert.equal(nearOsm.length, 6, '6 OSM trees within 50 m of Kościół Wszystkich Świętych');
+  for (const t of nearOsm) {
+    assert.equal(isClearOfWalls(t.x, t.z, 0.85, t.species >= 0 ? t.species : 0, 1.2), true,
+      `OSM tree (${t.x}, ${t.z}) stays clear of Kościół Wszystkich Świętych`);
+  }
+  assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Kościół Wszystkich Świętych is rejected');
 });

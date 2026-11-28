@@ -25,7 +25,7 @@ GEO_DATA=/some/dir node ... tools/build-poznan.mjs                # read inputs 
   EDTs are large.
 - The output is deterministic. A rebuild from the committed `tools/data` reproduces the committed `js/geodata.js` byte for byte (verified for the west-expansion output on 2026-11-08). After any change to tools/, build to a temporary path and `cmp` it against the committed file: an unexpected diff means a behaviour change.
 - `tests/geodata.test.mjs` compares its fresh offline build byte for byte with the committed file, including the
-  deterministic header. It also checks the exact 56 landmark names and validates their placement and footprints,
+  deterministic header. It also checks the exact 57 landmark names and validates their placement and footprints,
   so a missing site cannot pass through the map tests unnoticed.
 - `js/geodata.js` is GENERATED: its header says "do not edit by hand", and its single JSON line is about 4.6 MB. To change any geodata value, change the tools or the inputs and rebuild. Commit the regenerated file together with the tool change.
 - Read the build's `[geodata]` log lines (counts, the frame, the per-key KB at the end). They are the quickest sanity check after a change.
@@ -72,8 +72,9 @@ tools/overpass.sh tools/data/poz_landmarks.json tools/data/q_poz_landmarks.overp
   `way/35270118` (Palmiarnia Poznańska, added 2026-11-27), `way/751066249`, `way/751066248`, `way/129761676`,
   `way/751066250`, `way/751066251` (Domy Towarowe Alfa, added 2026-11-27, merged into one combined `'Alfa'` landmark
   ring in `poz-extra.mjs`), `way/129450547` (Kościół pw. Świętej Małgorzaty Panny Męczennicy, added 2026-11-27),
-  `way/104784424` (Kościół pw. Świętego Jana Jerozolimskiego za Murami, added 2026-11-27), and `way/158699450`
-  (Termy Maltańskie, ul. Termalna 1, added 2026-11-28) were copied
+  `way/104784424` (Kościół pw. Świętego Jana Jerozolimskiego za Murami, added 2026-11-27), `way/158699450`
+  (Termy Maltańskie, ul. Termalna 1, added 2026-11-28), and `way/107957751` (Kościół pw. Wszystkich Świętych,
+  ul. Grobla 1 / Mostowa 1, added 2026-11-28) were copied
   into `tools/data/poz_landmarks.json` from the committed `poz_buildings.json` snapshot (identical geometry and tags)
   rather than refetching via Overpass, keeping the core OSM snapshot frozen and reproducible offline.
 - The build logs `WARNING landmark query name "…" matches nothing` for every name in the query's `["name"~…]` / `["name"=…]` filters that no snapshot element carries: an OSM rename otherwise drops the landmark silently. Unnamed footprints (Domki Budnicze, Bałtyk) are fetched by id or by another tag.
@@ -236,7 +237,7 @@ western strip was fetched (OSM base 2026-11-08T17:54Z) and merged into the commi
 | `poz_tram_routes.json` | `q_poz_tram_routes.overpassql` | padded box | 46 `route=tram` relations (members only) | 0.2 MB |
 | `poz_water.json` | `q_poz_water.overpassql` | city | 1,571 (1,543 ways, 28 relations) | 2.4 MB |
 | `poz_parks.json` | `q_poz_parks.overpassql` | city + padded box | 8,345 (8,181 ways, 164 relations) | 11 MB |
-| `poz_landmarks.json` | `q_poz_landmarks.overpassql` | D3 | 68 (59 ways, 8 relations, 1 node) | 0.2 MB |
+| `poz_landmarks.json` | `q_poz_landmarks.overpassql` | D3 | 69 (60 ways, 8 relations, 1 node) | 0.2 MB |
 | `poz_admin.json` | `q_poz_admin.overpassql` | city | 344 (148 relations, 26 ways, 170 nodes) | 2.1 MB |
 | `poz_buildings.json` | `q_poz_buildings.overpassql` | padded box | 43,344 (43,161 ways, 183 relations) | 24 MB |
 | `poz_industry.json` | `q_poz_industry.overpassql` | padded box | 476 (473 ways, 3 relations): substations, storage tanks, works, chimneys, silos and plants | 0.3 MB |

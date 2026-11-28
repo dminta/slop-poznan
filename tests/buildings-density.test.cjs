@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { createHash } = require('node:crypto');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
 
@@ -54,6 +55,29 @@ async function buildCity() {
   built = { config, city: buildCityBlocks(stub), GEO, shopFrontBoxes, shopFrontsOverlap };
   return built;
 }
+
+// The single landmark reserve table (buildings.js) drives both reserve mechanisms. Part 0 of the Wszystkich Świętych
+// task replaced the two hand-written name lists with it and left the generic city byte-identical; Part 1 then added the
+// 7 expected suppressions inside the church. This pins the whole-city footprints and colliders, stronger than the exact
+// collider count alone.
+test('landmark reserve table: generic city footprints and colliders match the pinned digest', async () => {
+  const { city } = await buildCity();
+  const payload = JSON.stringify({ colliders: city.colliders, blocks: city.allBlocks });
+  const digest = createHash('sha256').update(payload).digest('hex');
+  assert.equal(city.colliders.length, 51625, 'exact city-wide generic collider count (51,632 -> 51,625: 7 removed inside Kościół Wszystkich Świętych, 0 reshaped; this harness uses the real rail clearance)');
+  assert.equal(digest, 'c9d1745b401e4a9c146ce9d33429c2deb3acb34df663fd0ae39997499d005424', 'whole-city generic footprints and colliders digest (46efb84 + the 7 buildings suppressed inside Kościół Wszystkich Świętych; all other blocks byte-identical)');
+});
+
+// The church's block 607 record `Stare Miasto_336_248` keeps its four outside footprints byte-identical after the
+// seven generic masses inside the OSM ring are suppressed; no other record on the block changes.
+test('Kościół Wszystkich Świętych keeps its block 607 neighbours byte-identical', async () => {
+  const { city } = await buildCity();
+  const rec = city.allBlocks.filter((b) => b.srcBlockId === 607).find((b) => b.id === 'Stare Miasto_336_248');
+  assert.ok(rec, 'block 607 neighbour record survives');
+  assert.equal(rec.footprints.length, 4, 'four outside masses remain');
+  const digest = createHash('sha256').update(JSON.stringify(rec.footprints)).digest('hex').slice(0, 16);
+  assert.equal(digest, 'ed40657b78688795', 'the four retained footprints are byte-identical');
+});
 
 // Footprints on a 2 m raster, each cell counted once for the block under it; returns block id -> built m²
 function generatedByBlock(config, city) {

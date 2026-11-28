@@ -16,7 +16,7 @@
 //   no block             inside the box but the block raster has no label (road, rail corridor, water, plaza edge)
 //   block without lots   the block has no lot rect (maskRects/fitRects left < 8 m, island under 300 m2)
 //   median island        city-config marks the block as a tram median (< 9 m) and builds nothing on it
-//   landmark reserve     a 36-name LANDMARK_RESERVE AABB+3 m keeps the generic generator out
+//   landmark reserve     a GEO.landmarks ring AABB+3 m names the reason a footprint was left out
 //   park carve           parkFreeCells removed the cell (facility/ordinary park lots only partly restore it)
 //   outside lots         block has lots, but this footprint falls in a gap (maskRects, minLot, splitDeep, roads)
 //   in lots, unbuilt     footprint is inside effective lots but the profile left it empty (skipP, forecourt, ...)
@@ -116,7 +116,7 @@ function classify(t) {
   return ['other', kind];
 }
 
-// Name of a tile/point in the world frame (for report locations). GEO.landmarks holds 36 named sites.
+// Name of a tile/point in the world frame (for report locations). GEO.landmarks holds 57 named sites.
 function nearestLandmark(x, z) {
   let best = null, dist = Infinity;
   for (const [name, s] of Object.entries(GEO.landmarks)) {
@@ -175,8 +175,9 @@ function canopyAt(x, z) {
 }
 
 // --- Landmark reserve -----------------------------------------------------------------------------------------------
-// Mirror of js/buildings.js LANDMARK_RESERVE: the 36 modelled sites plus SRODKA_MURAL, each outline grown by 3 m.
-// The reserve is only used to name the reason; a footprint inside the actual landmark ring counts as present.
+// The audit's diagnostic AABBs: every ring in GEO.landmarks, grown by 3 m. This includes both 'lot' and 'commit' sites
+// and is independent of buildings.js's reserve table; it only names the reason an omitted footprint sits on a landmark.
+// A footprint inside an actual landmark ring is classified as present earlier; this reserve lookup is for the rest.
 const RESERVE = [];
 for (const [name, s] of Object.entries(GEO.landmarks)) {
   const ring = flatRing(s.ring || []);

@@ -4624,6 +4624,335 @@ function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
   group.add(obj);
 }
 
+function buildKosciolWszystkichSwietych(group, colliders, M) {
+  const sSite = site('Kościół Wszystkich Świętych');
+  if (!sSite) return;
+  const obj = new THREE.Group();
+  const c0 = colliders.length;
+  const b = parts(0.20);
+
+  const wall = M.plasterCream;
+  const trim = M.plasterWhite;
+  const stone = M.stoneGrey;
+  const slate = M.slate;
+  const metal = M.darkMetal;
+  const bronze = M.bronze;
+  const wood = M.wood;
+  // Pilasters stand on the plinth/cap: no bottom face, so it cannot be back-to-back with the surface below.
+  const pilasterC = (mat, f, u, v, h, w = 0.7, dn = 0.25) => put(b, mat, fbox(f, u, w, v, h, dn / 2, dn, SIDES | PY));
+
+  const roofSlope = (p0, p1, p2, p3) => {
+    const n = newell([p0, p1, p2, p3]);
+    put(b, slate, { poly: [p0, p1, p2, p3], n: n[1] < 0 ? [-n[0], -n[1], -n[2]] : n });
+  };
+  const roofTri = (p0, p1, p2) => {
+    const n = newell([p0, p1, p2]);
+    put(b, slate, { poly: [p0, p1, p2], n: n[1] < 0 ? [-n[0], -n[1], -n[2]] : n });
+  };
+
+  // Local frame (site `ang` -0.3791 rad): x runs west→east, z north→south. The OSM footprint is a 19.8 × 38.68 m
+  // hall with a west tower at the centre of its long west side, an east two-storey sacristy/avant-corps at the centre
+  // of the east side, and shallow pedimented avant-corps at the north and south ends.
+  const XW = -10.55, XE = 9.25, ZN = -19.34, ZS = 19.34;
+  const EW = 15.00; // wall top meets the eave soffit
+  const EAVE = 15.00, RIDGE = 23.80;
+  const RIDGE_X = -0.65;
+  // West tower and east sacristy extents, shared by the wall, trim and collider passes
+  const TXW = -16.30, TXE = -10.30, XC = (TXW + TXE) / 2;
+  const TZ0 = -4.50, TZ1 = 5.60, TZC = (TZ0 + TZ1) / 2;
+  const TZ0S = -3.45, TZ1S = 4.55, TECS = (TZ0S + TZ1S) / 2;
+  const TBASE = 6.80, TEAVE = 26.00, TTOP = 33.20;
+  const SWX = XE - 0.05, SEX = 16.30, SZ0 = -5.20, SZ1 = 5.20, SZC = 0;
+  const SEW = 15.20, SRIDGE = 19.80;
+  const OW = 0.15, XWO = XW - OW, XEO = XE + OW, ZNO = ZN - OW, ZSO = ZS + OW;
+  const RZ = 13.20;
+  // Perimeter walls as separate outer-face runs: the long west/east faces stop at the tower and sacristy, so no face is
+  // buried inside those masses. The interior is closed by the ground and the roof soffit.
+  put(b, wall, [XE - XW, EW, 0.6, (XW + XE) / 2, 0, ZN + 0.3, PZ | NZ]);
+  put(b, wall, [XE - XW, EW, 0.6, (XW + XE) / 2, 0, ZS - 0.3, PZ | NZ]);
+  put(b, wall, [0.6, EW, -4.5 - ZN, XW + 0.3, 0, (ZN - 4.5) / 2, NX]);
+  put(b, wall, [0.6, EW, ZS - 5.6, XW + 0.3, 0, (5.6 + ZS) / 2, NX]);
+  put(b, wall, [0.6, EW, -5.2 - ZN, XE - 0.3, 0, (ZN - 5.2) / 2, PX]);
+  put(b, wall, [0.6, EW, ZS - 5.2, XE - 0.3, 0, (5.2 + ZS) / 2, PX]);
+  // Stone plinth, white cornice and two-storey pilaster rhythm on the long faces. The plinth stops at the tower base
+  // and the sacristy; the cornice and mid course run over the narrow nave strips beside the tower but not through the
+  // tower shaft, and their top faces stay below the slate soffit (no coplanar double surface).
+  const plinthRuns = (f) => f.axis === 'x'
+    ? (f.at === XW ? [[ZN, TZ0 - 0.02], [TZ1 + 0.02, ZS]] : [[ZN, SZ0 - 0.02], [SZ1 + 0.02, ZS]])
+    : [[XW, XE]];
+  const upperRuns = (f) => f.axis === 'x'
+    ? (f.at === XW ? [[ZN, TZ0S - 0.02], [TZ1S + 0.02, ZS]] : [[ZN, SZ0 - 0.02], [SZ1 + 0.02, ZS]])
+    : [[XW, XE]];
+  for (const f of [face('x', XW, -1), face('x', XE, 1), face('z', ZN, -1), face('z', ZS, 1)]) {
+    for (const [u0, u1] of plinthRuns(f)) band(b, stone, f, u0, u1, 0, 0.55, 0.10, SIDES | PY);
+    for (const [u0, u1] of upperRuns(f)) {
+      band(b, trim, f, u0, u1, EW - 0.38, 0.38, 0.14, SIDES | NY);
+      band(b, trim, f, u0, u1, 8.55, 0.22, 0.10, SIDES | PY);
+    }
+  }
+
+  // North and south end pediments: shallow 0.93 m avant-corps, 8.9 m wide, crowned by a triangular pediment that
+  // stands in front of the hip roof (the lidar sees the hip behind at 16.5–17.5 m).
+  const PED_TOP = 17.55, PED_BASE = 14.55, PU0 = -5.10, PU1 = 3.80;
+  for (const s of [-1, 1]) {
+    const z0 = s < 0 ? -20.27 : ZS, z1 = s < 0 ? ZN : 20.27;
+    const zc = (z0 + z1) / 2, zd = Math.abs(z1 - z0);
+    put(b, wall, [PU1 - PU0, EW, zd, (PU0 + PU1) / 2, 0, zc, SIDES & ~(s < 0 ? PZ : NZ)]);
+    // The exposed projection top stops at the hip soffit; the roof covers the 0.15 m strip behind it.
+    put(b, wall, { poly: s < 0
+      ? [[PU0, EAVE, z0], [PU1, EAVE, z0], [PU1, EAVE, ZNO], [PU0, EAVE, ZNO]]
+      : [[PU0, EAVE, ZSO], [PU1, EAVE, ZSO], [PU1, EAVE, z1], [PU0, EAVE, z1]], n: [0, 1, 0] });
+    const f = face('z', s < 0 ? z0 : z1, s);
+    band(b, stone, f, PU0, PU1, 0, 0.55, 0.10, SIDES | PY);
+    band(b, trim, f, PU0, PU1, EW - 0.38, 0.38, 0.16, SIDES | PY | NY);
+    // Pair of pilasters, a tall round-arched window and the triangular pediment
+    for (const u of [PU0 + 0.55, PU1 - 0.55]) pilasterC(trim, f, u, 0.55, EW - 0.95, 0.62, 0.24);
+    win(b, M, f, (PU0 + PU1) / 2, 3.4, 2.1, 5.4, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    win(b, M, f, (PU0 + PU1) / 2, 10.2, 1.7, 3.2, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    // Windows on the exposed end wall either side of the avant-corps
+    const fEnd = face('z', s < 0 ? ZN : ZS, s);
+    for (const u of [-7.95, 6.65]) {
+      win(b, M, fEnd, u, 3.4, 1.9, 5.0, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+      win(b, M, fEnd, u, 10.3, 1.6, 3.0, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    }
+    for (const u of [-9.95, -5.55, 4.25, 8.65]) pilasterC(trim, fEnd, u, 0.55, EW - 0.95, 0.48, 0.20);
+    const pzF = s < 0 ? z0 - 0.20 : z1 + 0.20; // 0.20 m proud of the avant-corps; the review ray at -20.37 is inside
+    const pzB = s < 0 ? ZNO : ZSO;              // the back meets the hip roof eave
+    const halfBase = (PU1 - PU0) / 2 + 0.28;
+    const PUC = (PU0 + PU1) / 2;
+    const halfBack = halfBase * (PED_TOP - EAVE) / (PED_TOP - PED_BASE);
+    band(b, trim, f, PU0 - 0.28, PU1 + 0.28, PED_BASE - 0.30, 0.28, 0.30, SIDES | PY | NY);
+    // A closed triangular prism: front and back faces, two solid rakes, and a sloped underside to the roof eave. The
+    // back base sits on the slate soffit, so the pediment returns into the hip instead of ending as a floating panel.
+    put(b, trim, { poly: [[PUC - halfBase, PED_BASE, pzF], [PUC + halfBase, PED_BASE, pzF], [PUC, PED_TOP, pzF]], n: [0, 0, s] });
+    put(b, trim, { poly: [[PUC - halfBack, EAVE, pzB], [PUC + halfBack, EAVE, pzB], [PUC, PED_TOP, pzB]], n: [0, 0, -s] });
+    put(b, trim, { poly: [[PUC - halfBase, PED_BASE, pzF], [PUC, PED_TOP, pzF], [PUC, PED_TOP, pzB], [PUC - halfBack, EAVE, pzB]], n: [-1, 0.3, 0] });
+    put(b, trim, { poly: [[PUC + halfBase, PED_BASE, pzF], [PUC + halfBack, EAVE, pzB], [PUC, PED_TOP, pzB], [PUC, PED_TOP, pzF]], n: [1, 0.3, 0] });
+    put(b, trim, { poly: [[PUC - halfBase, PED_BASE, pzF], [PUC + halfBase, PED_BASE, pzF], [PUC + halfBack, EAVE, pzB], [PUC - halfBack, EAVE, pzB]], n: [0, -1, s * 0.1] });
+  }
+
+  // Hipped slate roof: exact shared eave, ridge and hip vertices and closed soffits.
+  const ridgeN = [RIDGE_X, RIDGE, -RZ], ridgeS = [RIDGE_X, RIDGE, RZ];
+  roofSlope([XWO, EAVE, ZNO], [XWO, EAVE, ZSO], ridgeS, ridgeN);
+  roofSlope([XEO, EAVE, ZSO], [XEO, EAVE, ZNO], ridgeN, ridgeS);
+  roofTri([XWO, EAVE, ZNO], ridgeN, [XEO, EAVE, ZNO]);
+  roofTri([XEO, EAVE, ZSO], ridgeS, [XWO, EAVE, ZSO]);
+  // Downward eave soffits from the wall top to the overhang (no sky slivers under the roof). The x-side soffits stop
+  // at ZN/ZS so the z-side soffits own the four corner squares (one surface per patch, no coplanar overlap).
+  put(b, slate, { poly: [[XW, EAVE, ZN], [XW, EAVE, ZS], [XWO, EAVE, ZS], [XWO, EAVE, ZN]], n: [0, -1, 0] });
+  put(b, slate, { poly: [[XEO, EAVE, ZS], [XEO, EAVE, ZN], [XE, EAVE, ZN], [XE, EAVE, ZS]], n: [0, -1, 0] });
+  put(b, slate, { poly: [[XWO, EAVE, ZNO], [XEO, EAVE, ZNO], [XE, EAVE, ZN], [XW, EAVE, ZN]], n: [0, -1, 0] });
+  put(b, slate, { poly: [[XEO, EAVE, ZSO], [XWO, EAVE, ZSO], [XW, EAVE, ZS], [XE, EAVE, ZS]], n: [0, -1, 0] });
+
+  // West tower (OSM x -16.30..-10.30, z -4.50..+5.60): a wider entrance storey, an 8.0 m shaft to the 26.0 m belfry
+  // cornice, a four-sided dark patinated-copper helm (M.slate) to 33.2 m, and the orb and cross to the lidar summit 36.0 m.
+  put(b, wall, [TXE - TXW, TBASE, TZ1 - TZ0, XC, 0, TZC, SIDES & ~PX]);
+  put(b, wall, [TXE - TXW, TEAVE - TBASE, TZ1S - TZ0S, XC, TBASE, TECS, SIDES & ~PX]);
+  // The east face above the nave roof: the shaft's east face is hidden below it, so draw only the exposed 15–26 m run.
+  put(b, wall, [0.10, TEAVE - EAVE, TZ1S - TZ0S, TXE - 0.05, EAVE, TECS, PX]);
+  // Close the nave-wall slots beside the narrower shaft above the base (z TZ0..TZ0S and TZ1S..TZ1) and cap the exposed
+  // shoulder tops; the shaft covers the middle of the base.
+  put(b, wall, [0.6, EW - TBASE, TZ0S - TZ0, XW + 0.3, TBASE, (TZ0 + TZ0S) / 2, NX]);
+  put(b, wall, [0.6, EW - TBASE, TZ1 - TZ1S, XW + 0.3, TBASE, (TZ1S + TZ1) / 2, NX]);
+  put(b, wall, { poly: [[TXW, TBASE, TZ0], [TXE, TBASE, TZ0], [TXE, TBASE, TZ0S], [TXW, TBASE, TZ0S]], n: [0, 1, 0] });
+  put(b, wall, { poly: [[TXW, TBASE, TZ1S], [TXE, TBASE, TZ1S], [TXE, TBASE, TZ1], [TXW, TBASE, TZ1]], n: [0, 1, 0] });
+  // Base and belfry cornices, corner pilasters. The base plinth stops at the nave plinth's outer edge so the two top
+  // strips meet edge-to-edge; the base cornice top sits 2 cm under the shoulder cap.
+  for (const f of [face('x', TXW, -1), face('z', TZ0, -1), face('z', TZ1, 1)]) {
+    const u0 = f.axis === 'x' ? TZ0 : TXW;
+    const u1 = f.axis === 'x' ? TZ1 : XW - 0.12;
+    band(b, stone, f, u0, u1, 0, 0.55, 0.10, SIDES | PY);
+    band(b, trim, f, f.axis === 'x' ? TZ0 : TXW, f.axis === 'x' ? TZ1 : TXE, TBASE - 0.36, 0.34, 0.20, SIDES | PY | NY);
+  }
+  for (const f of [face('x', TXW, -1), face('z', TZ0S, -1), face('z', TZ1S, 1)]) {
+    const u0 = f.axis === 'x' ? TZ0S : TXW, u1 = f.axis === 'x' ? TZ1S : TXE;
+    band(b, trim, f, u0, u1, 24.90, 0.30, 0.16, SIDES | PY | NY);
+    band(b, trim, f, u0, u1, TEAVE - 0.55, 0.53, 0.24, SIDES | PY | NY);
+    for (const u of [u0 + 0.42, u1 - 0.42]) pilasterC(trim, f, u, TBASE, TEAVE - TBASE - 0.1, 0.55, 0.20);
+  }
+  const fTowW = face('x', TXW, -1);
+  // Three portals on the west facade: the central one in the tower, the flanking ones in the nave wall
+  panel(b, stone, fTowW, archOutline(2.80, 4.45), TZC, 0, 0.02);
+  panel(b, wood, fTowW, archOutline(2.20, 3.95), TZC, 0, 0.05);
+  band(b, stone, fTowW, TZC - 1.55, TZC + 1.55, 4.42, 0.28, 0.30, SIDES | PY);
+  panel(b, stone, fTowW, rectOutline(2.30, 0.55), TZC, 4.85, 0.03);
+  // Statues of Sts Peter and Paul on pedestals flanking the main portal (Augustyn Schöps, 1788)
+  for (const s of [-1, 1]) {
+    const z = TZC + s * 2.35;
+    put(b, stone, [0.95, 1.35, 0.95, TXW - 0.49, 0, z, SIDES | PY]);
+    statue(b, stone, TXW - 0.49, 1.35, z, 2.10);
+  }
+  // Granite entrance steps
+  for (let k = 0; k < 3; k++) {
+    const d = 0.45 - k * 0.12;
+    put(b, stone, [d, 0.15, 4.60, TXW - d / 2 + 0.02, k * 0.15, TZC, SIDES | PY]);
+  }
+  // Tower windows: round-arched shaft window, oculus and four belfry louvres
+  win(b, M, fTowW, TZC, 10.8, 2.15, 4.20, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+  panel(b, trim, fTowW, discOutline(1.02, 12), TZC, 16.85, 0.02);
+  panel(b, M.glassLit, fTowW, discOutline(0.78, 12), TZC, 17.09, 0.045, 0.20);
+  for (const [f, u] of [[fTowW, TZC], [face('z', TZ0S, -1), XC], [face('z', TZ1S, 1), XC]]) {
+    panel(b, trim, f, archOutline(2.55, 5.15), u, 19.20, 0.02);
+    panel(b, metal, f, archOutline(2.15, 4.80), u, 19.42, 0.045);
+    for (const du of [-1.45, 0, 1.45]) put(b, trim, fbox(f, u + du, 0.13, 19.55, 4.05, 0.06, 0.12, SIDES | PY));
+  }
+  // Patinated-copper helm: a four-sided ogee stack over the rectangular shaft, each segment sharing its corners, with a closed
+  // soffit over the shaft and a copper cap under the orb.
+  const HSX = [3.20, 3.10, 2.92, 2.62, 2.20, 1.70, 1.15, 0.62, 0.12];
+  const HSZ = [4.20, 4.05, 3.80, 3.42, 2.88, 2.22, 1.50, 0.80, 0.12];
+  const HY = [26.00, 26.55, 27.20, 28.10, 29.10, 30.10, 31.10, 32.10, 33.20];
+  const rectRing = (hx0, hz0, hx1, hz1, y0, y1, cap = false) => {
+    const lo = [[XC - hx0, y0, TECS - hz0], [XC + hx0, y0, TECS - hz0], [XC + hx0, y0, TECS + hz0], [XC - hx0, y0, TECS + hz0]];
+    const hi = [[XC - hx1, y1, TECS - hz1], [XC + hx1, y1, TECS - hz1], [XC + hx1, y1, TECS + hz1], [XC - hx1, y1, TECS + hz1]];
+    const ns = [[0, 0.55, -1], [1, 0.55, 0], [0, 0.55, 1], [-1, 0.55, 0]];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      put(b, slate, { poly: [lo[i], lo[j], hi[j], hi[i]], n: ns[i] });
+    }
+    if (cap) put(b, slate, { poly: hi, n: [0, 1, 0] });
+  };
+  for (let i = 0; i < HSX.length - 1; i++) {
+    rectRing(HSX[i], HSZ[i], HSX[i + 1], HSZ[i + 1], HY[i], HY[i + 1], i === HSX.length - 2);
+  }
+  // Downward soffit ring from the 6.0 × 8.0 m shaft top to the 6.4 × 8.4 m helm base
+  for (let i = 0; i < 4; i++) {
+    const a = [[-3.0, -4.0], [3.0, -4.0], [3.0, 4.0], [-3.0, 4.0]][i];
+    const c = [[-3.0, -4.0], [3.0, -4.0], [3.0, 4.0], [-3.0, 4.0]][(i + 1) % 4];
+    put(b, trim, { poly: [[XC + a[0], TEAVE, TECS + a[1]], [XC + a[0] * 1.0667, TEAVE, TECS + a[1] * 1.05], [XC + c[0] * 1.0667, TEAVE, TECS + c[1] * 1.05], [XC + c[0], TEAVE, TECS + c[1]]], n: [0, -1, 0] });
+  }
+  // Orb and cross to the 36.0 m summit. The vertical shaft is split at the bar (no two boxes sharing a face) and the
+  // omitted shaft top/bottom faces sit under the bar, so the bar's faces are the only exposed surfaces there.
+  put(b, bronze, { ring: [0.42, 0.16, 0.55, 8, XC, TTOP, TECS], cap: true });
+  put(b, metal, [0.10, 1.20, 0.10, XC, TTOP + 0.35, TECS, SIDES]);
+  put(b, metal, [0.95, 0.10, 0.10, XC, TTOP + 1.55, TECS, SIDES | PY | NY]);
+  put(b, metal, [0.10, 1.15, 0.10, XC, TTOP + 1.65, TECS, SIDES | PY]);
+
+  // East sacristy / avant-corps (OSM x 9.25..16.37, z -5.70..+5.40): two storeys to the 15.2 m eave, a hipped roof
+  // rising to 19.8 m at the nave, and a triangular pediment on the east face.
+  put(b, wall, [SEX - SWX, SEW, SZ1 - SZ0, (SWX + SEX) / 2, 0, SZC, SIDES & ~NX]);
+  // Low stone base along the east facade
+  for (const f of [face('x', SEX, 1), face('z', SZ0, -1), face('z', SZ1, 1)]) {
+    const east = f.axis === 'x';
+    // The plinth stops at the nave plinth's outer edge; the cornice and mid course can run the full side.
+    band(b, stone, f, east ? SZ0 : XE + 0.12, east ? SZ1 : SEX, 0, 0.55, 0.10, SIDES | PY);
+    band(b, trim, f, east ? SZ0 : SWX, east ? SZ1 : SEX, SEW - 0.38, 0.38, 0.16, SIDES | PY | NY);
+    band(b, trim, f, east ? SZ0 : SWX, east ? SZ1 : SEX, 8.40, 0.22, 0.10, SIDES | PY);
+  }
+  // Hipped sacristy roof: ridge along x from the nave to x = 12.4 m, north and south slopes to the eaves and an east
+  // hip; the west hip is hidden against the nave wall. No overhang, so the eave line is the block top.
+  const SXW = SWX, SXE = SEX, SZN = SZ0, SZS = SZ1;
+  const ridgeW = [SXW, SRIDGE, SZC], ridgeE = [12.40, SRIDGE, SZC];
+  roofSlope([SXW, SEW, SZN], [SXE, SEW, SZN], ridgeE, ridgeW);
+  roofSlope([SXE, SEW, SZS], [SXW, SEW, SZS], ridgeW, ridgeE);
+  roofTri([SXE, SEW, SZS], [SXE, SEW, SZN], ridgeE);
+  roofTri([SXW, SEW, SZN], [SXW, SEW, SZS], ridgeW);
+  // Pediment on the east facade and the two-storey window rhythm
+  const fSacE = face('x', SEX, 1);
+  band(b, trim, fSacE, SZ0 - 0.28, SZ1 + 0.28, SEW - 3.10, 0.28, 0.26, SIDES | PY | NY);
+  put(b, trim, { poly: [[SEX + 0.10, SEW - 2.85, SZ0 - 0.28], [SEX + 0.10, SEW - 2.85, SZ1 + 0.28], [SEX + 0.10, SEW, SZC]], n: [1, 0, 0] });
+  for (const u of [-2.55, 2.55]) {
+    win(b, M, fSacE, u, 2.55, 1.75, 4.40, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    win(b, M, fSacE, u, 9.10, 1.55, 3.30, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    pilasterC(trim, fSacE, u - 2.15, 0.55, SEW - 0.95, 0.50, 0.20);
+    pilasterC(trim, fSacE, u + 2.15, 0.55, SEW - 0.95, 0.50, 0.20);
+  }
+  for (const f of [face('z', SZ0, -1), face('z', SZ1, 1)]) {
+    win(b, M, f, 11.6, 2.55, 1.55, 4.20, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    win(b, M, f, 13.7, 2.55, 1.35, 3.60, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    win(b, M, f, 12.5, 9.10, 1.35, 3.10, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+  }
+
+  // Long-facade windows: two tiers of round-arched openings in five bays, with the flanking west portals
+  const fW = face('x', XW, -1), fE = face('x', XE, 1);
+  const bays = spread(-16.8, 16.8, 5);
+  for (const u of bays) {
+    if (Math.abs(u - TZC) < 5.8) continue; // the tower occupies the centre of the west wall
+    win(b, M, fW, u, 3.4, 2.0, 5.2, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    win(b, M, fW, u, 10.3, 1.7, 3.2, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+  }
+  for (const s of [-1, 1]) {
+    const z = TZC + s * 6.55;
+    panel(b, stone, fW, archOutline(2.05, 3.55), z, 0, 0.02);
+    panel(b, wood, fW, archOutline(1.60, 3.10), z, 0, 0.05);
+    band(b, stone, fW, z - 1.15, z + 1.15, 3.55, 0.24, 0.28, SIDES | PY);
+  }
+  for (const u of bays) {
+    if (Math.abs(u) < 6.2) continue; // the sacristy occupies the centre of the east wall
+    win(b, M, fE, u, 3.4, 2.0, 5.2, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    win(b, M, fE, u, 10.3, 1.7, 3.2, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+  }
+  // Pilaster pairs between the long-facade bays (the corner pair sits 0.10 m further out so its edge clears the end
+  // bays' sills)
+  for (const u of spread(-18.3, 18.3, 6)) {
+    if (Math.abs(u - TZC) > 5.9) pilasterC(trim, fW, u, 0.55, EW - 0.95, 0.62, 0.24);
+    if (Math.abs(u) > 6.3) pilasterC(trim, fE, u, 0.55, EW - 0.95, 0.62, 0.24);
+  }
+
+  emit(obj, b);
+
+  // --- Tight OBB colliders: wall bands to the eaves, roofs in their own bands, tower/sacristy/porch and steps ---
+  // Main hall, end avant-corps and pediments
+  collider(colliders, XW, XE, ZN, ZS, EAVE);
+  for (const s of [-1, 1]) collider(colliders, PU0, PU1, s < 0 ? -20.27 : ZS, s < 0 ? ZN : 20.27, EAVE);
+  // The hipped roof bands follow the rendered eave/ridge/hip profile: at each band top y, the slate rectangle is
+  // x XWO..XEO shrinking to RIDGE_X and z ZNO..ZSO shrinking to the ridge ends +-RZ.
+  const ROOF_BANDS = 20;
+  for (let k = 1; k <= ROOF_BANDS; k++) {
+    const t = k / ROOF_BANDS;
+    const y1 = EAVE + (RIDGE - EAVE) * t;
+    const xw = XWO + (RIDGE_X - XWO) * t;
+    const xe = XEO + (RIDGE_X - XEO) * t;
+    const zh = ZSO + (RZ - ZSO) * t;
+    colliders.push({ minX: xw, maxX: xe, minZ: -zh, maxZ: zh, minY: EAVE + (RIDGE - EAVE) * (k - 1) / ROOF_BANDS, maxY: y1 });
+  }
+  // End pediments: the solid prism tapers to the apex, so its collider bands shrink with the rendered triangle.
+  const PED_BANDS = 8, PED_HALF = (PU1 - PU0) / 2 + 0.28, PED_C = (PU0 + PU1) / 2;
+  for (const s of [-1, 1]) {
+    const pzF = s < 0 ? -20.47 : 20.47, pzB = s < 0 ? ZNO : ZSO;
+    for (let k = 1; k <= PED_BANDS; k++) {
+      const half = PED_HALF * (1 - k / PED_BANDS);
+      colliders.push({
+        minX: PED_C - half, maxX: PED_C + half, minZ: Math.min(pzF, pzB), maxZ: Math.max(pzF, pzB),
+        minY: PED_BASE + (PED_TOP - PED_BASE) * (k - 1) / PED_BANDS, maxY: PED_BASE + (PED_TOP - PED_BASE) * k / PED_BANDS
+      });
+    }
+  }
+  // Tower: wider base, shaft, helm bands and the cross
+  collider(colliders, TXW, TXE, TZ0, TZ1, TBASE);
+  collider(colliders, TXW, TXE, TZ0S, TZ1S, TEAVE);
+  for (let i = 0; i < HSX.length - 1; i++) {
+    colliders.push({ minX: XC - HSX[i], maxX: XC + HSX[i], minZ: TECS - HSZ[i], maxZ: TECS + HSZ[i], minY: HY[i], maxY: HY[i + 1] });
+  }
+  // Cross: the orb, the vertical shaft and the horizontal bar are separate volumes (no 1.1 m box through empty air).
+  colliders.push({ minX: XC - 0.42, maxX: XC + 0.42, minZ: TECS - 0.42, maxZ: TECS + 0.42, minY: TTOP, maxY: TTOP + 0.55 });
+  colliders.push({ minX: XC - 0.05, maxX: XC + 0.05, minZ: TECS - 0.05, maxZ: TECS + 0.05, minY: TTOP + 0.35, maxY: 36.0 });
+  colliders.push({ minX: XC - 0.475, maxX: XC + 0.475, minZ: TECS - 0.05, maxZ: TECS + 0.05, minY: TTOP + 1.55, maxY: TTOP + 1.65 });
+  // Entrance steps and statues
+  for (let k = 0; k < 3; k++) {
+    const d = 0.45 - k * 0.12;
+    colliders.push({ minX: TXW - d, maxX: TXW, minZ: TZC - 2.30, maxZ: TZC + 2.30, minY: 0, maxY: 0.15 * (k + 1) });
+  }
+  for (const s of [-1, 1]) collider(colliders, TXW - 0.95, TXW, TZC + s * 2.35 - 0.48, TZC + s * 2.35 + 0.48, 3.45);
+  // Sacristy walls, plinth lip, hipped roof bands and pediment
+  collider(colliders, SWX, SEX, SZ0, SZ1, SEW);
+  // Sacristy hip roof bands: x 9.2..16.3 shrinking to the ridge at 12.4, z +-5.2 shrinking to 0.
+  const SAC_BANDS = 12;
+  for (let k = 1; k <= SAC_BANDS; k++) {
+    const t = k / SAC_BANDS;
+    const xe = SEX + (12.40 - SEX) * t;
+    const ze = 5.20 * (1 - t);
+    colliders.push({
+      minX: SWX, maxX: xe, minZ: -ze, maxZ: ze,
+      minY: SEW + (SRIDGE - SEW) * (k - 1) / SAC_BANDS, maxY: SEW + (SRIDGE - SEW) * t
+    });
+  }
+
+  const bb = new THREE.Box3().setFromObject(obj);
+  const bc = bb.getCenter(new THREE.Vector3());
+  fitToSite([obj], sSite, colliders, c0, { height: 36.0, horizontal: 1, offset: [bc.x, bc.z] });
+  group.add(obj);
+}
+
 function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -4646,6 +4975,7 @@ function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   buildPsalteria(group, colliders, M);
   buildPalmiarnia(group, colliders, M);
   buildKosciolSwMalgorzaty(group, colliders, M);
+  buildKosciolWszystkichSwietych(group, colliders, M);
   buildKosciolSwJanaJerozolimskiego(group, colliders, M);
 }
 

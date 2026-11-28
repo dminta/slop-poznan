@@ -1722,6 +1722,7 @@ const CITY_LANDMARKS = [
   ['palmiarnia', 'Palmiarnia Poznańska', 'Palmiarnia', 'Palmiarnia', 'Łazarz'],
   ['alfa', 'Domy Towarowe Alfa', 'Alfa', 'Alfa', 'Centrum'],
   ['kosciolswmalgorzaty', 'Kościół św. Małgorzaty', 'Św. Małgorzata', 'Kościół św. Małgorzaty', 'Śródka'],
+  ['kosciolwszystkichswietych', 'Kościół Wszystkich Świętych', 'Wszyscy Święci', 'Kościół Wszystkich Świętych', 'Stare Miasto'],
   ['kosciolswjanajerozolimskiego', 'Kościół św. Jana Jerozolimskiego', 'Komandoria', 'Kościół św. Jana Jerozolimskiego', 'Komandoria'],
   ['termymaltanskie', 'Termy Maltańskie', 'Termy Maltańskie', 'Termy Maltańskie', 'Malta'],
   ['stadium', 'Enea Stadion', 'Enea Stadion', 'Enea Stadion', 'Grunwald Południe']
