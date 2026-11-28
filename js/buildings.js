@@ -437,7 +437,7 @@ function buildCityBlocks(scene) {
     ['Pałac Arcybiskupi', 'commit'], ['Psałteria', 'commit'], ['Hala Arena', 'commit'],
     ['Palmiarnia', 'commit'], ['Alfa', 'commit'], ['Kościół św. Małgorzaty', 'commit'],
     ['Kościół św. Jana Jerozolimskiego', 'commit'], ['Termy Maltańskie', 'commit'],
-    ['Kościół Wszystkich Świętych', 'commit']
+    ['Kościół Wszystkich Świętych', 'commit'], ['Kościół Matki Boskiej Bolesnej', 'commit']
   ];
   const landmarkReserveNames = (mode) => LANDMARK_RESERVE_MODES.filter(([, m]) => m === mode).map(([name]) => name);
   const toWorld = (x, z) => (xf

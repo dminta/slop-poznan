@@ -2339,7 +2339,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51642, 'exact city-wide generic collider count (51,668 -> 51,642: 19 removed inside Termy Maltańskie on block 612 and 7 inside Kościół Wszystkich Świętych on block 607, 0 reshaped)');
+  assert.equal(city.colliders.length, 51631, 'exact city-wide generic collider count (51,668 -> 51,631: 19 removed inside Termy Maltańskie on block 612, 7 inside Kościół Wszystkich Świętych on block 607 and 11 inside Kościół Matki Boskiej Bolesnej on block 1137, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -3712,6 +3712,405 @@ test('Kościół Wszystkich Świętych (Grobla): 36.0 m LiDAR summit, hipped sla
       `OSM tree (${t.x}, ${t.z}) stays clear of Kościół Wszystkich Świętych`);
   }
   assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Kościół Wszystkich Świętych is rejected');
+});
+
+test('Kościół Matki Boskiej Bolesnej (Łazarz): 48.8 m native-lattice LiDAR summit, basilica aisles, west tower, rounded apse, unique surfaces, closed joints, and tight colliders', () => {
+  const s = LANDMARK_SITES['Kościół Matki Boskiej Bolesnej'];
+  assert.ok(s, 'Kościół Matki Boskiej Bolesnej site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 48.8) < 0.05, `site height ${s.h} should be 48.8 m`);
+  assert.ok(Math.abs(s.x + 2461.7) < 0.1 && Math.abs(s.z - 1784.0) < 0.1, 'site centre at Łazarz, Głogowska 97');
+  assert.ok(Math.abs(s.w - 49.4) < 0.1 && Math.abs(s.d - 27.3) < 0.1, 'fitted 49.4 × 27.3 m OSM outline');
+  assert.ok(Math.abs(s.ang + 0.4672) < 1e-3, 'outline turned -0.4672 rad');
+  assert.equal(s.area, 1014, 'OSM footprint area');
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'kosciolmbbolesnej');
+  assert.ok(pin, 'Kościół Matki Boskiej Bolesnej map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Kościół Matki Boskiej Bolesnej');
+  assert.equal(pin.short, 'MB Bolesnej');
+  assert.equal(pin.district, 'Łazarz');
+
+  const histSrc = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const hist = loadModule(histSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  hist.buildHistoricLandmarks({ group, colliders, M });
+  const root = findBySite(group, 'Kościół Matki Boskiej Bolesnej');
+  assert.ok(root, 'Kościół Matki Boskiej Bolesnej root group fitted onto site');
+  root.updateMatrixWorld(true);
+  assert.ok(Math.abs(root.scale.x - 1) < 1e-3 && Math.abs(root.scale.y - 1) < 1e-3 && Math.abs(root.scale.z - 1) < 1e-3,
+    `expected scale 1.000, got (${root.scale.x.toFixed(4)}, ${root.scale.y.toFixed(4)}, ${root.scale.z.toFixed(4)})`);
+  assert.ok(Math.hypot(root.position.x - s.x, root.position.z - s.z) < 0.05, 'root placed at exact site origin');
+  for (const child of root.children) {
+    assert.ok(Math.abs(child.rotation.x) < 1e-6 && Math.abs(child.rotation.y) < 1e-6 && Math.abs(child.rotation.z) < 1e-6,
+      'zero inner rotation on every merged mesh');
+    assert.ok(Math.abs(child.position.x) < 1e-6 && Math.abs(child.position.y) < 1e-6 && Math.abs(child.position.z) < 1e-6,
+      'zero inner offset on every merged mesh');
+    assert.notEqual(child.material, M.steel, 'zero M.steel mirror meshes in Kościół Matki Boskiej Bolesnej');
+  }
+  const box = new THREE.Box3().setFromObject(root);
+  assert.ok(Math.abs(box.max.y - 48.8) < 0.05, `summit ${box.max.y.toFixed(3)} m matches the 48.8 m native-lattice lidar summit`);
+  assert.ok(Math.abs(box.min.y) < 0.05, 'church stands on the ground');
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const localTris = collectTriangles(root, false);
+  const worldTris = collectTriangles(root, true);
+  const siteColls = colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 45);
+  assert.equal(siteColls.length, 94, '94 site colliders (86 OBBs + 8 round apse-cone bands)');
+  assert.equal(siteColls.filter((c) => c.circle).length, 8, 'the eight apse cone bands are circles, not rectangular corner volumes');
+  assert.ok(siteColls.every((c) => c.obb || c.circle), 'every wall/roof collider is a turned OBB or a round cone band');
+
+  // Downward unique-surface probes (zero coplanar z-fighting), each away from a shared ridge or seam
+  const downDir = new THREE.Vector3(0, -1, 0);
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [0.0, 2.0, 18.6, 19.0, M.copper, 'Nave copper roof south slope'],
+    [12.0, 3.0, 17.5, 17.9, M.copper, 'Nave copper roof near the east gable'],
+    [0.0, 8.0, 9.9, 10.3, M.copper, 'South aisle lean-to roof'],
+    [-8.0, 7.0, 10.3, 10.8, M.copper, 'North aisle lean-to roof'],
+    [17.0, 1.0, 17.8, 18.3, M.copper, 'Lower chancel roof'],
+    [20.0, 1.5, 16.3, 16.8, M.copper, 'Apse half-cone roof'],
+    [-22.0, 4.0, 17.0, 17.3, M.stoneGrey, 'Tower lower-stage flat roof'],
+    [5.8, 12.0, 11.0, 11.3, M.copper, 'South porch low roof'],
+    [5.2, 13.4, 14.6, 14.9, M.sandstone, 'South porch frontispiece rake'],
+    [5.62, 0.01, 28.1, 28.3, M.darkMetal, 'Ridge-turret cross bar'],
+    [-21.4, 0.01, 48.7, 48.9, M.darkMetal, 'Steel spire cross bar'],
+    [18.0, 4.0, 15.9, 16.2, M.copper, 'Apse roof south flank'],
+    [0.0, 4.5, 16.0, 16.3, M.copper, 'Nave copper roof north of the ridge'],
+    [5.8, 12.6, 11.0, 11.3, M.copper, 'Porch roof beside the frontispiece']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 60, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 60 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Grazing joint probes: eave/clerestory, chancel/nave step, tower gable/shaft, apse eave, porch rake, ridge and ridge turret
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.45) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(0.0, 12.0, 22.0), toWorld(0.0, 11.0, 8.8), 'South aisle eave joint');
+  assertJointClosed(toWorld(0.0, 15.0, 14.0), toWorld(0.0, 5.5, 11.2), 'Aisle roof to clerestory joint');
+  assertJointClosed(toWorld(4.5, 0.0, 20.0), toWorld(4.5, 13.6, 13.75), 'South porch frontispiece rake');
+  assertJointClosed(toWorld(28.0, 11.5, 0.0), toWorld(25.1, 0.0, 11.2), 'Apse drum to half-cone eave');
+  assertJointClosed(toWorld(15.0, 21.5, 10.0), toWorld(15.0, 0.0, 21.0), 'Nave to chancel roof step');
+  assertJointClosed(toWorld(0.0, 22.5, 10.0), toWorld(0.0, 0.0, 21.0), 'Nave ridge');
+  assertJointClosed(toWorld(-30.0, 20.0, 5.0), toWorld(-23.8, 0.0, 25.0), 'Tower shaft west face');
+  assertJointClosed(toWorld(5.5, 30.0, 8.0), toWorld(5.5, 0.0, 27.42), 'Ridge-turret copper spire tip');
+
+  // Two-sided rays: the east-end wall ends and the square/octagon transition must have a solid first surface
+  // (findings 1 and 2). A one-sided ray skipped the chancel wall's +x face, which hid the open end.
+  const rayHitsBoth = (tris, orig, dir) => {
+    const out = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (Math.abs(det) < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-5) out.push({ t, mat: tri.mat });
+    }
+    out.sort((a, b) => a.t - b.t);
+    return out;
+  };
+  for (const y of [5, 12]) {
+    for (const w of [5.45, -5.45]) {
+      const hits = rayHitsBoth(localTris, new THREE.Vector3(27, y, w), new THREE.Vector3(-1, 0, 0));
+      assert.ok(hits.length > 0, `east end (y ${y}, z ${w}): two-sided ray must hit`);
+      const firstX = 27 - hits[0].t;
+      assert.ok(firstX > 18.5 && firstX < 21.5, `east end (y ${y}, z ${w}): first surface at x ${firstX.toFixed(2)} must close the end`);
+      assert.equal(hits[0].mat, M.brick, `east end (y ${y}, z ${w}): wall material`);
+    }
+  }
+  // Octagon deck: the old 2.95 m deck left an annulus open at the 2.97 m vertex line and let the drone see
+  // through the hollow belfry; the deck now reaches the 3.30 m trim.
+  {
+    const a = Math.PI / 8, r = 2.97;
+    const hits = rayHitsBoth(localTris, new THREE.Vector3(-21.5 + r * Math.sin(a), 37.30, r * Math.cos(a)), new THREE.Vector3(0, -1, 0));
+    assert.ok(hits.length > 0, 'octagon deck: downward ray must hit the deck');
+    const top = 37.30 - hits[0].t;
+    assert.ok(Math.abs(top - 37.2) < 0.03, `octagon deck: nearest surface ${top.toFixed(3)} m should be the 37.2 m deck`);
+    assert.equal(hits[0].mat, M.stoneGrey, 'octagon deck material');
+  }
+  // Square-to-octagon transition: an upward ray in the octagon overhang (outside the 4.6 m clock-stage square)
+  // must meet the octagon soffit, not pass into the hollow shaft.
+  {
+    const hits = rayHitsBoth(localTris, new THREE.Vector3(-18.9, 33.0, 1.2), new THREE.Vector3(0, 1, 0));
+    assert.ok(hits.length > 0, 'square/octagon transition: upward ray must hit the soffit');
+    const capY = 33.0 + hits[0].t;
+    assert.ok(capY > 33.39 && capY < 33.55, `square/octagon transition: first surface at ${capY.toFixed(3)} m`);
+    assert.equal(hits[0].mat, M.stoneGrey, 'square/octagon transition material');
+  }
+  // Clock faces (west, south and north): each 2.0 m white disc must read as a whole round face with its hands.
+  // discOutline is base-anchored, so the old v = T_SHAFT + 1.35 put the disc centre at 32.85 m and its top at 33.85 m:
+  // 0.35 m above the 33.5 m stage, where the 33.11 m cornice and the octagon soffit cut it into a "D" (shots 03/05).
+  // Rays across the rim must hit the disc first, rays just outside it must reach the brick (no band/ledge on the face),
+  // and no other geometry may enter the disc's bounds. Local frame: west face x = -23.8, z faces at z = ±3.2.
+  for (const { axis, at, s, u } of [
+    { axis: 'x', at: -23.8, s: -1, u: 0 },
+    { axis: 'z', at: -3.2, s: -1, u: -21.5 },
+    { axis: 'z', at: 3.2, s: 1, u: -21.5 }
+  ]) {
+    const normal = axis === 'x' ? new THREE.Vector3(s, 0, 0) : new THREE.Vector3(0, 0, s);
+    const out = (p) => (axis === 'x' ? (p.x - at) * s : (p.z - at) * s);
+    const along = (p) => (axis === 'x' ? p.z : p.x);
+    const onFace = (p, off) => Math.abs(out(p) - off) < 1e-4;
+    const inStage = (p) => p.y > 30.5 && p.y < 33.5 && Math.abs(along(p) - u) < 1.2;
+    const verts = [];
+    for (const t of localTris) {
+      if (t.mat !== M.plasterWhite) continue;
+      if (![t.a, t.b, t.c].every((p) => onFace(p, 0.03) && p.y > 29 && p.y < 35 && Math.abs(along(p) - u) < 1.2)) continue;
+      verts.push(t.a, t.b, t.c);
+    }
+    assert.ok(verts.length > 0, `clock face ${axis}${at}: white disc exists`);
+    const us = verts.map(along), ys = verts.map((p) => p.y);
+    const cu = (Math.min(...us) + Math.max(...us)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const r = (Math.max(...ys) - Math.min(...ys)) / 2;
+    assert.ok(Math.abs(r - 1.0) < 0.01, `clock face ${axis}${at}: disc radius ${r.toFixed(3)} m should be 1.0 m`);
+    assert.ok(Math.abs(cu - u) < 0.01, `clock face ${axis}${at}: disc centred on the face axis`);
+    assert.ok(Math.abs(cy - 31.85) < 0.01, `clock face ${axis}${at}: disc centre ${cy.toFixed(3)} m should sit at 31.85 m`);
+    assert.ok(Math.max(...ys) <= 33.11, `clock face ${axis}${at}: disc top ${Math.max(...ys).toFixed(3)} m must stay below the 33.11 m cornice`);
+    assert.ok(Math.min(...ys) >= 30.5, `clock face ${axis}${at}: disc bottom ${Math.min(...ys).toFixed(3)} m must stay above the 30.5 m stage floor`);
+    for (const p of verts) {
+      assert.ok(Math.abs(Math.hypot(along(p) - cu, p.y - cy) - r) < 0.01, `clock face ${axis}${at}: rim is a circle`);
+    }
+    const facePt = (du, dy) => axis === 'x'
+      ? new THREE.Vector3(at, cy + dy, cu + du)
+      : new THREE.Vector3(cu + du, cy + dy, at);
+    for (const [du, dy] of [[0, 0.9], [0, -0.9], [-0.9, 0], [0.9, 0]]) {
+      const target = facePt(du, dy);
+      const orig = target.clone().addScaledVector(normal, 6);
+      const hits = rayHits(localTris, orig, normal.clone().negate());
+      assert.ok(hits.length > 0, `clock face ${axis}${at} rim (${du}, ${dy}): ray must hit`);
+      assert.equal(hits[0].mat, M.plasterWhite, `clock face ${axis}${at} rim (${du}, ${dy}): the disc is the first surface`);
+      assert.ok(Math.abs(6 - hits[0].t - 0.03) < 0.005, `clock face ${axis}${at} rim (${du}, ${dy}): disc lies 3 cm proud`);
+    }
+    for (const [du, dy] of [[0, 1.02], [0, -1.02], [-1.02, 0], [1.02, 0]]) {
+      const target = facePt(du, dy);
+      const hits = rayHits(localTris, target.clone().addScaledVector(normal, 6), normal.clone().negate());
+      assert.ok(hits.length > 0, `clock face ${axis}${at} beyond the rim (${du}, ${dy}): ray must hit`);
+      assert.equal(hits[0].mat, M.brick, `clock face ${axis}${at} beyond the rim (${du}, ${dy}): no band or ledge overhangs the disc`);
+      assert.ok(Math.abs(6 - hits[0].t) < 0.005, `clock face ${axis}${at} beyond the rim (${du}, ${dy}): bare brick face`);
+    }
+    // Disc bounds: 2 cm thick at the panel plane, 1 cm proud of the outline. No band, ledge, deck or octagon
+    // geometry may touch it (the cornice previously crossed the upper half).
+    const mins = [Infinity, Infinity, Infinity], maxs = [-Infinity, -Infinity, -Infinity];
+    for (const p of verts) {
+      for (const [k, c] of [[0, p.x], [1, p.y], [2, p.z]]) {
+        mins[k] = Math.min(mins[k], c - 0.01);
+        maxs[k] = Math.max(maxs[k], c + 0.01);
+      }
+    }
+    for (const t of localTris) {
+      if (t.mat === M.plasterWhite || t.mat === M.darkMetal) continue;
+      const ps = [t.a, t.b, t.c];
+      const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y), zs = ps.map((p) => p.z);
+      const tMin = [Math.min(...xs), Math.min(...ys), Math.min(...zs)];
+      const tMax = [Math.max(...xs), Math.max(...ys), Math.max(...zs)];
+      let overlap = true;
+      for (let k = 0; k < 3; k++) if (tMin[k] > maxs[k] || tMax[k] < mins[k]) overlap = false;
+      assert.equal(overlap, false,
+        `clock face ${axis}${at}: geometry at (${tMin.map((v) => v.toFixed(2)).join(', ')}) intersects the disc bounds`);
+    }
+    // Hands stay wholly inside the face: every darkMetal vertex within 1.0 m of the centre.
+    let hands = 0;
+    for (const t of localTris) {
+      if (t.mat !== M.darkMetal) continue;
+      if (![t.a, t.b, t.c].every((p) => inStage(p) && out(p) > 0.05 && out(p) < 0.1)) continue;
+      hands++;
+      for (const p of [t.a, t.b, t.c]) {
+        assert.ok(Math.hypot(along(p) - cu, p.y - cy) <= 0.99, `clock face ${axis}${at}: hand vertex (${along(p).toFixed(2)}, ${p.y.toFixed(2)}) stays inside the disc`);
+      }
+    }
+    assert.ok(hands >= 2, `clock face ${axis}${at}: minute and hour hands exist`);
+  }
+  // Bracing rings sit on the rib lines (finding 2): a horizontal ray at each brace's mid-height meets darkMetal
+  // at the rib radius instead of passing inside the cage.
+  for (const [y, label] of [[39.0, 'first'], [40.8, 'second'], [42.6, 'third'], [44.4, 'fourth'], [45.8, 'fifth']]) {
+    const hits = rayHitsBoth(localTris, new THREE.Vector3(-11.5, y + 0.04, 0), new THREE.Vector3(-1, 0, 0));
+    assert.ok(hits.length > 0, `spire ${label} brace: horizontal ray must hit`);
+    assert.equal(hits[0].mat, M.darkMetal, `spire ${label} brace material`);
+    const radial = 10 - hits[0].t;
+    const rib = 2.95 * (48.1 - y) / (48.1 - 37.2);
+    assert.ok(Math.abs(radial - rib) < 0.12, `spire ${label} brace at r ${radial.toFixed(3)} m vs rib line ${rib.toFixed(3)} m`);
+  }
+
+  // Both-sides gameplay buildingContact probes (0.48 m circle, 1.9 m walker height)
+  const checkSide = (uIn, wIn, uOut, wOut, y, label) => {
+    const pIn = toWorld(uIn, wIn, y), pOut = toWorld(uOut, wOut, y);
+    assert.equal(buildingContact(pIn.x, pIn.z, 0.48, y, 1.9, siteColls), true, `${label}: inside must be BLOCKED`);
+    assert.equal(buildingContact(pOut.x, pOut.z, 0.48, y, 1.9, siteColls), false, `${label}: just outside must be FREE`);
+  };
+  checkSide(0.0, 10.5, 0.0, 11.8, 0.5, 'South aisle wall');
+  checkSide(0.0, -10.5, 0.0, -11.8, 0.5, 'North aisle wall');
+  checkSide(-18.5, 10.0, -19.9, 10.0, 0.5, 'West aisle front');
+  checkSide(-24.0, 0.0, -26.6, 0.0, 0.5, 'Tower west wall beyond the steps');
+  checkSide(-22.0, 5.2, -22.0, 6.6, 0.5, 'Tower south wall');
+  checkSide(23.0, 0.0, 25.6, 0.0, 0.5, 'Apse drum east face');
+  checkSide(5.8, 13.5, 5.8, 14.6, 0.5, 'South porch frontispiece');
+  checkSide(5.8, -13.5, 5.8, -14.6, 0.5, 'North porch frontispiece');
+  for (const [u, y, w, expected, label] of [
+    [0.0, 22.0, 0.0, false, 'Air above the nave roof'],
+    [0.0, 18.0, 2.0, true, 'Nave roof band below the copper slope'],
+    [17.0, 19.0, 0.0, false, 'Air above the chancel roof'],
+    [17.0, 17.0, 0.0, true, 'Chancel roof band below the copper slope'],
+    [19.6, 19.0, 0.0, false, 'Air above the apse cone'],
+    [19.6, 17.0, 0.0, true, 'Apse cone band below the copper slope'],
+    [-21.5, 20.0, 0.0, true, 'Tower shaft at 20 m'],
+    [-25.8, 20.0, 0.0, false, 'Air beside the tower shaft'],
+    [5.8, 0.5, 13.9, true, 'South porch screen at ground level'],
+    [5.8, 0.5, 14.15, false, 'Air just outside the south porch screen'],
+    [5.8, 14.0, 13.45, true, 'South porch rake at 14 m'],
+    [3.0, 14.0, 13.45, false, 'Air beside the south porch rake at 14 m'],
+    [5.64, 28.16, 0.0, true, 'Ridge-turret cross at 28.16 m'],
+    [5.64, 28.25, 0.0, false, 'Air above the ridge-turret cross'],
+    [-24.25, 20.0, 5.15, true, 'SW corner pinnacle'],
+    [-24.25, 20.0, 6.3, false, 'Air beside the SW corner pinnacle'],
+    [-25.5, 0.1, 0.0, true, 'Main entrance granite step'],
+    [-27.0, 0.1, 0.0, false, 'Air west of the entrance step'],
+    [-20.15, 1.0, 7.8, true, 'St. Paul statue pedestal'],
+    [-20.15, 1.0, 9.4, false, 'Air beside the statue pedestal'],
+    [-21.5, 40.0, 0.0, true, 'Openwork steel spire band'],
+    [-16.5, 40.0, 0.0, false, 'Air beside the steel spire'],
+    [5.5, 25.0, 0.0, true, 'Ridge turret lantern'],
+    [8.0, 25.0, 0.0, false, 'Air beside the ridge turret']
+  ]) {
+    const p = toWorld(u, w, y);
+    assert.equal(buildingContact(p.x, p.z, 0.48, y, 1.9, siteColls), expected,
+      `${label} at (${u}, ${y}, ${w}) must be ${expected ? 'BLOCKED' : 'FREE'}`);
+  }
+  // Apse arc on both flanks at two heights: the colliders follow the 12 rendered facets, not the mirrored southern
+  // half circle of the old sectors (finding 4).
+  for (const deg of [30, 60, 90, 120, 150]) {
+    const a = deg * Math.PI / 180;
+    for (const y of [0.5, 10.0]) {
+      const pIn = toWorld(19.5 + 4.9 * Math.sin(a), 4.9 * Math.cos(a), y);
+      const pOut = toWorld(19.5 + 6.3 * Math.sin(a), 6.3 * Math.cos(a), y);
+      assert.equal(buildingContact(pIn.x, pIn.z, 0.48, y, 1.9, siteColls), true,
+        `Apse arc ${deg}° at ${y} m inside must be BLOCKED`);
+      assert.equal(buildingContact(pOut.x, pOut.z, 0.48, y, 1.9, siteColls), false,
+        `Apse arc ${deg}° at ${y} m outside must be FREE`);
+    }
+  }
+
+  // No doubled coplanar faces, same-facing or back-to-back (a real intersection > 1e-3 m² would z-fight).
+  const planeInfo = localTris.map((t) => {
+    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
+    const l = n.length();
+    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
+  }).filter(Boolean);
+  const polyArea = (p) => {
+    let a = 0;
+    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+    return a / 2;
+  };
+  const clipArea = (pa, pb) => {
+    if (polyArea(pa) < 0) pa.reverse();
+    if (polyArea(pb) < 0) pb.reverse();
+    let out = pa;
+    for (let i = 0; i < pb.length && out.length; i++) {
+      const a = pb[i], b = pb[(i + 1) % pb.length];
+      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
+      const inp = out;
+      out = [];
+      for (let j = 0; j < inp.length; j++) {
+        const p = inp[j], q = inp[(j + 1) % inp.length];
+        if (inside(p)) out.push(p);
+        if (inside(p) !== inside(q)) {
+          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
+          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        }
+      }
+    }
+    return Math.abs(polyArea(out));
+  };
+  let doubledFaces = 0;
+  for (let i = 0; i < planeInfo.length; i++) {
+    const A = planeInfo[i];
+    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = up.clone().cross(A.n).normalize();
+    const v = A.n.clone().cross(u).normalize();
+    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
+    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
+    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
+    for (let j = i + 1; j < planeInfo.length; j++) {
+      const B = planeInfo[j];
+      if (Math.abs(A.n.dot(B.n)) < 0.999) continue;
+      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > 0.01) continue;
+      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
+      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
+      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
+      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
+          Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
+      if (clipArea(pA, pB) > 1e-3) doubledFaces++;
+    }
+  }
+  assert.equal(doubledFaces, 0, 'no same-facing or back-to-back doubled coplanar faces in Kościół Matki Boskiej Bolesnej');
+
+  // OSM tree wall clearance: the 18 surveyed trees within 50 m of the site stay clear of the church.
+  const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
+  const nearOsm = cityConfig.OSM_TREES.filter((t) => Math.hypot(t.x - s.x, t.z - s.z) <= 50);
+  assert.equal(nearOsm.length, 18, '18 OSM trees within 50 m of Kościół Matki Boskiej Bolesnej');
+  for (const t of nearOsm) {
+    assert.equal(isClearOfWalls(t.x, t.z, 0.85, t.species >= 0 ? t.species : 0, 1.2), true,
+      `OSM tree (${t.x}, ${t.z}) stays clear of Kościół Matki Boskiej Bolesnej`);
+  }
+  assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Kościół Matki Boskiej Bolesnej is rejected');
+
+  // Direct named-segment clearances (finding 8). roadClearance is exact only within 6 m, so the old 18.43/29.50 m
+  // claims could not be substantiated; these are ring-vertex to raw OSM segment distances in the world frame.
+  const segDist = (px, pz, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / ((dx * dx + dz * dz) || 1)));
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  };
+  const ringPts = [];
+  for (let i = 0; i < s.ring.length; i += 2) ringPts.push([s.ring[i], s.ring[i + 1]]);
+  const minToPolylines = (lines) => {
+    let best = Infinity;
+    for (const pts of lines) {
+      for (const [px, pz] of ringPts) {
+        for (let j = 0; j + 1 < pts.length; j++) {
+          best = Math.min(best, segDist(px, pz, pts[j].x, pts[j].z, pts[j + 1].x, pts[j + 1].z));
+        }
+      }
+    }
+    return best;
+  };
+  const glog = minToPolylines(cityConfig.ROADS.filter((r) => r.name === 'Głogowska' && Math.abs(r.w - 9.8) < 0.05).map((r) => r.pts));
+  assert.ok(Math.abs(glog - 20.561) < 0.05, `Głogowska centreline ${glog.toFixed(3)} m (expected 20.561 m)`);
+  assert.ok(Math.abs(glog - 4.9 - 15.661) < 0.05, `Głogowska 9.8 m carriageway edge ${(glog - 4.9).toFixed(3)} m (expected 15.661 m)`);
+  const tram = minToPolylines(cityConfig.RAIL.filter((r) => r.kind === 'tram').map((r) => r.pts));
+  assert.ok(Math.abs(tram - 24.588) < 0.05, `nearest tram centreline ${tram.toFixed(3)} m (expected 24.588 m)`);
+  const nearTrees = cityConfig.OSM_TREES.map((t) => {
+    let d = Infinity;
+    for (let i = 0; i < ringPts.length; i++) {
+      const a = ringPts[i], b = ringPts[(i + 1) % ringPts.length];
+      d = Math.min(d, segDist(t.x, t.z, a[0], a[1], b[0], b[1]));
+    }
+    return { ...t, d };
+  }).sort((a, b) => a.d - b.d);
+  assert.ok(Math.abs(nearTrees[0].d - 10.24) < 0.05, `nearest mapped tree ${nearTrees[0].d.toFixed(2)} m from the ring`);
+  assert.ok((nearTrees[0].x - s.x) * sn + (nearTrees[0].z - s.z) * cs > 0, 'nearest tree is on the positive-z (south) side');
 });
 
 // -------------------------------------------------------------------------------------------------------------------

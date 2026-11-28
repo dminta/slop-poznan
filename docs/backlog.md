@@ -319,8 +319,8 @@ share are not thinned; [central-density record](observations/central-density-202
   [Ranked opportunities](observations/perf-older-devices-2026-11-11.md).
 - **City-specific buildings and empty land (surveyed 2026-11-25).** Queue, one task at a time, each visual → user
   approval before merge:
-  1. **Centre landmarks, one per task:** MB Bolesna.
-     Heights from the lidar, as for the existing landmarks; recipe in [world](world.md) (landmark pattern).
+  1. **Centre landmarks, one per task:** the queue is empty. Heights from the lidar, as for the existing landmarks;
+     recipe in [world](world.md) (landmark pattern).
      Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
      demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish. Its night
      glazing glows a uniform heavy orange; tone it down after a browser check
@@ -332,6 +332,9 @@ share are not thinned; [central-density record](observations/central-density-202
      Collegium Maius, Kościół Bernardynów, Zbawiciel, Enea Stadion, Ratusz, Hotel Bazar, Nowa Synagoga, Biblioteka
      Raczyńskich, NMP and Termy; many may be hidden contacts. Check each in the browser for flicker and fix the real ones
      with a zero-budget doubled-face test ([record](observations/landmark-zfight-2026-11-28.md)).
+     MB Bolesna surroundings: block 1137 renders as a large bare paved area around the church, while the real
+     churchyard is green with trees to the north, east and south and only the Głogowska forecourt is paved; give the
+     block its green and trees without moving the church site ([record](observations/mb-bolesna-2026-11-28.md)).
   2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
      each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
      1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets

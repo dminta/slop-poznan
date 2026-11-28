@@ -61,7 +61,8 @@ const HISTORIC_LANDMARKS = [
   { name: 'Palmiarnia', targetH: 18.7, id: 'palmiarnia', district: 'Łazarz' },
   { name: 'Kościół św. Małgorzaty', targetH: 21.6, id: 'kosciolswmalgorzaty', district: 'Śródka' },
   { name: 'Kościół św. Jana Jerozolimskiego', targetH: 18.2, id: 'kosciolswjanajerozolimskiego', district: 'Komandoria' },
-  { name: 'Kościół Wszystkich Świętych', targetH: 36.0, id: 'kosciolwszystkichswietych', district: 'Stare Miasto' }
+  { name: 'Kościół Wszystkich Świętych', targetH: 36.0, id: 'kosciolwszystkichswietych', district: 'Stare Miasto' },
+  { name: 'Kościół Matki Boskiej Bolesnej', targetH: 48.8, id: 'kosciolmbbolesnej', district: 'Łazarz' }
 ];
 
 test('all historic landmarks are registered in LANDMARK_SITES and CITY_LANDMARKS with Polish diacritics', () => {
@@ -83,7 +84,7 @@ test('historic landmarks build and match documented LiDAR elevations within 0.2 
   const colliders = [];
   historic.buildHistoricLandmarks({ group, colliders, M });
 
-  assert.equal(group.children.length, 21, 'emits 21 landmark building groups');
+  assert.equal(group.children.length, 22, 'emits 22 landmark building groups');
 
   for (const { name, targetH } of HISTORIC_LANDMARKS) {
     const site = LANDMARK_SITES[name];
@@ -516,8 +517,37 @@ test('lit window panes carry a per-pane seed in UV (all vertices of a pane share
     }
   });
 
-  assert.equal(totalPanes, 1530, 'all 1530 modelled M.glassLit window panes are identified');
-  assert.equal(seenSeeds.size, 1530, 'every pane has a distinct seed');
+  assert.equal(totalPanes, 1568, 'all 1568 modelled M.glassLit window panes are identified');
+  assert.equal(seenSeeds.size, 1568, 'every pane has a distinct seed');
+});
+
+test('Kościół Matki Boskiej Bolesnej builds after Komandoria so older pane seeds stay byte-identical', () => {
+  const group = new THREE.Group();
+  const colliders = [];
+  historic.buildHistoricLandmarks({ group, colliders, M });
+  const paneIds = (name) => {
+    const site = LANDMARK_SITES[name];
+    const lm = group.children.find((child) => {
+      const box = new THREE.Box3().setFromObject(child);
+      return Math.hypot((box.min.x + box.max.x) / 2 - site.x, (box.min.z + box.max.z) / 2 - site.z) < 25;
+    });
+    assert.ok(lm, `Found ${name}`);
+    const ids = new Set();
+    lm.traverse((n) => {
+      if (!n.isMesh || n.material !== M.glassLit) return;
+      const uv = n.geometry.attributes.uv.array;
+      for (let i = 0; i < uv.length; i += 2) ids.add(uv[i]);
+    });
+    return [...ids].sort((a, b) => a - b);
+  };
+  // The shader hashes uv.x for colour/brightness, so appending the new church after Komandoria keeps the older
+  // church's 21 seeds at their original 1812–1832 range (review finding 7).
+  assert.deepEqual(paneIds('Kościół św. Jana Jerozolimskiego'), Array.from({ length: 21 }, (_, i) => 1812 + i),
+    'Komandoria keeps its original 1812–1832 pane seeds');
+  const bolesna = paneIds('Kościół Matki Boskiej Bolesnej');
+  assert.equal(bolesna.length, 38, 'Kościół Matki Boskiej Bolesnej has 38 unique panes');
+  assert.equal(bolesna[0], 1833);
+  assert.equal(bolesna[37], 1870);
 });
 
 test('createLitWindowMaterial uses uInteriorGlow, UV per-pane hash and vertex lit probability', () => {

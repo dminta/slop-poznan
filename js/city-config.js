@@ -1723,6 +1723,7 @@ const CITY_LANDMARKS = [
   ['alfa', 'Domy Towarowe Alfa', 'Alfa', 'Alfa', 'Centrum'],
   ['kosciolswmalgorzaty', 'Kościół św. Małgorzaty', 'Św. Małgorzata', 'Kościół św. Małgorzaty', 'Śródka'],
   ['kosciolwszystkichswietych', 'Kościół Wszystkich Świętych', 'Wszyscy Święci', 'Kościół Wszystkich Świętych', 'Stare Miasto'],
+  ['kosciolmbbolesnej', 'Kościół Matki Boskiej Bolesnej', 'MB Bolesnej', 'Kościół Matki Boskiej Bolesnej', 'Łazarz'],
   ['kosciolswjanajerozolimskiego', 'Kościół św. Jana Jerozolimskiego', 'Komandoria', 'Kościół św. Jana Jerozolimskiego', 'Komandoria'],
   ['termymaltanskie', 'Termy Maltańskie', 'Termy Maltańskie', 'Termy Maltańskie', 'Malta'],
   ['stadium', 'Enea Stadion', 'Enea Stadion', 'Enea Stadion', 'Grunwald Południe']

@@ -243,6 +243,7 @@ const LANDMARK_ELEMENTS = {
   'Kościół św. Małgorzaty': ['way/129450547'],
   'Kościół św. Jana Jerozolimskiego': ['way/104784424'],
   'Kościół Wszystkich Świętych': ['way/107957751'],
+  'Kościół Matki Boskiej Bolesnej': ['way/164921869'],
   'Termy Maltańskie': ['way/158699450'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
@@ -293,6 +294,8 @@ const LANDMARK_H = {
   'Kościół św. Jana Jerozolimskiego': 18.2,
   // Kościół Wszystkich Świętych (ul. Grobla 1 / Mostowa 1, dawny zbór ewangelicki św. Krzyża): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) nave eaves 15.0 m, hipped slate ridge 23.8 m, west tower belfry 26.0 m, patinated-copper helm 33.2 m, finial/cross summit 36.02 m pointwise (36.12 m vs ±20 m site NMT median 58.18 m)
   'Kościół Wszystkich Świętych': 36.0,
+  // Kościół Matki Boskiej Bolesnej (ul. Głogowska 97, Łazarz): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-3) nave ridge 20.9 m, aisle roofs 8.8–11.5 m, sygnaturka 28.22 m, east apse cone apex 18.84 m, brick tower roof ~37.4 m, openwork steel spire summit 48.77 m at the highest native 0.5 m DSM cell (356983.5, 505044.0; 49.40 m vs the ±20 m site NMT median 83.98 m); the documented 39 m brick tower + 11 m HCP steel spire ≈ 50 m
+  'Kościół Matki Boskiej Bolesnej': 48.8,
   // Termy Maltańskie (ul. Termalna 1, Malta): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-2) sports hall barrel-vaulted roof eaves 18.3 m / crown 21.6 m (NMPT 87.08 m, 21.52 m above interior NMT median 65.56 m; 22.59 m vs ±20 m site NMT median 64.49 m; 24.16 m max pointwise on NE slope), aquapark sloped/curved roof 15.6→9.4 m, east foyer block 10.8–11.4 m (skylight 12.6 m), west sauna wing 11.0 / 6.4 m
   'Termy Maltańskie': 21.6
 };

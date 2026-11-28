@@ -48,6 +48,11 @@ const PALMIARNIA = { top: 18.7 };
 const MALGORZATA = { top: 21.6 };
 // Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1): nave eaves 9.5 m / N aisle 6.0 m / ridge 16.6 m, chancel 15.0 m / N sacristy 4.5 m, NW tower eaves 9.8 m / spire 16.6 m + finial 18.0 m, S Baroque dome 13.5 m / lantern 16.2 m, dividing gable bell-cote summit 18.2 m (18.07 m pointwise, 18.22 m vs ±20 m site NMT median)
 const KOMANDORIA = { top: 18.2 };
+// Measured 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-1-3, native 0.5 m lattice): the highest native DSM cell inside
+// the OSM ring is EPSG:2180 (356983.5, 505044.0), NMPT 133.38 m − bilinear NMT 84.61 m = 48.77 m pointwise (49.40 m
+// against the ±20 m site NMT median 83.98 m); the documented 39 m brick tower + 11 m HCP steel spire ≈ 50 m, so the
+// model follows the measured 48.8 m summit instead of the 47.52 m bilinear resample used before
+const BOLESNA = { top: 48.8 };
 
 const site = (name) => LANDMARK_SITES[name];
 
@@ -4964,6 +4969,404 @@ function buildKosciolWszystkichSwietych(group, colliders, M) {
   group.add(obj);
 }
 
+function buildKosciolMbBolesnej(group, colliders, M) {
+  const sSite = site('Kościół Matki Boskiej Bolesnej');
+  if (!sSite) return;
+  const obj = new THREE.Group();
+  const c0 = colliders.length;
+  const b = parts(0.20);
+
+  const wall = M.brick;
+  const trim = M.sandstone;
+  const plinth = M.clinker;
+  const stone = M.stoneGrey;
+  const copper = M.copper;
+  const metal = M.darkMetal;
+  const wood = M.wood;
+  const white = M.plasterWhite;
+  const bronze = M.bronze;
+  const glass = M.glassLit;
+
+  const roofQuad = (p0, p1, p2, p3) => {
+    const n = newell([p0, p1, p2, p3]);
+    put(b, copper, { poly: [p0, p1, p2, p3], n: n[1] < 0 ? [-n[0], -n[1], -n[2]] : n });
+  };
+  const panelN = (mat, poly, n, uv) => put(b, mat, { poly, n, uv });
+
+  // Local frame (site `ang` -0.4672 rad): x runs west→east along the nave, z north→south. The OSM outline is
+  // 49.4 × 27.3 m: a west tower projection at x -24.7..-19.3, a 22 m wide nave with side aisles to z ±11, shallow
+  // north and south porches at x 2.2..9.4, and a rounded east apse (semicircle r 5.5 m) centred at x 19.5.
+  const XW = -19.3, XN = 15.0, XCH = 19.5, XAE = 20.9;
+  const ZN = -5.5, ZS = 5.5, ZO = 11.0;
+  const EAVE = 15.0, RIDGE = 21.0, AISLE_EAVE = 8.8, AISLE_IN = 11.2, CH_RIDGE = 18.7;
+  const AX = 19.5, AR = 5.5;
+  const TXW = -24.7, TXE = -19.3, THZ = 5.6, TZC = 0;
+  const TSX0 = -23.8, TSX1 = -19.2, TSZ = 3.2;
+  const T_LOWER = 17.0, T_PINN = 22.8, T_SHAFT = 30.5, T_CLOCK = 33.5, T_OCT = 37.2;
+  const SPIRE_BASE = T_OCT, SPIRE_TIP = BOLESNA.top;
+  const TOWER_CX = (TSX0 + TSX1) / 2;
+  const octPts = (r, y) => {
+    const pts = [];
+    for (let k = 0; k < 8; k++) {
+      const a = Math.PI / 8 + k * Math.PI / 4;
+      pts.push([TOWER_CX + r * Math.sin(a), y, r * Math.cos(a)]);
+    }
+    return pts;
+  };
+
+  // --- Nave central body and its steep gable roof -------------------------------------------------------------
+  // The clerestory walls sit on the aisle roofs (11.2 m) and stop at the nave eave (15.0 m); the roof rises to the
+  // 20.9 m ridge measured along the centre line.
+  for (const s of [-1, 1]) {
+    const f = face('z', s > 0 ? ZS : ZN, s);
+    const z = s > 0 ? ZS - 0.2 : ZN + 0.2;
+    put(b, wall, [XN - XW, EAVE - AISLE_IN, 0.4, (XW + XN) / 2, AISLE_IN, z, s > 0 ? PZ : NZ]);
+    band(b, trim, f, XW, XN, EAVE - 0.38, 0.38, 0.12, (s > 0 ? PZ : NZ) | PY | NY);
+    band(b, plinth, f, XW, XN, AISLE_IN, 0.35, 0.10, SIDES | PY);
+  }
+  // West gable above the tower base, and the east gable that steps down to the lower chancel roof.
+  panelN(wall, [[XW, EAVE, ZN], [XW, EAVE, ZS], [XW, RIDGE, 0]], [-1, 0, 0]);
+  panelN(wall, [[XN, RIDGE, 0], [XN, EAVE, ZS], [XN, EAVE, ZN]], [1, 0, 0]);
+  roofQuad([XW, EAVE, ZS], [XN, EAVE, ZS], [XN, RIDGE, 0], [XW, RIDGE, 0]);
+  roofQuad([XN, EAVE, ZN], [XW, EAVE, ZN], [XW, RIDGE, 0], [XN, RIDGE, 0]);
+
+  // --- Chancel: a lower gable (18.7 m) between the nave and the apse -------------------------------------------
+  for (const s of [-1, 1]) {
+    const z = s > 0 ? ZS - 0.2 : ZN + 0.2;
+    put(b, wall, [XCH - XN, EAVE - AISLE_IN, 0.4, (XN + XCH) / 2, AISLE_IN, z, s > 0 ? PZ : NZ]);
+    band(b, trim, face('z', s > 0 ? ZS : ZN, s), XN, XCH, EAVE - 0.38, 0.38, 0.12, (s > 0 ? PZ : NZ) | PY | NY);
+  }
+  // East chancel end: a solid wall to the 15 m eave behind the apse, then the 15–18.7 m gable triangle. The old
+  // ground-to-apex triangle left 0.1–1 m high slits beside the apse (shots 04/06) and the chancel wall boxes have no
+  // +x end face, so a two-sided horizontal ray slipped through at z 5.45 and y 5/12 (review finding 1).
+  panelN(wall, [[XCH, 0, ZN], [XCH, 0, ZS], [XCH, EAVE, ZS], [XCH, EAVE, ZN]], [1, 0, 0]);
+  panelN(wall, [[XCH, EAVE, ZN], [XCH, EAVE, ZS], [XCH, CH_RIDGE, 0]], [1, 0, 0]);
+  roofQuad([XN, EAVE, ZS], [XCH, EAVE, ZS], [XCH, CH_RIDGE, 0], [XN, CH_RIDGE, 0]);
+  roofQuad([XCH, EAVE, ZN], [XN, EAVE, ZN], [XN, CH_RIDGE, 0], [XCH, CH_RIDGE, 0]);
+
+  // --- Side aisles: lean-to roofs from the 8.8 m outer eave up to the clerestory at 11.2 m ----------------------
+  for (const s of [-1, 1]) {
+    const zo = s > 0 ? ZO : -ZO;
+    const zc = s > 0 ? ZO - 0.2 : -ZO + 0.2;
+    put(b, wall, [XAE - XW, AISLE_EAVE, 0.4, (XW + XAE) / 2, 0, zc, s > 0 ? PZ : NZ]);
+    band(b, plinth, face('z', zo, s), XW, XAE, 0, 0.62, 0.12, (s > 0 ? PZ : NZ) | PY);
+    band(b, trim, face('z', zo, s), XW, XAE, AISLE_EAVE - 0.42, 0.42, 0.10, (s > 0 ? PZ : NZ) | PY | NY);
+    // Lean-to roof; the outer edge meets the wall top exactly (no soffit gap).
+    if (s > 0) roofQuad([XW, AISLE_EAVE, ZO], [XAE, AISLE_EAVE, ZO], [XAE, AISLE_IN, ZS], [XW, AISLE_IN, ZS]);
+    else roofQuad([XAE, AISLE_EAVE, -ZO], [XW, AISLE_EAVE, -ZO], [XW, AISLE_IN, ZN], [XAE, AISLE_IN, ZN]);
+    // West and east aisle gables close the roof ends. At the east (XAE) the base runs 0.2 m inside the chancel
+    // line so the end wall overlaps the enlarged apse drum instead of leaving the 0.1 m vertical slit of finding 1.
+    for (const [x, sx] of [[XW, -1], [XAE, 1]]) {
+      if (x === XAE) {
+        panelN(wall, s > 0
+          ? [[x, AISLE_EAVE, ZS - 0.2], [x, AISLE_EAVE, ZO], [x, AISLE_IN, ZS]]
+          : [[x, AISLE_EAVE, -ZO], [x, AISLE_EAVE, -(ZS - 0.2)], [x, AISLE_IN, -ZS]], [sx, 0, 0]);
+      } else {
+        panelN(wall, s > 0
+          ? [[x, AISLE_EAVE, ZS], [x, AISLE_EAVE, ZO], [x, AISLE_IN, ZS]]
+          : [[x, AISLE_EAVE, -ZO], [x, AISLE_EAVE, ZN], [x, AISLE_IN, ZN]], [sx, 0, 0]);
+      }
+    }
+  }
+  // Aisle west/east end walls below the gables (the east one reaches 0.2 m into the apse drum)
+  for (const x of [XW, XAE]) {
+    for (const s of [-1, 1]) {
+      const zi = x === XAE ? ZS - 0.2 : ZS;
+      put(b, wall, [0.4, AISLE_EAVE, ZO - zi, x + (x < 0 ? 0.2 : -0.2), 0, s * (zi + ZO) / 2, PX | NX | PY]);
+    }
+  }
+
+  // --- Rounded east apse: a semicircular drum and a copper half-cone, apex 18.7 m --------------------------------
+  put(b, wall, { ring: [AR, AR, AISLE_IN, 12, AX, 0, 0], a0: 0, sweep: Math.PI });
+  put(b, wall, { ring: [AR + 0.05, AR + 0.05, 0.7, 12, AX, 0, 0], a0: 0, sweep: Math.PI });
+  put(b, trim, { ring: [AR + 0.10, AR + 0.10, 0.38, 12, AX, AISLE_IN - 0.38, 0], a0: 0, sweep: Math.PI });
+  put(b, copper, { ring: [AR + 0.10, 0, CH_RIDGE - AISLE_IN, 12, AX, AISLE_IN, 0], a0: 0, sweep: Math.PI });
+  // Apse windows and the apex cross
+  for (const a of [Math.PI / 6, Math.PI / 3, Math.PI / 2, 2 * Math.PI / 3, 5 * Math.PI / 6]) {
+    win(b, M, rface(AX, 0, AR, a), 0, 3.4, 1.55, 4.2, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+  }
+  put(b, metal, [0.09, 0.65, 0.09, AX, CH_RIDGE - 0.2, 0, SIDES]);
+  put(b, metal, [0.62, 0.09, 0.09, AX, CH_RIDGE + 0.45, 0, SIDES | PY | NY]);
+  put(b, metal, [0.09, 0.26, 0.09, AX, CH_RIDGE + 0.54, 0, SIDES]);
+
+  // --- West tower: broad 17 m lower stage, four pinnacles, square clock/belfry shaft ------------------------------
+  put(b, wall, [TXE - TXW, T_LOWER, 2 * THZ, (TXW + TXE) / 2, 0, TZC, SIDES & ~PX]);
+  put(b, stone, [TXE - TXW + 0.2, 0.16, 2 * THZ + 0.2, (TXW + TXE) / 2, T_LOWER, TZC, NX | PZ | NZ | PY]);
+  // Plinth and cornice on the three exposed sides
+  for (const f of [face('x', TXW, -1), face('z', -THZ, -1), face('z', THZ, 1)]) {
+    const u0 = f.axis === 'x' ? -THZ : TXW;
+    const u1 = f.axis === 'x' ? THZ : TXE;
+    band(b, plinth, f, u0, u1, 0, 0.85, 0.14, (f.axis === 'x' ? (f.s > 0 ? PX : NX) : (f.s > 0 ? PZ : NZ)) | PY);
+    band(b, trim, f, u0, u1, T_LOWER - 0.55, 0.55, 0.18, (f.axis === 'x' ? (f.s > 0 ? PX : NX) : (f.s > 0 ? PZ : NZ)) | PY | NY);
+  }
+  // No west front gable screen: the real tower steps back from the 17 m lower-stage cornice to the shaft (photo 02).
+  // The old 0.35 m screen and its sandstone rake read as a pale diagonal strip crossing the tower face (shot 03), so
+  // both were removed along with the six screen collider bands.
+  // Four corner pinnacles
+  for (const px of [TXW + 0.45, TXE - 0.45]) {
+    for (const pz of [-THZ + 0.45, THZ - 0.45]) {
+      put(b, wall, [0.9, 4.6, 0.9, px, T_LOWER, pz, SIDES]);
+      frustum(b, stone, 0.95, 0.95, 0, 0, 1.2, px, T_LOWER + 4.6, pz);
+    }
+  }
+  // Square shaft: belfry 17–30.5 m, clock stage 30.5–33.5 m
+  put(b, wall, [TSX1 - TSX0, T_SHAFT - T_LOWER, 2 * TSZ, TOWER_CX, T_LOWER, 0, SIDES]);
+  band(b, trim, face('x', TSX0, -1), -TSZ, TSZ, T_SHAFT - 0.5, 0.5, 0.16, NX | PY | NY);
+  band(b, trim, face('x', TSX0, -1), -TSZ, TSZ, T_LOWER + 5.2, 0.28, 0.12, NX | PY);
+  band(b, trim, face('x', TSX0, -1), -TSZ, TSZ, T_LOWER + 5.5, 0.22, 0.10, NX | PY);
+  put(b, wall, [TSX1 - TSX0, T_CLOCK - T_SHAFT, 2 * TSZ, TOWER_CX, T_SHAFT, 0, SIDES]);
+  band(b, trim, face('x', TSX0, -1), -TSZ, TSZ, T_CLOCK - 0.39, 0.35, 0.16, NX | PY | NY);
+  // Belfry louvres (two tall round-arched dark openings on the west, south and north faces) and the clocks.
+  for (const f of [face('x', TSX0, -1), face('z', -TSZ, -1), face('z', TSZ, 1)]) {
+    const uc = f.axis === 'x' ? 0 : TOWER_CX;
+    for (const du of [-1.15, 1.15]) {
+      panel(b, trim, f, archOutline(2.0, 4.4), uc + du, T_LOWER + 6.4, 0.015);
+      panel(b, metal, f, archOutline(1.6, 4.05), uc + du, T_LOWER + 6.55, 0.04);
+    }
+  }
+  for (const f of [face('x', TSX0, -1), face('z', -TSZ, -1), face('z', TSZ, 1)]) {
+    const uc = f.axis === 'x' ? 0 : TOWER_CX;
+    // discOutline is base-anchored (its centre is r above v), so the 1.0 m disc must start at T_SHAFT + 0.35:
+    // the old v = T_SHAFT + 1.35 put the centre at 32.85 m and the top at 33.85 m, 0.35 m above the 33.5 m stage,
+    // so the 33.11 m cornice and the octagon soffit cut it into a "D" (shots 03/05). The disc now spans
+    // 30.85–32.85 m: 0.35 m above the 30.50 m lower band and 0.26 m below the 33.11 m cornice, 0.65 m clear of
+    // the octagon, so it reads as a whole circle with its hands from the street and from the drone views.
+    panel(b, white, f, discOutline(1.0, 12), uc, T_SHAFT + 0.35, 0.03);
+    panel(b, metal, f, rectOutline(0.10, 0.62), uc, T_SHAFT + 1.45, 0.06);
+    panel(b, metal, f, [[-0.42, 0], [0.0, 0.09], [0.0, 0.2], [-0.42, 0.11]], uc, T_SHAFT + 1.75, 0.08);
+  }
+  // Octagonal belfry (33.5–37.2 m), eight arched openings and a copper cap ring
+  put(b, wall, { ring: [3.15, 3.0, T_OCT - T_CLOCK, 8, TOWER_CX, T_CLOCK, 0], a0: Math.PI / 8 });
+  put(b, trim, { ring: [3.30, 3.30, 0.30, 8, TOWER_CX, T_OCT - 0.30, 0], a0: Math.PI / 8 });
+  // Close the octagon underside and the square clock-stage top 5 cm below it (a corbelled transition, not a hole);
+  // the 2.95 m deck left a 0.05 m annulus open to the hollow shaft in the drone views (finding 2). The top deck now
+  // reaches the trim's outer radius 3.30 m as one surface.
+  put(b, stone, { poly: octPts(3.15, T_CLOCK), n: [0, -1, 0] });
+  put(b, stone, { poly: [
+    [TOWER_CX - (TSX1 - TSX0) / 2, T_CLOCK - 0.10, -TSZ], [TOWER_CX + (TSX1 - TSX0) / 2, T_CLOCK - 0.10, -TSZ],
+    [TOWER_CX + (TSX1 - TSX0) / 2, T_CLOCK - 0.10, TSZ], [TOWER_CX - (TSX1 - TSX0) / 2, T_CLOCK - 0.10, TSZ]
+  ], n: [0, 1, 0] });
+  put(b, stone, { poly: octPts(3.30, T_OCT), n: [0, 1, 0] });
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4;
+    const f = rface(TOWER_CX, 0, 3.02, a);
+    panel(b, metal, f, archOutline(1.45, 2.55), 0, T_CLOCK + 0.55, 0.03);
+    panel(b, trim, f, archOutline(1.85, 2.80), 0, T_CLOCK + 0.40, 0.015);
+  }
+  // Openwork steel spire: 24 narrow tapering face strips with five bracing rings, orb and cross to 48.8 m.
+  const APEX_Y = SPIRE_TIP - 0.7;
+  const ribR = (y) => 2.95 * (APEX_Y - y) / (APEX_Y - SPIRE_BASE);
+  for (let k = 0; k < 24; k++) {
+    const a = k * Math.PI / 12;
+    const r = 2.95, w = k % 2 ? 0.22 : 0.32;
+    const p = (da, y) => [TOWER_CX + r * Math.sin(a + da), y, r * Math.cos(a + da)];
+    const tip = [TOWER_CX, APEX_Y, 0];
+    panelN(metal, [p(-w / r, SPIRE_BASE), p(w / r, SPIRE_BASE), tip], [Math.sin(a), 0.55, Math.cos(a)]);
+  }
+  // The bracing rings sit on the rib lines, not at hand-picked radii inside them (finding 2): at the first brace the
+  // rib is 2.38 m from the axis while the old ring stopped at 2.30 m, so the braces floated free of the cage.
+  for (const y of [SPIRE_BASE + 1.8, SPIRE_BASE + 3.6, SPIRE_BASE + 5.4, SPIRE_BASE + 7.2, SPIRE_BASE + 8.6]) {
+    const r = Math.max(0.12, ribR(y));
+    put(b, metal, { ring: [r, r, 0.08, 12, TOWER_CX, y, 0], a0: Math.PI / 12 });
+  }
+  put(b, bronze, { ring: [0.26, 0.16, 0.3, 8, TOWER_CX, SPIRE_TIP - 0.72, 0], cap: true });
+  put(b, metal, [0.07, 0.37, 0.07, TOWER_CX, SPIRE_TIP - 0.44, 0, SIDES]);
+  put(b, metal, [0.34, 0.07, 0.07, TOWER_CX, SPIRE_TIP - 0.07, 0, SIDES | PY | NY]);
+
+  // --- Ridge turret (sygnaturka) at x 5.5: 28.2 m summit measured on the 2024 lidar ----------------------------
+  const SYX = 5.5;
+  put(b, wall, [1.9, RIDGE + 3.1 - (RIDGE - 1.4), 1.9, SYX, RIDGE - 1.4, 0, SIDES]);
+  put(b, trim, [2.15, 0.22, 2.15, SYX, RIDGE + 3.1, 0, SIDES | PY]);
+  for (const f of [face('x', SYX - 0.95, -1), face('x', SYX + 0.95, 1), face('z', -0.95, -1), face('z', 0.95, 1)]) {
+    const u = f.axis === 'x' ? 0 : SYX;
+    panel(b, metal, f, archOutline(1.1, 2.1), u, RIDGE + 0.25, 0.03);
+  }
+  put(b, copper, { ring: [1.28, 0, 3.1, 8, SYX, RIDGE + 3.32, 0], a0: Math.PI / 8 });
+  put(b, metal, [0.07, 0.78, 0.07, SYX, RIDGE + 6.35, 0, SIDES]);
+  put(b, metal, [0.34, 0.07, 0.07, SYX, RIDGE + 7.13, 0, SIDES | PY | NY]);
+
+  // --- North and south porches: shallow 2.6 m projections with tall frontispiece gables --------------------------
+  for (const s of [-1, 1]) {
+    const z0 = s > 0 ? ZO : -13.6, z1 = s > 0 ? 13.6 : -ZO;
+    const zc = (z0 + z1) / 2;
+    put(b, wall, [7.2, 11.0, 2.25, 5.8, 0, s > 0 ? (ZO + 13.25) / 2 : -(ZO + 13.25) / 2, PX | NX]);
+    put(b, copper, [7.35, 0.18, 2.4, 5.8, 11.0, s > 0 ? (ZO + 13.25) / 2 : -(ZO + 13.25) / 2, SIDES | PY]);
+    // Frontispiece screen: 0.35 m thick, 11.0 m to the 15.5 m apex.
+    const zf = s * 13.6, zb = s * 13.25;
+    panelN(wall, [[2.2, 0, zf], [9.4, 0, zf], [9.4, 11.0, zf], [2.2, 11.0, zf]], [0, 0, s]);
+    panelN(wall, [[2.2, 0, zb], [2.2, 11.0, zb], [9.4, 11.0, zb], [9.4, 0, zb]], [0, 0, -s]);
+    panelN(wall, [[2.2, 11.0, zf], [9.4, 11.0, zf], [5.8, 15.5, zf]], [0, 0, s]);
+    panelN(wall, [[5.8, 15.5, zb], [9.4, 11.0, zb], [2.2, 11.0, zb]], [0, 0, -s]);
+    panelN(trim, [[2.2, 11.0, zf], [5.8, 15.5, zf], [5.8, 15.5, zb], [2.2, 11.0, zb]], [-1, 0.4, 0]);
+    panelN(trim, [[9.4, 11.0, zf], [9.4, 11.0, zb], [5.8, 15.5, zb], [5.8, 15.5, zf]], [1, 0.4, 0]);
+    // Rose window, portal and cross on the frontispiece
+    const f = face('z', zf, s);
+    panel(b, trim, f, discOutline(1.55, 12), 5.8, 7.6, 0.02);
+    panel(b, glass, f, discOutline(1.25, 12), 5.8, 7.85, 0.05, 0.20);
+    panel(b, trim, f, archOutline(2.9, 4.2), 5.8, 0, 0.02);
+    panel(b, wood, f, archOutline(2.35, 3.8), 5.8, 0, 0.055);
+    band(b, stone, f, 4.4, 7.2, 4.15, 0.22, 0.28, SIDES | PY);
+    put(b, metal, [0.07, 0.22, 0.07, 5.8, 15.5, s * 13.58, SIDES]);
+    put(b, metal, [0.34, 0.07, 0.07, 5.8, 15.72, s * 13.58, SIDES | PY | NY]);
+    put(b, metal, [0.07, 0.33, 0.07, 5.8, 15.79, s * 13.58, SIDES]);
+  }
+
+  // --- Main west portal, tower window, statues, steps ----------------------------------------------------------
+  const fW = face('x', TXW, -1);
+  panel(b, trim, fW, archOutline(3.7, 5.5, 8), 0, 0, 0.03);
+  panel(b, wood, fW, archOutline(3.05, 4.9, 8), 0, 0, 0.06);
+  band(b, stone, fW, -1.95, 1.95, 4.85, 0.30, 0.30, SIDES | PY);
+  // Gabled portal hood
+  panelN(wall, [[TXW - 0.45, 5.4, -2.25], [TXW - 0.45, 8.0, 0], [TXW - 0.45, 5.4, 2.25]], [-1, 0, 0]);
+  panelN(wall, [[TXW, 5.4, 2.25], [TXW - 0.45, 8.0, 0], [TXW - 0.45, 5.4, -2.25], [TXW, 5.4, -2.25]], [0, 0.6, 0]);
+  put(b, metal, [0.07, 0.25, 0.07, TXW - 0.45, 8.0, 0, SIDES]);
+  put(b, metal, [0.34, 0.07, 0.07, TXW - 0.45, 8.25, 0, SIDES | PY | NY]);
+  put(b, metal, [0.07, 0.23, 0.07, TXW - 0.45, 8.32, 0, SIDES]);
+  // Three-light tower window and a cross in front of it
+  win(b, M, fW, 0, 8.6, 3.15, 5.5, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+  for (const du of [-0.82, 0.82]) put(b, trim, fbox(fW, du, 0.16, 8.85, 3.6, 0.07, 0.1, SIDES | PY));
+  put(b, metal, [0.07, 0.65, 0.07, TXW - 0.18, 10.0, 0, SIDES]);
+  put(b, metal, [0.5, 0.07, 0.07, TXW - 0.18, 10.65, 0, SIDES | PY | NY]);
+  put(b, metal, [0.07, 0.13, 0.07, TXW - 0.18, 10.72, 0, SIDES]);
+  // Granite steps
+  for (let k = 0; k < 3; k++) {
+    const d = 0.5 - k * 0.14;
+    put(b, stone, [d, 0.16, 3.8, TXW - d / 2 + 0.02, k * 0.16, 0, SIDES | PY]);
+  }
+  // Sts Peter and Paul on brick pedestals at the west aisle fronts
+  for (const s of [-1, 1]) {
+    put(b, wall, [1.35, 2.4, 1.35, -20.15, 0, s * 7.8, SIDES | PY]);
+    put(b, stone, [1.55, 0.18, 1.55, -20.15, 2.4, s * 7.8, SIDES | PY]);
+    statue(b, trim, -20.15, 2.58, s * 7.8, 1.9);
+  }
+
+  // --- Aisle and clerestory windows, pilasters and arcaded bands ------------------------------------------------
+  const aisleBays = [-16.6, -11.6, -6.6, -1.6, 12.6, 16.6];
+  const clereBays = [-16.6, -11.6, -6.6, -1.6, 3.4, 8.4, 13.4];
+  for (const s of [-1, 1]) {
+    const fOut = face('z', s * ZO, s);
+    const fCl = face('z', s * ZS, s);
+    for (const u of aisleBays) {
+      win(b, M, fOut, u, 3.5, 1.95, 4.55, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    }
+    for (const u of clereBays) {
+      win(b, M, fCl, u, 12.0, 1.15, 1.95, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    }
+    for (const u of [-19.0, -14.1, -9.1, -4.1, 0.6, 10.8, 14.6, 19.2]) {
+      put(b, wall, fbox(fOut, u, 0.62, 0.62, AISLE_EAVE - 0.42 - 0.62, 0.14, 0.28, SIDES));
+    }
+    // Arcaded frieze as a lighter dentil course under the eaves
+    band(b, trim, fOut, XW, XAE, AISLE_EAVE - 0.42, 0.24, 0.06, SIDES | PY);
+  }
+  // West and east aisle-front windows
+  for (const x of [XW, XAE]) {
+    const f = face('x', x, x < 0 ? -1 : 1);
+    for (const u of [-8.25, 8.25]) {
+      win(b, M, f, u, 3.5, 1.75, 4.3, { shape: 'arch', trim, sill: true, litShare: 0.20 });
+    }
+  }
+
+  emit(obj, b);
+
+  // --- Tight OBB colliders: walls to the eaves, roofs in their own bands, tower/apse/porches ---------------------
+  // Nave central body and its 15–21 m roof bands
+  collider(colliders, XW, XN, ZN, ZS, EAVE);
+  for (let k = 1; k <= 10; k++) {
+    const t = k / 10;
+    colliders.push({ minX: XW, maxX: XN, minZ: -ZS * (1 - t), maxZ: ZS * (1 - t), minY: EAVE + (RIDGE - EAVE) * (k - 1) / 10, maxY: EAVE + (RIDGE - EAVE) * t });
+  }
+  // Chancel and its 15–18.7 m roof bands
+  collider(colliders, XN, XCH, ZN, ZS, EAVE);
+  for (let k = 1; k <= 8; k++) {
+    const t = k / 8;
+    colliders.push({ minX: XN, maxX: XCH, minZ: -ZS * (1 - t), maxZ: ZS * (1 - t), minY: EAVE + (CH_RIDGE - EAVE) * (k - 1) / 8, maxY: EAVE + (CH_RIDGE - EAVE) * t });
+  }
+  // Side aisles and lean-to roof bands. The bands narrow uphill: each step covers the z range whose visible roof
+  // lies between its two heights, so a walker above the 8.887 m roof at z 10.8 is free (finding 3; the old bands
+  // widened uphill and blocked y = 10.0 there).
+  for (const s of [-1, 1]) {
+    const z0 = s > 0 ? ZS : -ZO, z1 = s > 0 ? ZO : -ZS;
+    collider(colliders, XW, XAE, Math.min(z0, z1), Math.max(z0, z1), AISLE_EAVE);
+    for (let k = 1; k <= 6; k++) {
+      const y0 = AISLE_EAVE + (AISLE_IN - AISLE_EAVE) * (k - 1) / 6;
+      const y1 = AISLE_EAVE + (AISLE_IN - AISLE_EAVE) * k / 6;
+      const zOut = ZO - (ZO - ZS) * (y0 - AISLE_EAVE) / (AISLE_IN - AISLE_EAVE);
+      const zIn = ZO - (ZO - ZS) * (y1 - AISLE_EAVE) / (AISLE_IN - AISLE_EAVE);
+      colliders.push({ minX: XW, maxX: XAE, minZ: s > 0 ? zIn : -zOut, maxZ: s > 0 ? zOut : -zIn, minY: y0, maxY: y1 });
+    }
+  }
+  // East apse drum: the 12 rendered facet planes are added as exact OBBs after fitToSite, three interior masses
+  // keep the half-cylinder solid, and the cone is banded out after fitToSite (see below).
+  // The interior is solid too: three nested boxes approximate the half-cylinder without blocking the outside corners.
+  colliders.push({ minX: AX, maxX: AX + 4.8, minZ: -2.0, maxZ: 2.0, minY: 0, maxY: AISLE_IN });
+  colliders.push({ minX: AX, maxX: AX + 3.5, minZ: -4.0, maxZ: 4.0, minY: 0, maxY: AISLE_IN });
+  colliders.push({ minX: AX, maxX: AX + 1.5, minZ: -AR, maxZ: AR, minY: 0, maxY: AISLE_IN });
+  // West tower: lower stage, pinnacles, shaft, clock, octagon, spire and cross
+  collider(colliders, TXW, TXE, -THZ, THZ, T_LOWER);
+  for (const px of [TXW + 0.45, TXE - 0.45]) {
+    for (const pz of [-THZ + 0.45, THZ - 0.45]) {
+      colliders.push({ minX: px - 0.5, maxX: px + 0.5, minZ: pz - 0.5, maxZ: pz + 0.5, minY: T_LOWER, maxY: T_PINN });
+    }
+  }
+  collider(colliders, TSX0, TSX1, -TSZ, TSZ, T_OCT);
+  for (let k = 1; k <= 6; k++) {
+    const y0 = T_OCT + (APEX_Y - T_OCT) * (k - 1) / 6;
+    const y1 = T_OCT + (APEX_Y - T_OCT) * k / 6;
+    const r = Math.max(0.12, ribR(y0) + 0.05);
+    colliders.push({ minX: TOWER_CX - r, maxX: TOWER_CX + r, minZ: -r, maxZ: r, minY: y0, maxY: y1 });
+  }
+  colliders.push({ minX: TOWER_CX - 0.3, maxX: TOWER_CX + 0.3, minZ: -0.3, maxZ: 0.3, minY: SPIRE_TIP - 0.8, maxY: SPIRE_TIP });
+  // Ridge turret
+  colliders.push({ minX: SYX - 1.0, maxX: SYX + 1.0, minZ: -1.0, maxZ: 1.0, minY: RIDGE - 1.4, maxY: RIDGE + 3.2 });
+  for (let k = 1; k <= 5; k++) {
+    const t = k / 5, r = 1.3 * (1 - t);
+    colliders.push({ minX: SYX - r, maxX: SYX + r, minZ: -r, maxZ: r, minY: RIDGE + 3.2 + 3.15 * (k - 1) / 5, maxY: RIDGE + 3.2 + 3.15 * t });
+  }
+  // The ridge-turret cross above the copper cone (27.30–28.20 m) was uncollided (finding 5).
+  colliders.push({ minX: SYX - 0.18, maxX: SYX + 0.18, minZ: -0.1, maxZ: 0.1, minY: RIDGE + 6.3, maxY: RIDGE + 7.2 });
+  // Porches: the low body, the 0.35 m frontispiece screen below its 11 m gable base and the tapered rake bands
+  for (const s of [-1, 1]) {
+    colliders.push({ minX: 2.2, maxX: 9.4, minZ: s > 0 ? ZO : -13.25, maxZ: s > 0 ? 13.25 : -ZO, minY: 0, maxY: 11.2 });
+    colliders.push({ minX: 2.2, maxX: 9.4, minZ: s > 0 ? 13.25 : -13.6, maxZ: s > 0 ? 13.6 : -13.25, minY: 0, maxY: 11.0 });
+    for (let k = 1; k <= 4; k++) {
+      const y0 = 11.0 + 4.5 * (k - 1) / 4;
+      const hw = 3.6 * (15.5 - y0) / 4.5;
+      colliders.push({ minX: 5.8 - hw, maxX: 5.8 + hw, minZ: s > 0 ? 13.25 : -13.6, maxZ: s > 0 ? 13.6 : -13.25, minY: y0, maxY: 11.0 + 4.5 * k / 4 });
+    }
+  }
+  // Entrance steps and the two statue pedestals
+  for (let k = 0; k < 3; k++) {
+    const d = 0.5 - k * 0.14;
+    colliders.push({ minX: TXW - d, maxX: TXW, minZ: -1.9, maxZ: 1.9, minY: 0, maxY: 0.16 * (k + 1) });
+  }
+  for (const s of [-1, 1]) colliders.push({ minX: -20.825, maxX: -19.475, minZ: s * 7.8 - 0.78, maxZ: s * 7.8 + 0.78, minY: 0, maxY: 4.5 });
+
+  const bb = new THREE.Box3().setFromObject(obj);
+  const bc = bb.getCenter(new THREE.Vector3());
+  fitToSite([obj], sSite, colliders, c0, { height: BOLESNA.top, horizontal: 1, offset: [bc.x, bc.z] });
+  // The apse drum is a 12-facet polygon. Add each rendered facet as an exact OBB (outer face on the facet plane,
+  // corners on its vertices) and band the round cone with circles; the old six sectors covered the southern half
+  // circle and left the visible eastern arc free (review finding 4, e.g. (23.531, -4.031) at y 0.5).
+  const ap = AR * Math.cos(Math.PI / 12);
+  const halfChord = AR * Math.sin(Math.PI / 12);
+  for (let k = 0; k < 12; k++) {
+    const am = (k + 0.5) * Math.PI / 12;
+    pushLocalObb(colliders, sSite, AX + (ap - 0.3) * Math.sin(am), (ap - 0.3) * Math.cos(am), halfChord, 0.3, am, 0, AISLE_IN);
+  }
+  const csA = Math.cos(sSite.ang || 0), snA = Math.sin(sSite.ang || 0);
+  const axW = sSite.x + AX * csA, azW = sSite.z - AX * snA;
+  for (let k = 1; k <= 8; k++) {
+    const r = (AR + 0.10) * (1 - (k - 0.5) / 8);
+    colliders.push({
+      minX: axW - r, maxX: axW + r, minZ: azW - r, maxZ: azW + r,
+      minY: AISLE_IN + (CH_RIDGE - AISLE_IN) * (k - 1) / 8,
+      maxY: AISLE_IN + (CH_RIDGE - AISLE_IN) * k / 8,
+      circle: { cx: axW, cz: azW, r }
+    });
+  }
+  group.add(obj);
+}
+
 function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   _litPaneId = 0;
   _currentLitMat = M.glassLit;
@@ -4988,6 +5391,7 @@ function buildHistoricLandmarks({ group, colliders, entranceClearances, M }) {
   buildKosciolSwMalgorzaty(group, colliders, M);
   buildKosciolWszystkichSwietych(group, colliders, M);
   buildKosciolSwJanaJerozolimskiego(group, colliders, M);
+  buildKosciolMbBolesnej(group, colliders, M);
 }
 
 export { buildHistoricLandmarks };

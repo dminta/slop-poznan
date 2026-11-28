@@ -58,14 +58,14 @@ async function buildCity() {
 
 // The single landmark reserve table (buildings.js) drives both reserve mechanisms. Part 0 of the Wszystkich Świętych
 // task replaced the two hand-written name lists with it and left the generic city byte-identical; Part 1 then added the
-// 7 expected suppressions inside the church. This pins the whole-city footprints and colliders, stronger than the exact
-// collider count alone.
+// 7 expected suppressions inside the church, and Kościół Matki Boskiej Bolesnej adds 11 inside its block 1137 ring.
+// This pins the whole-city footprints and colliders, stronger than the exact collider count alone.
 test('landmark reserve table: generic city footprints and colliders match the pinned digest', async () => {
   const { city } = await buildCity();
   const payload = JSON.stringify({ colliders: city.colliders, blocks: city.allBlocks });
   const digest = createHash('sha256').update(payload).digest('hex');
-  assert.equal(city.colliders.length, 51625, 'exact city-wide generic collider count (51,632 -> 51,625: 7 removed inside Kościół Wszystkich Świętych, 0 reshaped; this harness uses the real rail clearance)');
-  assert.equal(digest, 'c9d1745b401e4a9c146ce9d33429c2deb3acb34df663fd0ae39997499d005424', 'whole-city generic footprints and colliders digest (46efb84 + the 7 buildings suppressed inside Kościół Wszystkich Świętych; all other blocks byte-identical)');
+  assert.equal(city.colliders.length, 51614, 'exact city-wide generic collider count (51,632 -> 51,614: 7 removed inside Kościół Wszystkich Świętych and 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped; this harness uses the real rail clearance)');
+  assert.equal(digest, 'f11aedacdba79456a44c4c46984e21e36207198361edd91bb3c8e18da0470948', 'whole-city generic footprints and colliders digest (46efb84 + the 7 buildings suppressed inside Kościół Wszystkich Świętych + the 11 inside Kościół Matki Boskiej Bolesnej; all other blocks byte-identical)');
 });
 
 // The church's block 607 record `Stare Miasto_336_248` keeps its four outside footprints byte-identical after the
@@ -77,6 +77,20 @@ test('Kościół Wszystkich Świętych keeps its block 607 neighbours byte-ident
   assert.equal(rec.footprints.length, 4, 'four outside masses remain');
   const digest = createHash('sha256').update(JSON.stringify(rec.footprints)).digest('hex').slice(0, 16);
   assert.equal(digest, 'ed40657b78688795', 'the four retained footprints are byte-identical');
+});
+
+// The church's block 1137 record `Łazarz_-2463_1782` loses all 11 generic masses to the landmark ring; the adjacent
+// block 1103 records stay byte-identical (digest pinned below).
+test('Kościół Matki Boskiej Bolesnej keeps block 1137 neighbours and block 1103 byte-identical', async () => {
+  const { city } = await buildCity();
+  const rec = city.allBlocks.filter((b) => b.srcBlockId === 1137).find((b) => b.id === 'Łazarz_-2463_1782');
+  assert.ok(rec, 'block 1137 record survives');
+  assert.equal(rec.footprints.length, 0, 'all 11 generic masses inside the church ring are suppressed');
+  const adjacent = city.allBlocks.filter((b) => b.srcBlockId === 1103);
+  assert.equal(adjacent.length, 8, 'block 1103 still has its eight records');
+  assert.equal(createHash('sha256').update(JSON.stringify(adjacent)).digest('hex'),
+    '3ded2cce8c57f9a3e411c3357c63c384a443a7d169d40a682b7b9fcf127195fa',
+    'block 1103 records are byte-identical');
 });
 
 // Footprints on a 2 m raster, each cell counted once for the block under it; returns block id -> built m²
