@@ -1164,8 +1164,9 @@ function buildMuzeumWojskowe({ group, colliders, M }) {
   const nU0 = -3.35, nU1 = 4.9, nUc = (nU0 + nU1) / 2, nW = nU1 - nU0;
   put(b, M.stoneGrey, [nW - 1.0, gfTop, 3.25, nUc, 0, -27.825, SIDES]);
   put(b, M.plasterWhite, [nW, roofY - gfTop, 3.25, nUc, gfTop, -27.825, SIDES]);
-  put(b, M.concrete, [nW + 0.14, 0.42, 3.35, nUc, gfTop, -27.825, SIDES | PY | NY]);
-  put(b, M.concrete, [nW + 0.18, 0.45, 3.35, nUc, top - 0.45, -27.825, SIDES | PY | NY]);
+  // The bands stop at the main body's band face (z = -26.27) so their coplanar tops never double over the main band.
+  put(b, M.concrete, [nW + 0.14, 0.42, 3.11, nUc, gfTop, -27.825, SIDES | PY | NY]);
+  put(b, M.concrete, [nW + 0.18, 0.45, 3.07, nUc, top - 0.45, -27.825, SIDES | PY | NY]);
   put(b, M.slate, [nW - 0.4, 0.15, 2.8, nUc, roofY, -27.825, PY]);
 
   // Main upper cantilevered box + floor & parapet concrete bands
@@ -1194,9 +1195,9 @@ function buildMuzeumWojskowe({ group, colliders, M }) {
     for (const g of upperGroups) {
       const wc = (g.w0 + g.w1) / 2, span = g.w1 - g.w0;
       panel(b, M.glassLit, fU, rectOutline(span, 2.2), wc, 5.4, 0.035);
-      put(b, M.darkMetal, fbox(fU, wc, span + 0.08, 5.33, 0.09, 0.06, 0.1, SIDES | PY));
-      put(b, M.darkMetal, fbox(fU, wc, span + 0.08, 7.6, 0.09, 0.06, 0.1, SIDES | NY));
-      put(b, M.darkMetal, fbox(fU, wc, span, 6.52, 0.08, 0.055, 0.09, SIDES)); // horizontal transom (per elevation CC)
+      put(b, M.darkMetal, fbox(fU, wc, span + 0.08, 5.33, 0.09, 0.105, 0.1, SIDES | PY));
+      put(b, M.darkMetal, fbox(fU, wc, span + 0.08, 7.6, 0.09, 0.105, 0.1, SIDES | NY));
+      put(b, M.darkMetal, fbox(fU, wc, span, 6.52, 0.08, 0.105, 0.1, SIDES)); // horizontal transom (per elevation CC)
       for (let i = 0; i <= g.divs; i++) {
         const mw = g.w0 + (span * i) / g.divs;
         put(b, M.darkMetal, fbox(fU, mw, 0.09, 5.4, 2.2, 0.055, 0.09, SIDES));
@@ -1217,14 +1218,14 @@ function buildMuzeumWojskowe({ group, colliders, M }) {
       const wc = (bay.w0 + bay.w1) / 2, span = bay.w1 - bay.w0;
       if (bay.kind === 'entry') {
         panel(b, M.glassLit, fG, rectOutline(span, 2.95), wc, 0.48, 0.035);
-        put(b, M.darkMetal, fbox(fG, wc, span + 0.12, 2.65, 0.1, 0.06, 0.1, SIDES)); // door transom
+        put(b, M.darkMetal, fbox(fG, wc, span - 0.09, 2.65, 0.1, 0.11, 0.1, SIDES)); // door transom
         for (const s of [-0.5, -0.18, 0.18, 0.5]) {
           put(b, M.darkMetal, fbox(fG, wc + s * span, 0.09, 0.48, 2.95, 0.06, 0.1, SIDES));
         }
       } else {
         panel(b, M.glassLit, fG, rectOutline(span, 2.8), wc, 0.62, 0.03);
-        put(b, M.darkMetal, fbox(fG, wc, span + 0.08, 0.56, 0.08, 0.05, 0.08, SIDES | PY));
-        put(b, M.darkMetal, fbox(fG, wc, span + 0.08, 3.42, 0.08, 0.05, 0.08, SIDES | NY));
+        put(b, M.darkMetal, fbox(fG, wc, span + 0.08, 0.56, 0.08, 0.1, 0.08, SIDES | PY));
+        put(b, M.darkMetal, fbox(fG, wc, span + 0.08, 3.42, 0.08, 0.1, 0.08, SIDES | NY));
         put(b, M.darkMetal, fbox(fG, wc, 0.07, 0.62, 2.8, 0.05, 0.08, SIDES));
       }
     }
@@ -1246,7 +1247,8 @@ function buildMuzeumWojskowe({ group, colliders, M }) {
     const fn = face('z', -29.45, -1);
     panel(b, M.glassLit, fn, rectOutline(nW - 2.6, 2.15), nUc, 5.45, 0.035);
     const fs = face('z', mw1, 1);
-    panel(b, M.glassLit, fs, rectOutline(mW - 2.4, 2.75), mcU, 0.6, -0.3);
+    // Sit the pane 3.5 cm proud of the recessed ground-floor core face (z = 29.15), not on it.
+    panel(b, M.glassLit, fs, rectOutline(mW - 2.4, 2.75), mcU, 0.6, -0.265);
     panel(b, M.glassLit, fs, rectOutline(mW - 2.2, 2.15), mcU, 5.45, 0.035);
   }
 
@@ -1258,8 +1260,9 @@ function buildMuzeumWojskowe({ group, colliders, M }) {
     const sTop = 8.4;
     put(b, M.stoneGrey, [sW - 0.4, gfTop, sD - 0.6, su + 0.15, 0, sw, SIDES]);
     put(b, M.plasterWhite, [sW, sTop - gfTop - 0.35, sD, su, gfTop, sw, SIDES]);
-    put(b, M.concrete, [sW + 0.12, 0.38, sD + 0.12, su, gfTop, sw, SIDES | PY | NY]);
-    put(b, M.concrete, [sW + 0.14, 0.4, sD + 0.14, su, sTop - 0.4, sw, SIDES | PY | NY]);
+    // Bands stop 1 cm short of the main body's band (u = -3.42) so their coplanar top faces never overlap.
+    put(b, M.concrete, [sW - 0.16, 0.38, sD + 0.12, su, gfTop, sw, SIDES | PY | NY]);
+    put(b, M.concrete, [sW - 0.16, 0.4, sD + 0.14, su, sTop - 0.4, sw, SIDES | PY | NY]);
     put(b, M.slate, [sW - 0.3, 0.12, sD - 0.3, su, sTop - 0.35, sw, PY]);
     const fw = face('x', su0, -1);
     panel(b, M.glassLit, fw, rectOutline(sD - 1.6, 2.1), sw, 5.4, 0.035);

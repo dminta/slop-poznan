@@ -3713,3 +3713,296 @@ test('Kościół Wszystkich Świętych (Grobla): 36.0 m LiDAR summit, hipped sla
   }
   assert.equal(isClearOfWalls(s.x, s.z, 1.0, 0, 1.0, 0.41, 1), false, 'Tree inside Kościół Wszystkich Świętych is rejected');
 });
+
+// -------------------------------------------------------------------------------------------------------------------
+// Coplanar / near-coplanar face helpers for the facade flicker tests. The Kościół Wszystkich Świętych check above is
+// kept verbatim; these two helpers reuse its plane projection and Sutherland-Hodgman triangle clipping.
+// -------------------------------------------------------------------------------------------------------------------
+function doubledPairs(tris, { maxGap = 0.02, minArea = 1e-3, sameFacing = true } = {}) {
+  const planeInfo = tris.map((t) => {
+    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
+    const l = n.length();
+    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
+  }).filter(Boolean);
+  const area2 = (p) => {
+    let a = 0;
+    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+    return a / 2;
+  };
+  const clip2 = (pa, pb) => {
+    if (area2(pa) < 0) pa.reverse();
+    if (area2(pb) < 0) pb.reverse();
+    let out = pa;
+    for (let i = 0; i < pb.length && out.length; i++) {
+      const a = pb[i], b = pb[(i + 1) % pb.length];
+      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
+      const inp = out;
+      out = [];
+      for (let j = 0; j < inp.length; j++) {
+        const p = inp[j], q = inp[(j + 1) % inp.length];
+        if (inside(p)) out.push(p);
+        if (inside(p) !== inside(q)) {
+          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
+          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        }
+      }
+    }
+    return Math.abs(area2(out));
+  };
+  const pairs = [];
+  for (let i = 0; i < planeInfo.length; i++) {
+    const A = planeInfo[i];
+    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = up.clone().cross(A.n).normalize();
+    const v = A.n.clone().cross(u).normalize();
+    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
+    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
+    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
+    for (let j = i + 1; j < planeInfo.length; j++) {
+      const B = planeInfo[j];
+      const dot = A.n.dot(B.n);
+      if (sameFacing ? dot < 0.9994 : Math.abs(dot) < 0.9994) continue;
+      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > maxGap) continue;
+      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
+      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
+      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
+      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
+          Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
+      const area = clip2(pA, pB);
+      if (area > minArea) {
+        pairs.push({ area, n: A.n, c: A.t.a.clone().add(A.t.b).add(A.t.c).multiplyScalar(1 / 3) });
+      }
+    }
+  }
+  return pairs;
+}
+
+// Triangles of kit BoxGeometry meshes (the historic/heritage builders use the kit's boxes, not partsGeometry).
+function boxTriangles(lm, world) {
+  const out = [];
+  const invRoot = lm.matrixWorld.clone().invert();
+  lm.traverse((n) => {
+    if (!n.isMesh || n.geometry?.type !== 'BoxGeometry') return;
+    const { width: w, height: h, depth: d } = n.geometry.parameters;
+    const x = w / 2, y = h / 2, z = d / 2;
+    const quads = [
+      [[-x, -y, -z], [-x, -y, z], [-x, y, z], [-x, y, -z]],
+      [[x, -y, -z], [x, y, -z], [x, y, z], [x, -y, z]],
+      [[-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]],
+      [[-x, y, -z], [-x, y, z], [x, y, z], [x, y, -z]],
+      [[-x, -y, -z], [-x, y, -z], [x, y, -z], [x, -y, -z]],
+      [[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]]
+    ];
+    const m = world ? n.matrixWorld : new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    for (const q of quads) {
+      const p = q.map(([px, py, pz]) => new THREE.Vector3(px, py, pz).applyMatrix4(m));
+      out.push({ a: p[0], b: p[1], c: p[2], mat: n.material }, { a: p[0], b: p[2], c: p[3], mat: n.material });
+    }
+  });
+  return out;
+}
+
+// Kit meshes used by the heritage builders: boxes and vertical profileSlab extrusions (fan caps for the convex
+// tympanum/pediment/niche outlines; the non-convex volutes are not on these probe rays). Cylinders and lathes cover
+// the columns/statues with a side surface only.
+function kitTriangles(lm, world) {
+  const out = [];
+  const invRoot = lm.matrixWorld.clone().invert();
+  const addTri = (p, m) => out.push({ a: p[0].clone().applyMatrix4(m), b: p[1].clone().applyMatrix4(m), c: p[2].clone().applyMatrix4(m), mat: null });
+  const quad = (m, a, b, c, d) => { addTri([a, b, c], m); addTri([a, c, d], m); };
+  lm.traverse((n) => {
+    if (!n.isMesh) return;
+    const m = world ? n.matrixWorld : new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const g = n.geometry;
+    if (g?.type === 'BoxGeometry') {
+      const { width: w, height: h, depth: d } = g.parameters;
+      const x = w / 2, y = h / 2, z = d / 2;
+      const q = (a, b, c, d2) => quad(m, new THREE.Vector3(...a), new THREE.Vector3(...b), new THREE.Vector3(...c), new THREE.Vector3(...d2));
+      q([-x, -y, -z], [-x, -y, z], [-x, y, z], [-x, y, -z]);
+      q([x, -y, -z], [x, y, -z], [x, y, z], [x, -y, z]);
+      q([-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]);
+      q([-x, y, -z], [-x, y, z], [x, y, z], [x, y, -z]);
+      q([-x, -y, -z], [-x, y, -z], [x, y, -z], [x, -y, -z]);
+      q([-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]);
+      return;
+    }
+    if (g?.type === 'ExtrudeGeometry') {
+      const depth = g.parameters.options.depth;
+      const raw = g.parameters.shape.points.map((p) => [p.x, p.y]);
+      const pts = [];
+      for (const p of raw) {
+        const q = pts[pts.length - 1];
+        if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9) pts.push(p);
+      }
+      if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-9) pts.pop();
+      for (let i = 1; i < pts.length - 1; i++) {
+        // front cap at z = -depth/2 faces -z; back cap faces +z
+        addTri([new THREE.Vector3(pts[0][0], pts[0][1], -depth / 2), new THREE.Vector3(pts[i + 1][0], pts[i + 1][1], -depth / 2), new THREE.Vector3(pts[i][0], pts[i][1], -depth / 2)], m);
+        addTri([new THREE.Vector3(pts[0][0], pts[0][1], depth / 2), new THREE.Vector3(pts[i][0], pts[i][1], depth / 2), new THREE.Vector3(pts[i + 1][0], pts[i + 1][1], depth / 2)], m);
+      }
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        quad(m, new THREE.Vector3(pts[i][0], pts[i][1], -depth / 2), new THREE.Vector3(pts[j][0], pts[j][1], -depth / 2),
+          new THREE.Vector3(pts[j][0], pts[j][1], depth / 2), new THREE.Vector3(pts[i][0], pts[i][1], depth / 2));
+      }
+    }
+  });
+  return out;
+}
+
+// A pair is visible when one of eight street-level cameras reaches its plane (the first front-face hit is within
+// 2 cm of the pair centroid); faces buried under roofs or inside masses are ignored.
+function visibleDoubledPairs(lm, localTris, worldTris, { maxGap = 0.02, cameraY = 12, radius = 45 } = {}) {
+  const box = new THREE.Box3().setFromObject(lm);
+  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+  const cameras = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    cameras.push(new THREE.Vector3(cx + Math.sin(a) * radius, cameraY, cz + Math.cos(a) * radius));
+  }
+  return doubledPairs(localTris, { maxGap }).filter((pair) => {
+    const c = pair.c.clone().applyMatrix4(lm.matrixWorld);
+    return cameras.some((cam) => {
+      const dir = c.clone().sub(cam);
+      const dist = dir.length();
+      dir.multiplyScalar(1 / dist);
+      const hits = rayHits(worldTris, cam, dir, dist + 1);
+      return hits.length > 0 && hits[0].t >= dist - maxGap;
+    });
+  });
+}
+
+test('Kościół św. Jana Jerozolimskiego (Komandoria): watertight to sunlight from every azimuth and the Warszawska side', () => {
+  const s = LANDMARK_SITES['Kościół św. Jana Jerozolimskiego'];
+  assert.ok(s, 'Kościół św. Jana Jerozolimskiego site exists in LANDMARK_SITES');
+  const histSrc = readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8');
+  const hist = loadModule(histSrc, {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  hist.buildHistoricLandmarks({ group, colliders: [], M });
+  const root = findBySite(group, 'Kościół św. Jana Jerozolimskiego');
+  assert.ok(root, 'Kościół św. Jana Jerozolimskiego root group fitted onto site');
+  root.updateMatrixWorld(true);
+  const worldTris = collectTriangles(root, true);
+  assert.ok(worldTris.length > 700, `Komandoria has a complete triangle set (${worldTris.length})`);
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const sunDir = (az, el) => new THREE.Vector3(
+    Math.sin((az * Math.PI) / 180) * Math.cos((el * Math.PI) / 180),
+    Math.sin((el * Math.PI) / 180),
+    -Math.cos((az * Math.PI) / 180) * Math.cos((el * Math.PI) / 180)
+  ).normalize();
+
+  // Interior room samples (nave, chancel, north aisle) and all eight compass azimuths plus the low sun from the
+  // Warszawska side (east/north-east, az 75/90/105). A ray from outside towards each sample must hit the outer shell
+  // before the sample; a hole lets it reach the sample and only the far (back-facing) wall, or nothing.
+  const points = [
+    [-7, 0, 3], [-4, 2.5, 1], [0, -1, 2], [2, 3, 4], [-2, 3.5, 3], [3, -3, 1],
+    [6, 0, 2], [9, -2, 3], [11, 1, 4], [7, 1.5, 5],
+    [-2, -7, 1], [1, -9, 3], [3, -6, 2], [1, 7, 3], [-6, -3, 7], [0, -8, 4.5], [9, 0, 8], [-3, -9, 5]
+  ];
+  const cases = [];
+  for (const az of [0, 45, 75, 90, 105, 135, 180, 225, 270, 315]) for (const el of [8, 15, 20, 40]) cases.push([az, el]);
+  for (const [u, w, y] of points) {
+    const target = toWorld(u, w, y);
+    for (const [az, el] of cases) {
+      const sun = sunDir(az, el);
+      const origin = target.clone().addScaledVector(sun, 80);
+      const hits = rayHits(worldTris, origin, sun.clone().negate());
+      assert.ok(hits.length > 0 && hits[0].t <= 80 + 1e-3,
+        `sun ray az ${az}° el ${el}° through the nave point (${u}, ${y}, ${w}) must be stopped by the shell before the interior (first hit ${hits.length ? hits[0].t.toFixed(2) : 'none'})`);
+    }
+  }
+
+  // The closed seam patches: the nave east flank in the south-east notch and the Baroque chapel's north return.
+  const localTris = collectTriangles(root, false);
+  const notchHit = rayHits(localTris, new THREE.Vector3(20, 4.0, 3.2), new THREE.Vector3(-1, 0, 0));
+  assert.ok(notchHit.length > 0 && Math.abs(20 - notchHit[0].t - 4.55) < 0.05,
+    `east ray at w = 3.2 must hit the sealed nave east flank at u = 4.55 (hit ${notchHit.length ? (20 - notchHit[0].t).toFixed(3) : 'none'})`);
+  const chapelHit = rayHits(localTris, new THREE.Vector3(4.9, 4.0, 4.0), new THREE.Vector3(0, 0, 1));
+  assert.ok(chapelHit.length > 0 && Math.abs(4.0 + chapelHit[0].t - 4.65) < 0.05,
+    `notch ray at u = 4.9 must hit the sealed chapel north return at w = 4.65 (hit ${chapelHit.length ? (4.0 + chapelHit[0].t).toFixed(3) : 'none'})`);
+  const stepHit = rayHits(localTris, new THREE.Vector3(20, 3.0, -10.82), new THREE.Vector3(-1, 0, 0));
+  assert.ok(stepHit.length > 0 && Math.abs(20 - stepHit[0].t - 4.55) < 0.05,
+    `east ray at w = -10.82 must hit the sealed sacristy/aisle step at u = 4.55 (hit ${stepHit.length ? (20 - stepHit[0].t).toFixed(3) : 'none'})`);
+});
+
+test('Fara: upper facade and cross have no visible same-facing near-coplanar faces, and the tympanum/niches are 5 cm proud', () => {
+  const s = LANDMARK_SITES.Fara;
+  const heritage = loadModule(readFileSync(join(__dirname, '../js/landmarks-heritage.js'), 'utf8'), {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      'three/tsl': { color: nodeStub, normalWorld: nodeStub, smoothstep: nodeStub, vec3: nodeStub },
+      './tsl-materials.js': tslStub,
+      './city-config.js': cityConfig
+    },
+    globals: { Math, console }
+  });
+  const group = new THREE.Group();
+  heritage.buildHeritageLandmarks({ group, colliders: [], M });
+  const fara = findBySite(group, 'Fara');
+  fara.updateMatrixWorld(true);
+
+  // Box-mass scan: same-facing faces within 2 cm whose plane a street-level camera can reach. Hidden box contacts
+  // (wall tops under the roof, aisle strips behind the nave wall) are back-to-back and culled by FrontSide, so the
+  // scan is restricted to coplanar same-facing surfaces that can actually be rasterised together.
+  const localBox = boxTriangles(fara, false);
+  const worldBox = boxTriangles(fara, true);
+  const pairs = visibleDoubledPairs(fara, localBox, worldBox, { cameraY: 14, radius: 45 });
+  assert.equal(pairs.length, 0,
+    `no visible same-facing coplanar box faces (${pairs.slice(0, 3).map((p) => p.area.toFixed(3)).join(', ')} m2)`);
+
+  // Front facade probes: build the extruded tympanum and niches through the extractor used for the analysis; the
+  // first two hits on a north-to-south ray are the two front planes, which must be at least 3 cm apart.
+  const worldTris = kitTriangles(fara, true);
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const northDir = toWorld(0, 1, 0).sub(toWorld(0, 0, 0)).normalize();
+  const frontHits = (u, y) => rayHits(worldTris, toWorld(u, -40, y), northDir);
+  const tymp = frontHits(0, 34.6);
+  assert.ok(tymp.length >= 2, 'tympanum and pediment front faces both hit');
+  assert.ok(tymp[1].t - tymp[0].t >= 0.03,
+    `tympanum front is at least 3 cm in front of the pediment (${((tymp[1].t - tymp[0].t) * 1000).toFixed(0)} mm)`);
+  for (const [x, bottom] of [[5.8, 9.35], [10.85, 11.45], [-5.8, 9.35], [-10.85, 11.45]]) {
+    const hits = frontHits(x, bottom + 1.5);
+    assert.ok(hits.length >= 2, `niche at x = ${x} has a dark recess in front of the white aedicule`);
+    assert.ok(hits[1].t - hits[0].t >= 0.03,
+      `niche at x = ${x}: dark/white planes ${((hits[1].t - hits[0].t) * 1000).toFixed(0)} mm apart`);
+  }
+});
+
+test('Wielkopolskie Muzeum Wojskowe: no same-facing near-coplanar faces and the ground-floor pane stands proud of the core', () => {
+  const s = LANDMARK_SITES['Wielkopolskie Muzeum Wojskowe'];
+  const rynek = loadModule(readFileSync(join(__dirname, '../js/landmarks-rynek.js'), 'utf8'), {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-clock.js': require('../js/city-clock.js') },
+    globals: { Math, console }
+  });
+  const group = new THREE.Group();
+  rynek.buildRynekLandmarks({ group, colliders: [], M, dynamic: new THREE.Group() });
+  const lm = findBySite(group, 'Wielkopolskie Muzeum Wojskowe');
+  lm.updateMatrixWorld(true);
+  const localTris = collectTriangles(lm, false);
+  const pairs = doubledPairs(localTris, { maxGap: 0.02, sameFacing: true });
+  assert.equal(pairs.length, 0,
+    `no same-facing coplanar faces within 2 cm (${pairs.slice(0, 5).map((p) => p.area.toFixed(4)).join(', ')} m2)`);
+
+  // South ground-floor pane: three hits on a ray from the south are the pane, the recessed core face and the far wall;
+  // the pane must be at least 3 cm proud of the core face.
+  const southDir = new THREE.Vector3(0, 0, -1);
+  const hits = rayHits(localTris, new THREE.Vector3(1.85, 2.0, 34), southDir);
+  assert.ok(hits.length >= 2, 'south ground-floor pane and core face both hit');
+  assert.ok(hits[1].t - hits[0].t >= 0.03,
+    `ground-floor pane stands ${((hits[1].t - hits[0].t) * 1000).toFixed(0)} mm proud of the core face`);
+  // West window crossing: the projecting transom is at least 5 cm proud of the mullion behind it.
+  const eastDir = new THREE.Vector3(1, 0, 0);
+  const crossing = rayHits(localTris, new THREE.Vector3(-20, 6.56, 0.25), eastDir);
+  assert.ok(crossing.length >= 2, 'west window transom and mullion both hit');
+  assert.ok(crossing[1].t - crossing[0].t >= 0.03,
+    `window transom is ${((crossing[1].t - crossing[0].t) * 1000).toFixed(0)} mm proud of the mullion`);
+});

@@ -173,14 +173,14 @@ const FARA_STATUES = [
   { key: 'alojzy', x: -10.85, bottom: 11.45, cross: true }
 ];
 
-// The niche, pedestal and figure depths are chosen against the wall plane at z = -28: the dark back sits 5 mm proud of
-// it, the 0.6 m aedicule reaches the lower cornice front at z = -28.61, and the figure stands between the two, so no
-// two faces are coplanar and nothing z-fights.
+// The niche, pedestal and figure depths are chosen against the wall plane at z = -28: the dark arch sits 15 cm proud
+// of it, the white aedicule an 8 cm step (7 cm behind the dark one) so its 0.14 m border reads around the opening, and
+// the 0.6 m aedicule reaches the lower cornice front at z = -28.61. Every pair of near-coplanar faces is >= 3 cm apart.
 const FARA_NICHE = {
   halfWidth: 0.78,
   spring: 2.55,
   pedestal: 0.77,
-  backZ: -27.975,
+  backZ: -28.13,
   frameZ: -28.31,
   figureZ: -28.22,
   pedestalZ: -28.28
@@ -237,7 +237,7 @@ function faraArch(parent, x, bottom, radius, spring, z, depth, material) {
 function faraNiche(obj, x, bottom, M) {
   const N = FARA_NICHE;
   const hw = N.halfWidth;
-  faraArch(obj, x, bottom, hw + 0.14, N.spring, -27.985, 0.04, M.plasterWhite);
+  faraArch(obj, x, bottom, hw + 0.14, N.spring, -28.06, 0.04, M.plasterWhite);
   faraArch(obj, x, bottom, hw, N.spring, N.backZ, 0.04, M.glass);
   box(obj, 2 * hw + 0.6, 0.12, 0.6, M.plasterWhite, x, bottom - 0.12, N.frameZ);
   for (const s of [-1, 1]) {
@@ -389,17 +389,17 @@ function buildFara(group, colliders, M) {
   // The spear, five crozier segments and cross share one gilt mesh, even though kit gold is excluded globally.
   obj.add(niches);
   profileSlab(obj, [[-10.4, 0], [10.4, 0], [0, 4.8]], 2.4, trim, 0, F.frontUpper, fz - 0.2);
-  profileSlab(obj, [[-9, 0.5], [9, 0.5], [0, 4]], 1.6, wall, 0, F.frontUpper, fz - 0.6);
+  profileSlab(obj, [[-9, 0.5], [9, 0.5], [0, 4]], 1.6, wall, 0, F.frontUpper, fz - 0.65);
   // North-front gable cross (2.2 m tall -> 40.0 m top): dark metal Latin cross on a small gilt base collar with gilt
   // crossing boss and budded arm-end knobs, sharing the batched darkMetal and niche gilt materials
   const crossY = F.frontUpper + 4.8;
   const crossZ = fz - 0.2;
   box(obj, 0.42, 0.12, 0.26, nicheMaterials.gold, 0, crossY, crossZ);
   box(obj, 0.18, 2.04, 0.14, M.darkMetal, 0, crossY + 0.08, crossZ);
-  box(obj, 1.56, 0.16, 0.14, M.darkMetal, 0, crossY + 1.3, crossZ);
-  box(obj, 0.34, 0.34, 0.18, nicheMaterials.gold, 0, crossY + 1.21, crossZ);
-  box(obj, 0.26, 0.16, 0.16, nicheMaterials.gold, 0, crossY + 2.04, crossZ);
-  for (const s of [-1, 1]) box(obj, 0.16, 0.26, 0.16, nicheMaterials.gold, s * 0.78, crossY + 1.25, crossZ);
+  box(obj, 1.56, 0.16, 0.20, M.darkMetal, 0, crossY + 1.3, crossZ);
+  box(obj, 0.34, 0.34, 0.30, nicheMaterials.gold, 0, crossY + 1.21, crossZ);
+  box(obj, 0.26, 0.16, 0.30, nicheMaterials.gold, 0, crossY + 2.04, crossZ);
+  for (const s of [-1, 1]) box(obj, 0.16, 0.26, 0.30, nicheMaterials.gold, s * 0.78, crossY + 1.25, crossZ);
   // Portal and the big window above it
   box(obj, 4.4, 7.5, 0.4, M.wood, 0, 0, fz - 1.1);
   box(obj, 6, 1, 0.8, trim, 0, 7.5, fz - 1.1);

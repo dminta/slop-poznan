@@ -4420,6 +4420,11 @@ function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
   put(b, brick, [NU1 - NU0, NEAVE_S, NW1 - NW0, (NU0 + NU1) / 2, 0, (NW0 + NW1) / 2, NX | PZ]);
   // Cream-plaster north aisle wall (u = -4.80..4.55, w = -10.85..-4.50, eaves 6.00 m)
   put(b, plaster, [NU1 - (-4.80), NAISLE_EAVE, NW0 - NAISLE_W0, (-4.80 + NU1) / 2, 0, (NAISLE_W0 + NW0) / 2, NZ]);
+  // The plan steps back at the two south-east notches: the nave's east flank south of the chancel (u = NU1,
+  // w = 2.45..4.65) and the Baroque chapel's north flank east of the nave (w = BCW0, u = NU1..5.35) face open air.
+  // Without these faces the low east/south-east sun shone through the notch into the nave; the shell is closed here.
+  put(b, brick, { poly: [[NU1, 0, 2.45], [NU1, 0, NW1], [NU1, NEAVE_S, NW1], [NU1, NEAVE_S, 2.45]], n: [1, 0, 0] });
+  put(b, plaster, { poly: [[NU1, 0, NW1], [5.35, 0, NW1], [5.35, 9.00, NW1], [NU1, 9.00, NW1]], n: [0, 0, -1] });
   // Arched windows & low plaster buttresses on cream-plaster north aisle wall (matches komandoria_4.jpg)
   const fAisleN = face('z', NAISLE_W0, -1);
   win(b, M, fAisleN, -2.50, 1.55, 1.35, 2.70, { shape: 'arch', trim: white, sill: true, litShare: 0.20 });
@@ -4435,13 +4440,16 @@ function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
   // Seat SW diagonal corner buttress solidly into the corner (0.72 m embed)
   addButtress(gface(NU0, NW1, Math.atan2(-0.72, 0.69)), 0, 1.25, 1.85, 1.15, 4.2, 8.8, 0.72);
 
-  // West brick triangular gable (u = NU0, rising from NEAVE_S = 9.50 to 16.90 m at w = NRIDGE_W = -0.50)
+  // West brick triangular gable (u = NU0, rising from the south eave NEAVE_S = 9.50 and the north roof line
+  // yAtTower = 12.51 m at w = NW0 to 16.90 m at w = NRIDGE_W = -0.50). The old flat north base at 9.50 m left a
+  // triangular hole between the gable and the north roof slope, which let the high north-west sun into the nave.
   const WG_TOP = 16.90;
-  put(b, brick, { poly: [[NU0, NEAVE_S, NW1], [NU0, NEAVE_S, NW0], [NU0, WG_TOP, NRIDGE_W]], n: [-1, 0, 0] });
-  put(b, brick, { poly: [[NU0 + 0.45, NEAVE_S, NW0], [NU0 + 0.45, NEAVE_S, NW1], [NU0 + 0.45, WG_TOP, NRIDGE_W]], n: [1, 0, 0] });
+  const yAtTower = NRIDGE - (NRIDGE - NAISLE_EAVE) * ((NRIDGE_W - NW0) / (NRIDGE_W - NAISLE_W0));
+  put(b, brick, { poly: [[NU0, NEAVE_S, NW1], [NU0, NEAVE_S, NW0], [NU0, yAtTower, NW0], [NU0, WG_TOP, NRIDGE_W]], n: [-1, 0, 0] });
+  put(b, brick, { poly: [[NU0 + 0.45, NEAVE_S, NW0], [NU0 + 0.45, NEAVE_S, NW1], [NU0 + 0.45, WG_TOP, NRIDGE_W], [NU0 + 0.45, yAtTower, NW0]], n: [1, 0, 0] });
   // Raking brick verge edges on west gable
   put(b, brick, { poly: [[NU0, NEAVE_S, NW1], [NU0 + 0.45, NEAVE_S, NW1], [NU0 + 0.45, WG_TOP, NRIDGE_W], [NU0, WG_TOP, NRIDGE_W]], n: [0, 0.6, 0.8] });
-  put(b, brick, { poly: [[NU0 + 0.45, NEAVE_S, NW0], [NU0, NEAVE_S, NW0], [NU0, WG_TOP, NRIDGE_W], [NU0 + 0.45, WG_TOP, NRIDGE_W]], n: [0, 0.6, -0.8] });
+  put(b, brick, { poly: [[NU0 + 0.45, yAtTower, NW0], [NU0, yAtTower, NW0], [NU0, WG_TOP, NRIDGE_W], [NU0 + 0.45, WG_TOP, NRIDGE_W]], n: [0, 0.6, -0.8] });
 
   // West facade signature details (matches komandoria_1.jpg & komandoria_3.jpg):
   // Romanesque round-arched portal, sandstone colonnettes, central statue niche, 2 slit windows, central oculus, 4 white circular oculi
@@ -4467,12 +4475,10 @@ function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
   // Continuous sweeping red clay-tile roof over nave + north aisle (starts at u = NU0 + 0.22 inside the 0.45 m west
   // gable and shares exact south eave (NW1, NEAVE_S) so zero sky gap opens along the west rake)
   const roofU0 = NU0 + 0.22;
-  const sSlopeDy = (NRIDGE - NEAVE_S) / (NW1 - NRIDGE_W);
-  roofSlope([roofU0, NEAVE_S - 0.12 * sSlopeDy, NW1 + 0.12], [NU1, NEAVE_S - 0.12 * sSlopeDy, NW1 + 0.12], [NU1, NRIDGE, NRIDGE_W], [roofU0, NRIDGE, NRIDGE_W]);
+  roofSlope([roofU0, NEAVE_S, NW1], [NU1, NEAVE_S, NW1], [NU1, NRIDGE, NRIDGE_W], [roofU0, NRIDGE, NRIDGE_W]);
   // North slope: west segment (roofU0..-4.80) down to tower wall w = -4.50 at y = yAtTower; east segment (-4.80..NU1) all the way to north aisle eave (w = -10.95, y = 6.00)
-  const yAtTower = NRIDGE - (NRIDGE - NAISLE_EAVE) * ((NRIDGE_W - NW0) / (NRIDGE_W - NAISLE_W0));
   roofSlope([-4.80, yAtTower, NW0], [roofU0, yAtTower, NW0], [roofU0, NRIDGE, NRIDGE_W], [-4.80, NRIDGE, NRIDGE_W]);
-  roofSlope([NU1, NAISLE_EAVE, NAISLE_W0 - 0.12], [-4.80, NAISLE_EAVE, NAISLE_W0 - 0.12], [-4.80, NRIDGE, NRIDGE_W], [NU1, NRIDGE, NRIDGE_W]);
+  roofSlope([NU1, NAISLE_EAVE, NAISLE_W0], [-4.80, NAISLE_EAVE, NAISLE_W0], [-4.80, NRIDGE, NRIDGE_W], [NU1, NRIDGE, NRIDGE_W]);
   // Seal the nave north wall above tower eaves (y = 9.50..yAtTower) and the west cheek of the sweeping north-aisle roof against the NW tower (zero sky slivers)
   put(b, brick, { poly: [[NU0, NEAVE_S, NW0], [-4.80, NEAVE_S, NW0], [-4.80, yAtTower, NW0], [NU0, yAtTower, NW0]], n: [0, 0, -1] });
   put(b, brick, { poly: [[-4.80, NAISLE_EAVE, NAISLE_W0], [-4.80, NAISLE_EAVE, NW0], [-4.80, yAtTower, NW0]], n: [-1, 0, 0] });
@@ -4483,6 +4489,11 @@ function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
   const DG_U0 = 4.15, DG_U1 = NU1, DG_TOP = 16.40;
   put(b, plaster, { poly: [[DG_U1, NAISLE_EAVE, NAISLE_W0], [DG_U1, NEAVE_S, NW1], [DG_U1, DG_TOP, -0.15], [DG_U1, DG_TOP, -1.35]], n: [1, 0, 0] });
   put(b, plaster, { poly: [[DG_U0, NEAVE_S, NW1], [DG_U0, NAISLE_EAVE, NAISLE_W0], [DG_U0, DG_TOP, -1.35], [DG_U0, DG_TOP, -0.15]], n: [-1, 0, 0] });
+  // The aisle east end above the 4.50 m sacristy wall, up to the dividing gable's bottom edge, plus the 5 cm step
+  // back to the sacristy north wall. Low east sun used to pass under the gable and over the sacristy wall here.
+  const dgBottomAtNW0 = NAISLE_EAVE + ((NEAVE_S - NAISLE_EAVE) * (NW0 - NAISLE_W0)) / (NW1 - NAISLE_W0);
+  put(b, plaster, { poly: [[DG_U1, 4.50, NAISLE_W0], [DG_U1, 4.50, NW0], [DG_U1, dgBottomAtNW0, NW0], [DG_U1, NAISLE_EAVE, NAISLE_W0]], n: [1, 0, 0] });
+  put(b, plaster, { poly: [[DG_U1, 0, NAISLE_W0], [DG_U1, 0, -10.80], [DG_U1, 4.50, -10.80], [DG_U1, 4.50, NAISLE_W0]], n: [1, 0, 0] });
   // Cream-plaster bell-cote ("dzwonnica parawanowa", u = 4.15..4.55, w = -1.35..-0.15, y = 16.40..18.20 m)
   put(b, plaster, [0.40, 1.50, 0.30, 4.35, DG_TOP, -1.20, SIDES]);
   put(b, plaster, [0.40, 1.50, 0.30, 4.35, DG_TOP, -0.30, SIDES]);
@@ -4507,13 +4518,13 @@ function buildKosciolSwJanaJerozolimskiego(group, colliders, M) {
   put(b, brick, { poly: [[CU1 - 0.40, SAC_EAVE, NW0], [CU1 - 0.40, SAC_EAVE, SAC_W0], [CU1 - 0.40, yEgAtNW0, NW0]], n: [-1, 0, 0] });
   put(b, brick, { poly: [[CU1 - 0.40, CEAVE_S, CW1], [CU1 - 0.40, CEAVE_S, NW0], [CU1 - 0.40, yEgAtNW0, NW0], [CU1 - 0.40, EG_TOP, CRIDGE_W]], n: [-1, 0, 0] });
   // Continuous sweeping red clay-tile roof over chancel + north sacristy (tucked into 0.40 m east gable)
-  roofSlope([CU0, CEAVE_S, CW1 + 0.12], [CU1 - 0.20, CEAVE_S, CW1 + 0.12], [CU1 - 0.20, CRIDGE, CRIDGE_W], [CU0, CRIDGE, CRIDGE_W]);
-  roofSlope([CU1 - 0.20, SAC_EAVE, SAC_W0 - 0.12], [CU0, SAC_EAVE, SAC_W0 - 0.12], [CU0, CRIDGE, CRIDGE_W], [CU1 - 0.20, CRIDGE, CRIDGE_W]);
+  roofSlope([CU0, CEAVE_S, CW1], [CU1 - 0.20, CEAVE_S, CW1], [CU1 - 0.20, CRIDGE, CRIDGE_W], [CU0, CRIDGE, CRIDGE_W]);
+  roofSlope([CU1 - 0.20, SAC_EAVE, SAC_W0], [CU0, SAC_EAVE, SAC_W0], [CU0, CRIDGE, CRIDGE_W], [CU1 - 0.20, CRIDGE, CRIDGE_W]);
 
   // --- 4. NW Brick Tower (u in [-10.95, -4.80], w in [-11.15, -4.50], eaves 9.80 m, flared spire 16.60 m + finial 18.00 m) ---
   const TU0 = -10.95, TU1 = -4.80, TW0 = -11.15, TW1 = NW0, TUC = (TU0 + TU1) / 2, TWC = (TW0 + TW1) / 2;
   const TEAVE = 9.80, TW = TU1 - TU0, TD = TW1 - TW0;
-  put(b, brick, [TW, TEAVE, TD, TUC, 0, TWC, NX | NZ | PX | PZ]);
+  put(b, brick, [TW, TEAVE, TD, TUC, 0, TWC, NX | NZ | PX | PZ | PY]);
   // White plastered eaves frieze around NW tower
   const fTowW = face('x', TU0, -1), fTowN = face('z', TW0, -1);
   band(b, white, fTowW, TW0, TW1, 9.35, 0.45, 0.05, SIDES | NY);
