@@ -19,7 +19,9 @@ const tslStub = {
   createPreWarBuildingMaterial: (o) => ({ ...o }),
   createCurtainWallMaterial: (o) => ({ ...o }),
   createFacadeBoxes: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), {}),
-  createLitWindowMaterial: (opts = {}) => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x1c2a36, ...opts }), { isLitWindow: true, userData: { isLitWindow: true } })
+  createLitWindowMaterial: (opts = {}) => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x1c2a36, ...opts }), { isLitWindow: true, userData: { isLitWindow: true } }),
+  createWaterMaterial: () => new THREE.MeshStandardNodeMaterial({ color: 0x24321f }),
+  createPoolWaterMaterial: () => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x7fd6d8 }), { name: 'PoolWater', isPoolWater: true })
 };
 
 const kitSource = readFileSync(join(__dirname, '../js/landmark-kit.js'), 'utf8');
@@ -2339,7 +2341,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51631, 'exact city-wide generic collider count (51,668 -> 51,631: 19 removed inside Termy Maltańskie on block 612, 7 inside Kościół Wszystkich Świętych on block 607 and 11 inside Kościół Matki Boskiej Bolesnej on block 1137, 0 reshaped)');
+  assert.equal(city.colliders.length, 51626, 'exact city-wide generic collider count (51,668 -> 51,626: 24 removed inside Termy Maltańskie on block 612, 7 inside Kościół Wszystkich Świętych on block 607 and 11 inside Kościół Matki Boskiej Bolesnej on block 1137, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -3244,9 +3246,9 @@ test('Kościół św. Jana Jerozolimskiego (Komandoria): 18.2 m LiDAR height, NW
   });
   const city = buildCityBlocks(stub);
   const fp612 = city.footprintsByBlock.get(612) || [];
-  assert.equal(fp612.length, 222, 'Block 612 retains all 222 non-Termy baseline footprints (240 -> 222: 17 inside way/158699450 + 1 on entrance landing way/519931862)');
-  assert.equal(createHash('sha256').update(JSON.stringify(fp612)).digest('hex').slice(0, 16), 'ae6607cda31395be',
-    'Block 612 non-Termy footprints are byte-identical to 953291e baseline');
+  assert.equal(fp612.length, 218, 'Block 612 retains all 218 non-Termy baseline footprints (240 -> 218: 17 inside way/158699450 + 1 on entrance landing way/519931862 + 4 suburban villas cleared from the surveyed Termy grounds)');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp612)).digest('hex').slice(0, 16), '73f372c9d1cb84d8',
+    'Block 612 non-Termy footprints are byte-identical to 953291e apart from the four cleared villas');
 });
 
 test('Termy Maltańskie: 21.6 m LiDAR height, zero inner rotation, tight OBB colliders, unique surfaces, closed joints, and slide/pool clearance', () => {
@@ -3276,8 +3278,11 @@ test('Termy Maltańskie: 21.6 m LiDAR height, zero inner rotation, tight OBB col
   const colliders = [];
   stad.buildStadiumLandmarks({ group, colliders, M });
 
-  const lm = findBySite(group, 'Termy Maltańskie');
+  const lm = group.children.find((c) => c.name === 'Termy Maltańskie');
+  assert.ok(lm, 'Termy Maltańskie root group exists');
   lm.updateMatrixWorld(true);
+  const poolWater = lm.children.map((c) => c.material).find((m) => m?.name === 'PoolWater');
+  assert.ok(poolWater, 'Termy outdoor pools use the shared pool-water material');
   const box = new THREE.Box3().setFromObject(lm);
   assert.ok(Math.abs(box.max.y - 21.6) < 0.05, `Termy Maltańskie top ${box.max.y.toFixed(3)} m matches 21.6 m`);
   assert.ok(Math.abs(box.min.y) < 0.05, `Termy Maltańskie base ${box.min.y.toFixed(3)} m stands on ground`);
@@ -3380,7 +3385,12 @@ test('Termy Maltańskie: 21.6 m LiDAR height, zero inner rotation, tight OBB col
     [83.0, -38.0, 3.98, 4.02, M.plasterCream, 'East entrance elevated bridge deck'],
     [99.0, -38.0, 3.98, 4.02, M.plasterCream, 'East entrance broad landing'],
     [119.0, -38.0, 0.44, 0.48, M.stoneGrey, 'East entrance paved forecourt'],
-    [50.0, 78.0, 0.46, 0.50, M.copper, 'East outdoor splash basin water (orthophoto aligned)']
+    [125.0, -40.0, 0.44, 0.48, M.stoneGrey, 'Forecourt path to the east access road'],
+    [129.7, -39.3, 0.44, 0.48, M.stoneGrey, 'Forecourt path ramp down to the park pavement'],
+    [131.5, -42.0, 0.41, 0.47, M.stoneGrey, 'Forecourt path meets the park pavement north of the kink'],
+    [138.0, -38.7, 0.41, 0.47, M.stoneGrey, 'Forecourt path meets the park pavement south of the kink'],
+    [50.0, 78.0, 0.46, 0.50, poolWater, 'East outdoor slide pool water (orthophoto aligned)'],
+    [-33.0, 56.0, 0.46, 0.50, poolWater, 'West Wild River braking pool water']
   ]) {
     const hits = rayHits(localTris, new THREE.Vector3(u, 28, w), downDir);
     assert.ok(hits.length > 0, `${label}: downward ray must hit`);
@@ -3469,6 +3479,10 @@ test('Termy Maltańskie: 21.6 m LiDAR height, zero inner rotation, tight OBB col
     [119.0, -38.0, 0.35, false, 'Paved forecourt directly in front of grand staircase (FREE)'],
     [42.4, 43.4, 0.0, true, 'East slide launch tower support column (BLOCKED, reviewer probe)'],
     [60.0, 56.0, 0.0, false, 'Empty grass beside east slides (FREE, reviewer probe)'],
+    [50.0, 78.0, 0.1, true, 'East outdoor slide pool rim (BLOCKED)'],
+    [38.0, 78.0, 0.1, false, 'Paving just west of the east slide pool (FREE)'],
+    [-33.0, 56.0, 0.1, true, 'West Wild River braking pool rim (BLOCKED)'],
+    [-42.5, 54.0, 0.1, false, 'Grass west of the west braking pool (FREE)'],
     [4.0, 65.5, 0, true, 'Aquapark south panoramic wall inside'],
     [4.0, 66.9, 0, false, 'Just south of Aquapark south panoramic wall'],
     [-45.0, 9.7, 0, true, 'West Sauna south wall inside'],
@@ -4404,4 +4418,222 @@ test('Wielkopolskie Muzeum Wojskowe: no same-facing near-coplanar faces and the 
   assert.ok(crossing.length >= 2, 'west window transom and mullion both hit');
   assert.ok(crossing[1].t - crossing[0].t >= 0.03,
     `window transom is ${((crossing[1].t - crossing[0].t) * 1000).toFixed(0)} mm proud of the mullion`);
+});
+
+test('Termy Maltańskie: zero doubled coplanar faces (water pools, path, gable glazing, bridge and stair contacts)', () => {
+  const stadSrc = readFileSync(join(__dirname, '../js/landmarks-stadium.js'), 'utf8');
+  const stad = loadModule(stadSrc, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-config.js': cityConfig,
+      './tsl-materials.js': { ...tslStub, createPitchTurfMaterial: () => new THREE.MeshStandardNodeMaterial({ color: 0x2d6a34 }) }
+    },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  stad.buildStadiumLandmarks({ group, colliders, M });
+  const lm = group.children.find((c) => c.name === 'Termy Maltańskie');
+  assert.ok(lm, 'Termy Maltańskie root group exists');
+  lm.updateMatrixWorld(true);
+  const localTris = collectTriangles(lm, false);
+  assert.ok(localTris.length > 2500, `Termy Maltańskie has its full triangle set (got ${localTris.length})`);
+
+  const planeInfo = localTris.map((t) => {
+    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
+    const l = n.length();
+    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
+  }).filter(Boolean);
+  const polyArea = (p) => {
+    let a = 0;
+    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+    return a / 2;
+  };
+  const clipArea = (pa, pb) => {
+    if (polyArea(pa) < 0) pa.reverse();
+    if (polyArea(pb) < 0) pb.reverse();
+    let out = pa;
+    for (let i = 0; i < pb.length && out.length; i++) {
+      const a = pb[i], b = pb[(i + 1) % pb.length];
+      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
+      const inp = out;
+      out = [];
+      for (let j = 0; j < inp.length; j++) {
+        const p = inp[j], q = inp[(j + 1) % inp.length];
+        if (inside(p)) out.push(p);
+        if (inside(p) !== inside(q)) {
+          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
+          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        }
+      }
+    }
+    return Math.abs(polyArea(out));
+  };
+  let doubledFaces = 0;
+  for (let i = 0; i < planeInfo.length; i++) {
+    const A = planeInfo[i];
+    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = up.clone().cross(A.n).normalize();
+    const v = A.n.clone().cross(u).normalize();
+    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
+    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
+    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
+    for (let j = i + 1; j < planeInfo.length; j++) {
+      const B = planeInfo[j];
+      if (Math.abs(A.n.dot(B.n)) < 0.999) continue;
+      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > 0.01) continue;
+      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
+      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
+      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
+      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
+        Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
+      if (clipArea(pA, pB) > 1e-3) doubledFaces++;
+    }
+  }
+  assert.equal(doubledFaces, 0, 'no same-facing or back-to-back doubled coplanar faces in Termy Maltańskie');
+});
+
+test('Termy Maltańskie: forecourt path butts on the block 612 park-walk edge with no grass strip or overlap', () => {
+  // Re-derive the pavement edge from the real city data: block 612 is a park block, so city-grid inscribes its lawn bed
+  // 5 m inside the block outline and the paved walk is the ring between them. The path must end exactly on the bed
+  // outline (the walk's inner edge), not on the lawn short of it and not over the walk.
+  const gridSrc = readFileSync(join(__dirname, '../js/city-grid.js'), 'utf8') +
+    '\nexport function __termBedHelpers() { return { parkBedOutline, parkBedInset, offsetPolygonInward }; }';
+  const { GEO } = require('../js/geodata.js');
+  const grid = loadModule(gridSrc, {
+    imports: {
+      'three/webgpu': THREE,
+      'three/tsl': nodeStub,
+      'three/addons/utils/BufferGeometryUtils.js': nodeStub,
+      './city-config.js': cityConfig,
+      './geodata.js': { GEO },
+      './tsl-materials.js': nodeStub
+    },
+    globals: { Math, console, Map, Set, WeakMap, Object, Array, Number, JSON, Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array }
+  });
+  const helpers = grid.__termBedHelpers();
+  const block = cityConfig.BLOCKS.find((b) => b.id === 612);
+  assert.ok(block, 'block 612 exists');
+  const bed = helpers.offsetPolygonInward(helpers.parkBedOutline(block), helpers.parkBedInset(block, block.roadCut));
+  assert.ok(bed && bed.length > 3, 'the block 612 lawn bed outline is derived');
+
+  const s = LANDMARK_SITES['Termy Maltańskie'];
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w) => ({ x: s.x + u * cs + w * sn, z: s.z - u * sn + w * cs });
+  // First bed crossing east of u = 125 along the local line w = const.
+  const edgeU = (w) => {
+    const p0 = toWorld(125, w), p1 = toWorld(200, w);
+    let best = Infinity;
+    for (let i = 0; i < bed.length; i++) {
+      const a = bed[i], c = bed[(i + 1) % bed.length];
+      const d1x = p1.x - p0.x, d1z = p1.z - p0.z;
+      const d2x = c.x - a.x, d2z = c.z - a.z;
+      const den = d1x * d2z - d1z * d2x;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((a.x - p0.x) * d2z - (a.z - p0.z) * d2x) / den;
+      const u2 = ((a.x - p0.x) * d1z - (a.z - p0.z) * d1x) / den;
+      if (t >= 0 && t <= 1 && u2 >= 0 && u2 <= 1) {
+        const x = p0.x + d1x * t, z = p0.z + d1z * t;
+        const u = (x - s.x) * cs - (z - s.z) * sn;
+        if (u > 125 && u < best) best = u;
+      }
+    }
+    assert.ok(best < Infinity, `bed edge crosses the path line at w = ${w}`);
+    return best;
+  };
+
+  const stadSrc = readFileSync(join(__dirname, '../js/landmarks-stadium.js'), 'utf8');
+  const stad = loadModule(stadSrc, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-config.js': cityConfig,
+      './tsl-materials.js': { ...tslStub, createPitchTurfMaterial: () => new THREE.MeshStandardNodeMaterial({ color: 0x2d6a34 }) }
+    },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const group = new THREE.Group();
+  const colliders = [];
+  stad.buildStadiumLandmarks({ group, colliders, M });
+  const lm = group.children.find((c) => c.name === 'Termy Maltańskie');
+  assert.ok(lm, 'Termy Maltańskie root group exists');
+  lm.updateMatrixWorld(true);
+  const localTris = collectTriangles(lm, false);
+  const down = new THREE.Vector3(0, -1, 0);
+
+  // The path is present right up to the pavement edge (no grass gap), its top stays just above the 0.41 m lawn
+  // (0.42 m at the join), and the Termy model has no geometry 3 cm past the edge (no overlap with the walk).
+  for (const w of [-41.5, -40.9, -40.3, -39.7, -39.0]) {
+    const u = edgeU(w);
+    const inside = rayHits(localTris, new THREE.Vector3(u - 0.03, 28, w), down);
+    assert.ok(inside.length > 0, `path reaches the pavement edge at local (${u.toFixed(2)}, ${w})`);
+    assert.equal(inside[0].mat, M.stoneGrey, `path paving at the pavement edge (w = ${w})`);
+    const topY = 28 - inside[0].t;
+    assert.ok(topY >= 0.41 && topY <= 0.47, `path joins the walk at ${topY.toFixed(3)} m, above the 0.41 m lawn (w = ${w})`);
+    assert.ok(topY - 0.26 >= 0.15, `the join keeps a kerb step down to the 0.26 m park walk (w = ${w})`);
+    const outside = rayHits(localTris, new THREE.Vector3(u + 0.03, 28, w), down);
+    assert.equal(outside.length, 0, `no path overlap past the pavement edge (w = ${w})`);
+  }
+});
+
+
+test('Termy Maltańskie: generic houses cleared from the surveyed grounds with every other block byte-identical', () => {
+  const { createHash } = require('node:crypto');
+  const inert = () => {
+    const fn = function () {};
+    const proxy = new Proxy(fn, {
+      get(_t, key) {
+        if (key === Symbol.toPrimitive) return () => 0;
+        if (key === Symbol.iterator || key === 'then') return undefined;
+        return proxy;
+      },
+      set: () => true, apply: () => proxy, construct: () => proxy
+    });
+    return proxy;
+  };
+  const stub = inert();
+  const { GEO } = require('../js/geodata.js');
+  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
+  const { buildCityBlocks } = loadModule(bldSrc, {
+    imports: {
+      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
+      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
+      './city-config.js': cityConfig, './geodata.js': { GEO },
+      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
+    },
+    globals: {
+      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
+      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
+    },
+    filename: 'buildings.js'
+  });
+  const city = buildCityBlocks(stub);
+  const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
+  assert.equal(city.colliders.length, 51626,
+    'exact city-wide generic collider count (24 removed inside Termy Maltańskie, 7 inside Kościół Wszystkich Świętych, 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped)');
+  // Blocks 612 (Termy) and 1137 (MB Bolesna) are pinned by their own tests; every other block must match f1317cd.
+  assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId !== 612 && b.srcBlockId !== 1137)), 'ce287e0840e2b58a0007c474663f34ab0a0fce92786e93c384332ffcf0aae910',
+    'every block except 612 and 1137 is byte-identical to the pinned baseline');
+  const fp612 = city.footprintsByBlock.get(612) || [];
+  assert.equal(fp612.length, 218, 'block 612 keeps 218 footprints after the four villas are cleared');
+  assert.equal(digest(fp612), '73f372c9d1cb84d8a1c6de07d814cf04ffbe579315df898a808d042678e38fda',
+    'block 612 keeps the four cleared villas out and every other footprint byte-identical');
+
+  // The four removed suburban villas sat on the entrance parking and the lake-facing beach (surveyed from the 2024
+  // GUGiK orthophoto). No remaining block 612 footprint may cover those centres.
+  const inPoly = (ring, x, z) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a.z > z) !== (b.z > z) && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+    }
+    return inside;
+  };
+  for (const [x, z] of [[2731.3, 454.7], [2790.7, 489.0], [2785.8, 350.7], [2786.0, 390.6]]) {
+    assert.equal(fp612.some((ring) => inPoly(ring, x, z)), false,
+      `no generic house remains at the cleared Termy ground point (${x}, ${z})`);
+  }
 });

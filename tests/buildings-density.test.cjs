@@ -64,8 +64,8 @@ test('landmark reserve table: generic city footprints and colliders match the pi
   const { city } = await buildCity();
   const payload = JSON.stringify({ colliders: city.colliders, blocks: city.allBlocks });
   const digest = createHash('sha256').update(payload).digest('hex');
-  assert.equal(city.colliders.length, 51614, 'exact city-wide generic collider count (51,632 -> 51,614: 7 removed inside Kościół Wszystkich Świętych and 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped; this harness uses the real rail clearance)');
-  assert.equal(digest, 'f11aedacdba79456a44c4c46984e21e36207198361edd91bb3c8e18da0470948', 'whole-city generic footprints and colliders digest (46efb84 + the 7 buildings suppressed inside Kościół Wszystkich Świętych + the 11 inside Kościół Matki Boskiej Bolesnej; all other blocks byte-identical)');
+  assert.equal(city.colliders.length, 51609, 'exact city-wide generic collider count (51,632 -> 51,609: 5 cleared from the surveyed Termy Maltańskie grounds, 7 removed inside Kościół Wszystkich Świętych and 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped; this harness uses the real rail clearance)');
+  assert.equal(digest, '118a7c08945f51b9634ba58f1c8fbe7bdbdf3754c120bf6869cff75aa62fd5be', 'whole-city generic footprints and colliders digest (46efb84 + the 7 buildings suppressed inside Kościół Wszystkich Świętych + the 11 inside Kościół Matki Boskiej Bolesnej + the 5 cleared from the Termy grounds; all other blocks byte-identical)');
 });
 
 // The church's block 607 record `Stare Miasto_336_248` keeps its four outside footprints byte-identical after the

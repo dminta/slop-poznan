@@ -550,14 +550,23 @@ class LightingSystem {
     if (!this.pmremGenerator) return;
     // Bake physical SkyMesh (without solar disc) into scene.environment for realistic canyon IBL.
     // Reuses a single RenderTarget so texture identity never changes.
-    this.sky.showSunDisc.value = 0;
-    this.envScene.add(this.sky);
-    this.envRenderTarget = this.pmremGenerator.fromScene(this.envScene, 0, 0.1, 100, {
-      renderTarget: this.envRenderTarget
-    });
-    this.scene.environment = this.envRenderTarget.texture;
-    this.sky.showSunDisc.value = 1;
-    this.scene.add(this.sky);
+    // The bake renders the sky through a CubeCamera while the frame's scene pass may still have its MRT bound;
+    // the cube target carries no normal/metalRough attachments, so the MRT would emit an empty OutputType WGSL
+    // struct and the sky pipeline would fail on the first time-of-day change. Clear it for the bake and restore it.
+    const mrt = this.renderer ? this.renderer.getMRT() : null;
+    if (this.renderer) this.renderer.setMRT(null);
+    try {
+      this.sky.showSunDisc.value = 0;
+      this.envScene.add(this.sky);
+      this.envRenderTarget = this.pmremGenerator.fromScene(this.envScene, 0, 0.1, 100, {
+        renderTarget: this.envRenderTarget
+      });
+      this.scene.environment = this.envRenderTarget.texture;
+      this.sky.showSunDisc.value = 1;
+      this.scene.add(this.sky);
+    } finally {
+      if (this.renderer) this.renderer.setMRT(mrt);
+    }
   }
 
   applyPreset(presetId, force = false) {

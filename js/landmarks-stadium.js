@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { addMesh, box, cylinder, prism, collider, fitToSite, site } from './landmark-kit.js';
-import { createPitchTurfMaterial } from './tsl-materials.js';
+import { createPitchTurfMaterial, createPoolWaterMaterial } from './tsl-materials.js';
 
 // js/landmarks-stadium.js
 // Enea Stadion (Stadion Miejski w Poznaniu, ul. Bułgarska 17), the home ground of Lech Poznań. The new stadium was
@@ -774,19 +774,25 @@ function buildHalaArena({ group, colliders, M }) {
 //   (M.sandstone, roof 10.80 m, parapet 11.40 m, south step 6.20 m) with NE glazed stairwell tower (12.20 m), rooftop
 //   skylight (12.60 m), and orthophoto-aligned east pedestrian bridge (spanning over the u = 83.1 service road at
 //   w = -43.5..-32.5), broad elevated landing, pale-concrete portal gate with plain blue fascia band, 16-riser shallow
-//   grand staircase, and paved forecourt.
+//   grand staircase, paved forecourt and a paved approach joining the forecourt to the east access road.
 // - West Sauna / Wellness Terrace Wing (u = -64.43..-27.08, w = -4.65..+10.20): two-tier sandstone wing (11.0 / 6.4 m).
 // - South-Central Aquapark Hall (u = -27.08..+34.35, w = +5.50..+66.15): sweeping curved/sloped matte light-grey roof
 //   (M.concrete, 15.60 m at north sloping gently to 9.40 m at south) over panoramic lake-facing glass curtain walls.
-// - Orthophoto-aligned outdoor slides: east launch tower, open racing chutes & outward-wound terracotta coil landing in
-//   the visible east rectangular basin (w = 71..89.5); west looping open Wild River channel & coiled tubes (no west
-//   rectangular basin, matching the orthophoto and preserving the nearby park tree).
-// Authored unrotated at local origin using only shared batched materials (+0 static batch meshes, zero M.steel SSR).
+// - Orthophoto-aligned outdoor slides (official site: seasonal "Basen ze zjeżdżalniami zewnętrznymi", 1.15 m deep, and
+//   the 166 m "Dzika Rzeka Zewnętrzna" with a 1.40 m braking pool): east launch tower, three open racing chutes and the
+//   outward-wound terracotta coil all end in the east pool (u = 39.6..61.5, w = 71..89.5); the west looping Wild River
+//   and coiled tubes end in their own braking pool (u = -37.5..-28.2, w = 50..61). Both basins use the shared pool-water
+//   material (tsl-materials.js createPoolWaterMaterial) inside a visible pale coping, not a coloured slab.
+// Authored unrotated at local origin using only shared batched materials (+1 water material batch, zero M.steel SSR).
 // -------------------------------------------------------------------------------------------------------------------
 function buildTermyMaltanskie({ group, colliders, M }) {
   const tSite = site('Termy Maltańskie');
   if (!tSite) return;
   const obj = new THREE.Group();
+  obj.name = 'Termy Maltańskie';
+  // The two outdoor slide pools are real water: one shared, cheap pool material (tsl-materials.js
+  // createPoolWaterMaterial) — turquoise and slightly translucent over a pale floor, metalness 0 so SSR leaves it alone.
+  const waterMat = createPoolWaterMaterial();
 
   // Per-material non-indexed triangle accumulator (all meshes unrotated at local origin).
   const buckets = new Map();
@@ -883,11 +889,11 @@ function buildTermyMaltanskie({ group, colliders, M }) {
       addBox(M.darkMetal, bx0 - 0.12, bx0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.06, SP_Z1 + 0.06, { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
     }
   }
-  // Corner clerestory piers
-  addBox(M.darkMetal, SP_X0, SP_X0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z0, SP_Z0 + 0.12, { px: 0, nx: 1, py: 0, ny: 0, pz: 0, nz: 1 });
-  addBox(M.darkMetal, SP_X1 - 0.12, SP_X1, SP_CLER_Y0, SP_CLER_Y1, SP_Z0, SP_Z0 + 0.12, { px: 1, nx: 0, py: 0, ny: 0, pz: 0, nz: 1 });
-  addBox(M.darkMetal, SP_X0, SP_X0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.12, SP_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
-  addBox(M.darkMetal, SP_X1 - 0.12, SP_X1, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.12, SP_Z1, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 0 });
+  // Corner clerestory piers stand 0.04 m proud of the gable glazing, so their outward face is not coplanar with it.
+  addBox(M.darkMetal, SP_X0 - 0.04, SP_X0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z0, SP_Z0 + 0.12, { px: 0, nx: 1, py: 0, ny: 0, pz: 0, nz: 1 });
+  addBox(M.darkMetal, SP_X1 - 0.12, SP_X1 + 0.04, SP_CLER_Y0, SP_CLER_Y1, SP_Z0, SP_Z0 + 0.12, { px: 1, nx: 0, py: 0, ny: 0, pz: 0, nz: 1 });
+  addBox(M.darkMetal, SP_X0 - 0.04, SP_X0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.12, SP_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+  addBox(M.darkMetal, SP_X1 - 0.12, SP_X1 + 0.04, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.12, SP_Z1, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 0 });
 
   // Ground-floor architectural rhythm on Sports Hall north wall
   for (let i = 0; i < 6; i++) {
@@ -934,7 +940,7 @@ function buildTermyMaltanskie({ group, colliders, M }) {
   // Perimeter sandstone parapet walls (N, E, S)
   addBox(M.sandstone, EF_X0, EF_X1, EF_ROOF, EF_PARA, EF_Z0, EF_Z0 + PW, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
   addBox(M.sandstone, EF_X1 - PW, EF_X1, EF_ROOF, EF_PARA, EF_Z0 + PW, EF_ZMID - PW, { px: 1, nx: 1, py: 1, ny: 0, pz: 0, nz: 0 });
-  addBox(M.sandstone, EF_X0, EF_X1, EF_ROOF, EF_PARA, EF_ZMID - PW, EF_ZMID, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+  addBox(M.sandstone, 34.35, EF_X1, EF_ROOF, EF_PARA, EF_ZMID - PW, EF_ZMID, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
 
   // South lower step of East Foyer (u = 34.04..72.25, w = 5.50..13.66, y = 0..6.20, parapet 6.60)
   addBox(M.sandstone, EF_X0, EF_X1, 0, 6.20, EF_ZMID, EF_Z1, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 0 });
@@ -995,7 +1001,9 @@ function buildTermyMaltanskie({ group, colliders, M }) {
   // Four bridge support columns clear of the u = 83.1 (81.1..85.1) service road
   const bridgeCols = [[79.0, -42.8], [79.0, -33.2], [87.5, -42.8], [87.5, -33.2]];
   for (const [cx, cz] of bridgeCols) {
-    addBox(M.darkMetal, cx - 0.25, cx + 0.25, 0, BR_Y0, cz - 0.25, cz + 0.25);
+    // Tops are buried by the bridge slab's underside; omitting them avoids a coplanar pair at y = 3.60.
+    addBox(M.darkMetal, cx - 0.25, cx + 0.25, 0, BR_Y0, cz - 0.25, cz + 0.25,
+      { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
   }
 
   // Broad elevated eastern landing (u = 93.00..104.00, w = -48.5..-27.5, y = 0..4.00 m)
@@ -1009,8 +1017,10 @@ function buildTermyMaltanskie({ group, colliders, M }) {
   // Pale-concrete Portal Gate standing on the landing (u = 94.50..95.80, w = -43.0..-33.0, y = 4.00..9.00 m)
   // Open walk-through underneath (w = -41.9..-34.1, y = 4.00..8.00 m); plain blue band on east face for the wordmark.
   const P_X0 = 94.50, P_X1 = 95.80, P_Z0 = -43.0, P_Z1 = -33.0, P_PIER = 1.10;
-  addBox(M.plasterCream, P_X0, P_X1, BR_Y1, 8.00, P_Z0, P_Z0 + P_PIER);
-  addBox(M.plasterCream, P_X0, P_X1, BR_Y1, 8.00, P_Z1 - P_PIER, P_Z1);
+  addBox(M.plasterCream, P_X0, P_X1, BR_Y1, 8.00, P_Z0, P_Z0 + P_PIER,
+    { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
+  addBox(M.plasterCream, P_X0, P_X1, BR_Y1, 8.00, P_Z1 - P_PIER, P_Z1,
+    { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
   addBox(M.plasterCream, P_X0, P_X1, 8.00, 9.00, P_Z0, P_Z1, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
   // Plain blue fascia band on east face of portal arch (proud by 0.06 m, zero coplanar overlap)
   addBox(M.glass, P_X1, P_X1 + 0.06, 8.15, 8.85, P_Z0 + 0.5, P_Z1 - 0.5, { px: 1, nx: 0, py: 1, ny: 1, pz: 1, nz: 1 });
@@ -1023,11 +1033,38 @@ function buildTermyMaltanskie({ group, colliders, M }) {
     const sx0 = STAIR_X0 + s * STAIR_STEP_W;
     const sx1 = sx0 + STAIR_STEP_W;
     const syTop = BR_Y1 - (s + 1) * (BR_Y1 / (STAIR_STEPS + 0.5));
-    addBox(M.plasterCream, sx0, sx1, 0, syTop, LND_Z0, LND_Z1, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+    // The last riser's east face is buried by the forecourt's west face (the forecourt stands 0.46 m above it).
+    addBox(M.plasterCream, sx0, sx1, 0, syTop, LND_Z0, LND_Z1,
+      { px: s === STAIR_STEPS - 1 ? 0 : 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
   }
   // Simple paved forecourt directly east of the stairs (raised to 0.46 m above park lawn, clear of u = 127.8 loop road)
   const FORE_X0 = STAIR_X1, FORE_X1 = 123.50, FORE_Z0 = -50.0, FORE_Z1 = -26.0, FORE_Y = 0.46;
   addBox(M.stoneGrey, FORE_X0, FORE_X1, 0, FORE_Y, FORE_Z0, FORE_Z1, { px: 1, nx: 1, py: 1, ny: 0, pz: 1, nz: 1 });
+  // Paved approach joining the forecourt to the mapped ul. Termalna loop pavement. The park's lawn bed ends at the
+  // pavement edge (city-grid.js inscribes block 612's lawn 5 m inside the block outline); these are that bed outline's
+  // three local corners beside the path. The path butts against the edge exactly — no grass strip and no overlap with
+  // the walk — at 0.42 m (1 cm above the 0.41 m lawn), so the park kerb keeps its 0.16 m step down to the 0.26 m walk.
+  // The east end face is omitted: the bed coping's outer face closes the joint flush, so no coplanar pair. The west
+  // face is omitted against the forecourt's east face.
+  const PATH_Z0 = -42.0, PATH_Z1 = -38.0, PATH_FLAT_X1 = 129.2, PATH_END_Y = 0.42;
+  const PATH_EDGE = [[131.762, PATH_Z0], [134.138, -40.347], [145.897, PATH_Z1]];
+  addQuad(M.stoneGrey, [FORE_X1, FORE_Y, PATH_Z0], [FORE_X1, FORE_Y, PATH_Z1],
+    [PATH_FLAT_X1, FORE_Y, PATH_Z1], [PATH_FLAT_X1, FORE_Y, PATH_Z0]);
+  // Ramp top corners: flat A/E, pavement-edge B/C/D. Triangles wind so their normals point up, as the flat quad does.
+  const A = [PATH_FLAT_X1, FORE_Y, PATH_Z0], B = [PATH_EDGE[0][0], PATH_END_Y, PATH_Z0];
+  const C = [PATH_EDGE[1][0], PATH_END_Y, PATH_EDGE[1][1]], D = [PATH_EDGE[2][0], PATH_END_Y, PATH_Z1];
+  const E = [PATH_FLAT_X1, FORE_Y, PATH_Z1];
+  addTri(M.stoneGrey, A, C, B);
+  addTri(M.stoneGrey, A, E, C);
+  addTri(M.stoneGrey, C, E, D);
+  addQuad(M.stoneGrey, [PATH_FLAT_X1, 0, PATH_Z0], [FORE_X1, 0, PATH_Z0],
+    [FORE_X1, FORE_Y, PATH_Z0], [PATH_FLAT_X1, FORE_Y, PATH_Z0]);
+  addQuad(M.stoneGrey, [PATH_EDGE[0][0], 0, PATH_Z0], [PATH_FLAT_X1, 0, PATH_Z0],
+    [PATH_FLAT_X1, FORE_Y, PATH_Z0], [PATH_EDGE[0][0], PATH_END_Y, PATH_Z0]);
+  addQuad(M.stoneGrey, [FORE_X1, 0, PATH_Z1], [PATH_FLAT_X1, 0, PATH_Z1],
+    [PATH_FLAT_X1, FORE_Y, PATH_Z1], [FORE_X1, FORE_Y, PATH_Z1]);
+  addQuad(M.stoneGrey, [PATH_FLAT_X1, 0, PATH_Z1], [PATH_EDGE[2][0], 0, PATH_Z1],
+    [PATH_EDGE[2][0], PATH_END_Y, PATH_Z1], [PATH_FLAT_X1, FORE_Y, PATH_Z1]);
 
   // =================================================================================================================
   // 3. CONNECTING SPINE & WEST SAUNA / WELLNESS TERRACE WING
@@ -1086,9 +1123,13 @@ function buildTermyMaltanskie({ group, colliders, M }) {
     addQuad(M.darkMetal, [AQ_X1, ybB, zb], [AQ_X1, yaB, za], [AQ_X1, yaT, za], [AQ_X1, ybT, zb]);
     addQuad(M.darkMetal, [AQ_X0, yaB, za], [AQ_X0, ybB, zb], [AQ_X0, ybT, zb], [AQ_X0, yaT, za]);
     const wyBot = za < 10.20 ? WS_H2 : 1.20;
-    addLitQuad([AQ_X0, wyBot, za], [AQ_X0, wyBot, zb], [AQ_X0, ybB, zb], [AQ_X0, yaB, za], 0.65);
+    // End bays stop at the corner mullions' inner faces so the panoramic glass never doubles their exposed faces.
+    const zaG = i === 0 ? za + 0.10 : za;
+    const zbG = i === AQ_SEG - 1 ? zb - 0.10 : zb;
+    const yaG = aquaRoofY(zaG) - AQ_SLAB, ybG = aquaRoofY(zbG) - AQ_SLAB;
+    addLitQuad([AQ_X0, wyBot, zaG], [AQ_X0, wyBot, zbG], [AQ_X0, ybG, zbG], [AQ_X0, yaG, zaG], 0.65);
     const eyBot = za < EF_Z1 ? 6.20 : 1.20;
-    addLitQuad([AQ_X1, eyBot, zb], [AQ_X1, eyBot, za], [AQ_X1, yaB, za], [AQ_X1, ybB, zb], 0.65);
+    addLitQuad([AQ_X1, eyBot, zbG], [AQ_X1, eyBot, zaG], [AQ_X1, yaG, zaG], [AQ_X1, ybG, zbG], 0.65);
     if (i > 0) {
       addBox(M.darkMetal, AQ_X0 - 0.08, AQ_X0, wyBot, yaB, za - 0.09, za + 0.09, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
       addBox(M.darkMetal, AQ_X1, AQ_X1 + 0.08, eyBot, yaB, za - 0.09, za + 0.09, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 1 });
@@ -1187,28 +1228,49 @@ function buildTermyMaltanskie({ group, colliders, M }) {
     }
   };
 
-  const addSplashPool = (x0, x1, z0, z1) => {
-    const rim = 1.0, yRim = 0.56, yWater = 0.48;
-    addBox(M.plasterCream, x0, x1, 0, yRim, z0, z0 + rim);
-    addBox(M.plasterCream, x0, x1, 0, yRim, z1 - rim, z1);
-    addBox(M.plasterCream, x0, x0 + rim, 0, yRim, z0 + rim, z1 - rim);
-    addBox(M.plasterCream, x1 - rim, x1, 0, yRim, z0 + rim, z1 - rim);
-    addQuad(M.copper, [x0 + rim, yWater, z0 + rim], [x0 + rim, yWater, z1 - rim], [x1 - rim, yWater, z1 - rim], [x1 - rim, yWater, z0 + rim]);
+  // Open-air slide pool: a closed rim ring with visible outer and inner walls, a 1 m coping and the pool-water surface
+  // inside. Every face is authored once; the four rim strips meet edge-to-edge rather than as overlapping boxes, so the
+  // pool passes the zero-budget doubled-face test. `yWater` sits up to 0.08 m below the coping, as a shallow outdoor
+  // pool, and the pale floor 5 cm below it shows through the translucent turquoise as a visible bottom (the city lawn
+  // under the basin is at 0.41 m, so the floor stays 2 cm above it and never z-fights).
+  const addSplashPool = (x0, x1, z0, z1, rim = 1.0, yRim = 0.56, yWater = 0.48) => {
+    const ix0 = x0 + rim, ix1 = x1 - rim, iz0 = z0 + rim, iz1 = z1 - rim;
+    // outer faces
+    addQuad(M.plasterCream, [x0, 0, z0], [x0, 0, z1], [x0, yRim, z1], [x0, yRim, z0]);
+    addQuad(M.plasterCream, [x1, 0, z1], [x1, 0, z0], [x1, yRim, z0], [x1, yRim, z1]);
+    addQuad(M.plasterCream, [x1, 0, z0], [x0, 0, z0], [x0, yRim, z0], [x1, yRim, z0]);
+    addQuad(M.plasterCream, [x0, 0, z1], [x1, 0, z1], [x1, yRim, z1], [x0, yRim, z1]);
+    // inner faces (towards the water)
+    addQuad(M.plasterCream, [ix0, 0, iz1], [ix0, 0, iz0], [ix0, yRim, iz0], [ix0, yRim, iz1]);
+    addQuad(M.plasterCream, [ix1, 0, iz0], [ix1, 0, iz1], [ix1, yRim, iz1], [ix1, yRim, iz0]);
+    addQuad(M.plasterCream, [ix0, 0, iz0], [ix1, 0, iz0], [ix1, yRim, iz0], [ix0, yRim, iz0]);
+    addQuad(M.plasterCream, [ix1, 0, iz1], [ix0, 0, iz1], [ix0, yRim, iz1], [ix1, yRim, iz1]);
+    // coping ring
+    addQuad(M.plasterCream, [x0, yRim, z0], [x0, yRim, iz0], [x1, yRim, iz0], [x1, yRim, z0]);
+    addQuad(M.plasterCream, [x0, yRim, iz1], [x0, yRim, z1], [x1, yRim, z1], [x1, yRim, iz1]);
+    addQuad(M.plasterCream, [x0, yRim, iz0], [x0, yRim, iz1], [ix0, yRim, iz1], [ix0, yRim, iz0]);
+    addQuad(M.plasterCream, [ix1, yRim, iz0], [ix1, yRim, iz1], [x1, yRim, iz1], [x1, yRim, iz0]);
+    // Pale basin floor under the translucent water; opaque and in the plasterCream batch, so it adds no draw call.
+    const yFloor = Math.max(0.43, yWater - 0.05);
+    addQuad(M.plasterCream, [ix0, yFloor, iz0], [ix0, yFloor, iz1], [ix1, yFloor, iz1], [ix1, yFloor, iz0]);
+    addQuad(waterMat, [ix0, yWater, iz0], [ix0, yWater, iz1], [ix1, yWater, iz1], [ix1, yWater, iz0]);
   };
   const slidePosts = [];
-  const addSlidePost = (px, pz, h) => {
-    addBox(M.darkMetal, px - 0.22, px + 0.22, 0, h, pz - 0.22, pz + 0.22);
+  const addSlidePost = (px, pz, h, cap = true) => {
+    addBox(M.darkMetal, px - 0.22, px + 0.22, 0, h, pz - 0.22, pz + 0.22,
+      { px: 1, nx: 1, py: cap ? 1 : 0, ny: 0, pz: 1, nz: 1 });
     slidePosts.push([px, pz, h]);
   };
 
   // --- 5A. EAST OUTDOOR SLIDES & VISIBLE SPLASH BASIN (georeferenced to GUGiK orthophoto) ---
-  // East splash basin directly south of the racing chutes (u = 42.5..61.5, w = 71.0..89.5)
-  addSplashPool(42.5, 61.5, 71.0, 89.5);
+  // East slide pool directly south of the racing chutes (u = 39.6..61.5, w = 71.0..89.5). The west edge reaches under
+  // the terracotta tube's landing so every east slide ends in water, matching the outdoor pool in the orthophoto.
+  addSplashPool(39.6, 61.5, 71.0, 89.5);
   // Launch platform (u = 42.0..58.0, w = 43.0..47.0, y = 7.00..7.35 m) on 6 grounded posts
   const E_PLAT = [42.0, 58.0, 43.0, 47.0, 7.00, 7.35];
   addBox(M.stoneGrey, E_PLAT[0], E_PLAT[1], E_PLAT[4], E_PLAT[5], E_PLAT[2], E_PLAT[3], { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
   for (const [px, pz] of [[42.4, 43.4], [50.0, 43.4], [57.6, 43.4], [42.4, 46.6], [50.0, 46.6], [57.6, 46.6]]) {
-    addSlidePost(px, pz, E_PLAT[4]);
+    addSlidePost(px, pz, E_PLAT[4], false);
   }
   // Three open-profile parallel racing chutes descending into the east splash basin (w = 46.5..72.5)
   const eastBlue = [[56.5, 7.1, 46.5], [56.5, 4.7, 54.0], [56.5, 2.5, 63.0], [56.5, 0.85, 72.5]];
@@ -1221,12 +1283,14 @@ function buildTermyMaltanskie({ group, colliders, M }) {
     addSlidePost(px, 54.0, 4.6);
     addSlidePost(px, 63.0, 2.4);
   }
-  // Coiled closed-profile orange-terracotta spiral tube slide (outward-wound, u = 40.5..46.0, w = 47.0..72.0)
+  // Coiled closed-profile orange-terracotta spiral tube slide (outward-wound, u = 40.5..46.0, w = 47.0..78.0). The
+  // 30 m z advance keeps each turn's curvature radius above the 0.65 m tube radius (a 23.5 m advance pinched the far
+  // turn and overlapped its own shell), and the lower end falls inside the pool water.
   const eastCoil = [];
   for (let i = 0; i <= 16; i++) {
     const t = i / 16;
     const a = t * Math.PI * 3.0;
-    eastCoil.push([43.2 + Math.cos(a) * 2.4, 6.9 - 5.95 * t, 48.0 + 23.5 * t + Math.sin(a) * 2.1]);
+    eastCoil.push([43.2 + Math.cos(a) * 2.4, 6.9 - 5.95 * t, 48.0 + 30.0 * t + Math.sin(a) * 2.1]);
   }
   addClosedSlideTube(M.tileRed, eastCoil, 0.65, 6);
   addSlidePost(43.2, 56.0, 4.2);
@@ -1236,7 +1300,7 @@ function buildTermyMaltanskie({ group, colliders, M }) {
   const W_PLAT = [-36.0, -30.5, 19.0, 24.0, 6.80, 7.15];
   addBox(M.stoneGrey, W_PLAT[0], W_PLAT[1], W_PLAT[4], W_PLAT[5], W_PLAT[2], W_PLAT[3], { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
   for (const [px, pz] of [[-35.6, 19.4], [-30.9, 19.4], [-35.6, 23.6], [-30.9, 23.6]]) {
-    addSlidePost(px, pz, W_PLAT[4]);
+    addSlidePost(px, pz, W_PLAT[4], false);
   }
   // Multi-loop open turquoise Wild River channel (matching the tight loops in codex-ortho-overlay.png)
   const westWildRiver = [
@@ -1246,6 +1310,9 @@ function buildTermyMaltanskie({ group, colliders, M }) {
     [-48.0, 0.9, 57.0], [-40.0, 0.7, 61.5], [-34.0, 0.55, 57.5]
   ];
   addOpenChute(M.copper, westWildRiver, 0.95, 0.55);
+  // The outdoor Wild River ends in its own braking pool (official depth 1.40 m), the rounded blue basin in the
+  // orthophoto at the last channel turn. Its low rim keeps the channel mouth clear as it enters the water.
+  addSplashPool(-37.5, -28.2, 50.0, 61.0, 0.9, 0.54, 0.48);
   for (const [px, pz, ph] of [[-44.0, 29.0, 5.5], [-56.0, 34.0, 3.9], [-58.5, 39.5, 3.4], [-44.0, 44.5, 2.4], [-60.5, 54.0, 1.4]]) {
     addSlidePost(px, pz, ph);
   }
@@ -1381,8 +1448,9 @@ function buildTermyMaltanskie({ group, colliders, M }) {
   pushChuteSegments(westWildRiver, 1.00, 0.55);
   pushChuteSegments(westCoilRed, 0.65, 0.60);
   pushChuteSegments(westCoilOchre, 0.62, 0.58);
-  // East splash basin rim
-  pushC(42.5, 61.5, 71.0, 89.5, 0.56);
+  // East and west outdoor slide pools (rims block the player; the water is inside the same footprint)
+  pushC(39.6, 61.5, 71.0, 89.5, 0.56);
+  pushC(-37.5, -28.2, 50.0, 61.0, 0.54);
 
   group.add(obj);
   fitToSite([obj], tSite, colliders, c0, { height: SP_TOP, horizontal: 1, offset: [bc.x, bc.z] });

@@ -15,7 +15,9 @@ const tslStub = {
   createCurtainWallMaterial: (o) => ({ ...o }),
   createFacadeBoxes: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), {}),
   createLitWindowMaterial: () => ({}),
-  createPitchTurfMaterial: () => ({ isPitchTurf: true })
+  createPitchTurfMaterial: () => ({ isPitchTurf: true }),
+  createWaterMaterial: () => ({ isWater: true }),
+  createPoolWaterMaterial: () => ({ isPoolWater: true, name: 'PoolWater' })
 };
 
 const kit = loadModule(source('landmark-kit'), {

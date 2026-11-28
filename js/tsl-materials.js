@@ -2373,6 +2373,31 @@ const waterBoxCover = Fn(([x, a, b, s]) => {
   return clamp(min(xv.add(sv), b).sub(max(xv.sub(sv), a)).div(sv.mul(2.0)), 0.0, 1.0);
 });
 
+// One shared material for the small outdoor pools (Termy's landing basins): a pale turquoise body over the pool floor.
+// The city lake material is deliberately not reused: its Fresnel metalness (up to 0.9) hands the surface to SSR and
+// turns a 4 x 18 m basin into a mirror, and its sediment-green body reads black at pool scale. This one keeps metalness
+// 0, so the SSR mask (`metalRough.r`) leaves it alone; a translucent turquoise tint over a pale floor gives the shallow
+// bottom, and a drifting noise field only ripples the normal for a sun glint. Cached: every pool shares one pipeline.
+let _poolWaterMaterial = null;
+function createPoolWaterMaterial() {
+  if (_poolWaterMaterial) return _poolWaterMaterial;
+  const mat = new THREE.MeshStandardNodeMaterial({
+    metalness: 0.0,
+    roughness: 0.3,
+    transparent: true,
+    opacity: 0.82
+  });
+  mat.name = 'PoolWater';
+  const ripple = Fn(() => noise2D(positionWorld.xz.mul(4.6).add(vec2(time.mul(0.09), time.mul(-0.06)))))();
+  mat.colorNode = Fn(() => {
+    // Turquoise shallows with slightly deeper troughs; the pale floor below lightens it further.
+    return mix(color(0x2f9fb8), color(0x1d7d99), smoothstep(0.3, 0.8, ripple));
+  })();
+  mat.normalNode = bumpNormal(ripple.sub(0.5).mul(0.022));
+  _poolWaterMaterial = mat;
+  return mat;
+}
+
 /**
  * Warta, Cybina & Park Lakes: Physically Based River Water TSL Material
  * - Wave normals (normalNode) from 4 rotated, scaled & drifting samples of the LEAN wave texture whose energy follows
@@ -2700,6 +2725,7 @@ export {
   createSidewalkMaterial,
   createCurbMaterial,
   createWaterMaterial,
+  createPoolWaterMaterial,
   parkLawnColorNode,
   parkLawnNormalNode,
   setParkLawnSpecular,

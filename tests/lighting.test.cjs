@@ -129,3 +129,26 @@ test('the shadow cascade cadence refreshes the near cascade every frame and the 
   // A broken stride cannot stop the far cascade forever.
   for (let frame = 1; frame <= 4; frame++) assert.equal(updates(frame, { farStride: 0 })[1], true);
 });
+
+test('baking the sky environment clears the scene-pass MRT so the cube render cannot emit an empty OutputType', () => {
+  // The bake renders the SkyMesh through a CubeCamera while a time-of-day change can leave the scene pass MRT bound.
+  // A cube target has no normal/metalRough attachments, so three's MRTNode emits an empty WGSL OutputType struct.
+  const start = source.indexOf('bakeEnvironmentMap() {');
+  const end = source.indexOf('\n  }\n', start);
+  assert.ok(start >= 0 && end > start, 'bakeEnvironmentMap() found in js/lighting.js');
+  const method = source.slice(start, end + 4);
+  const { bakeEnvironmentMap } = new Function(`return ({ ${method} });`)();
+  const calls = [];
+  const envTexture = { isTexture: true };
+  const fake = {
+    renderer: { getMRT: () => 'scene-mrt', setMRT: (v) => calls.push(v) },
+    pmremGenerator: { fromScene: () => ({ texture: envTexture }) },
+    sky: { showSunDisc: { value: 1 } },
+    envScene: { add: () => {} },
+    envRenderTarget: null,
+    scene: { add: () => {}, environment: null }
+  };
+  bakeEnvironmentMap.call(fake);
+  assert.deepEqual(calls, [null, 'scene-mrt'], 'MRT cleared for the cube bake and restored afterwards');
+  assert.equal(fake.scene.environment, envTexture, 'the baked environment is installed');
+});
