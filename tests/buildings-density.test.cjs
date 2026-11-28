@@ -779,19 +779,20 @@ test('ZNTK is an industrial block with low halls, not residential Wilda', async 
   assert.ok(maxH <= 16, `ZNTK is built as 7.4-11.4 m halls, not ${maxH.toFixed(1)} m kamienice`);
 });
 
-test('Termy Maltańskie keeps its recreation hall on Malta', async () => {
+test('Termy Maltańskie suppresses its generic recreation hall for the hand-modelled landmark', async () => {
   const { config, city } = await buildCity();
   const block = config.BLOCKS[612];
   assert.equal(block.program, 8, 'block 612 is classified as leisure/water park');
-  // OSM way 158699450: an unnamed building=yes with addr:street=Termalna, 2633.6-2783.2 x 310.4-446.4
+  // OSM way 158699450: an unnamed building=yes with addr:street=Termalna, 2633.6-2783.2 x 310.4-446.4.
+  // Termy Maltańskie is now hand-modelled in landmarks-stadium.js and suppressed post-subdivision via
+  // commitLandmarkReserves (0 % generic coverage), keeping the parkFootprints envelope and all other block 612 lots intact.
   const envelope = [2633.6, 2783.2, 310.4, 446.4];
   assert.ok((block.parkFootprints || []).some(([x0, x1, z0, z1, area]) =>
     Math.abs(x0 - envelope[0]) < 2 && Math.abs(x1 - envelope[1]) < 2 &&
     Math.abs(z0 - envelope[2]) < 2 && Math.abs(z1 - envelope[3]) < 2 && area > 13000),
   'the Termalna envelope survives the park carve-out');
-  const { share, hMax } = footprintCoverage(city, envelope);
-  assert.ok(share > 0.15, `only ${(100 * share).toFixed(1)} % of Termy is built`);
-  assert.ok(hMax >= 8 && hMax <= 25, `Termy generated at ${hMax.toFixed(1)} m`);
+  assert.equal(footprintCoverage(city, envelope).share, 0,
+    'Termy Maltańskie: generic facility suppressed for hand-modelled landmark');
 });
 
 test('villa blocks are detached houses with gardens between them', async () => {

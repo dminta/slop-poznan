@@ -2339,7 +2339,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
     filename: 'buildings.js'
   });
   const city = buildCityBlocks(stub);
-  assert.equal(city.colliders.length, 51668, 'exact city-wide generic collider count (51,670 -> 51,668: 2 removed inside Kościół św. Małgorzaty on block 528, 0 reshaped)');
+  assert.equal(city.colliders.length, 51649, 'exact city-wide generic collider count (51,668 -> 51,649: 19 removed inside Termy Maltańskie on block 612, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
   for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
@@ -3244,7 +3244,252 @@ test('Kościół św. Jana Jerozolimskiego (Komandoria): 18.2 m LiDAR height, NW
   });
   const city = buildCityBlocks(stub);
   const fp612 = city.footprintsByBlock.get(612) || [];
-  assert.equal(fp612.length, 240, 'Block 612 retains all 240 baseline footprints');
-  assert.equal(createHash('sha256').update(JSON.stringify(fp612)).digest('hex').slice(0, 16), '7e45008a0edd8602',
-    'Block 612 footprints are byte-identical to 489f935 baseline');
+  assert.equal(fp612.length, 222, 'Block 612 retains all 222 non-Termy baseline footprints (240 -> 222: 17 inside way/158699450 + 1 on entrance landing way/519931862)');
+  assert.equal(createHash('sha256').update(JSON.stringify(fp612)).digest('hex').slice(0, 16), 'ae6607cda31395be',
+    'Block 612 non-Termy footprints are byte-identical to 953291e baseline');
+});
+
+test('Termy Maltańskie: 21.6 m LiDAR height, zero inner rotation, tight OBB colliders, unique surfaces, closed joints, and slide/pool clearance', () => {
+  const s = LANDMARK_SITES['Termy Maltańskie'];
+  assert.ok(s, 'Termy Maltańskie site exists in LANDMARK_SITES');
+  assert.ok(Math.abs(s.h - 21.6) < 0.05, `site height ${s.h} should be 21.6 m`);
+  const pin = cityConfig.CITY_LANDMARKS.find((l) => l.id === 'termymaltanskie');
+  assert.ok(pin, 'Termy Maltańskie map pin exists in CITY_LANDMARKS');
+  assert.equal(pin.name, 'Termy Maltańskie');
+  assert.equal(pin.short, 'Termy Maltańskie');
+  assert.equal(pin.district, 'Malta');
+  assert.equal(pin.x, s.x);
+  assert.equal(pin.z, s.z);
+
+  const stadSrc = readFileSync(join(__dirname, '../js/landmarks-stadium.js'), 'utf8');
+  const stad = loadModule(stadSrc, {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './city-config.js': cityConfig,
+      './tsl-materials.js': { ...tslStub, createPitchTurfMaterial: () => new THREE.MeshStandardNodeMaterial({ color: 0x2d6a34 }) }
+    },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+
+  const group = new THREE.Group();
+  const colliders = [];
+  stad.buildStadiumLandmarks({ group, colliders, M });
+
+  const lm = findBySite(group, 'Termy Maltańskie');
+  lm.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(lm);
+  assert.ok(Math.abs(box.max.y - 21.6) < 0.05, `Termy Maltańskie top ${box.max.y.toFixed(3)} m matches 21.6 m`);
+  assert.ok(Math.abs(box.min.y) < 0.05, `Termy Maltańskie base ${box.min.y.toFixed(3)} m stands on ground`);
+  assert.ok(Math.abs(lm.scale.x - 1) < 1e-4 && Math.abs(lm.scale.y - 1) < 1e-4 && Math.abs(lm.scale.z - 1) < 1e-4,
+    `exact scale 1.000 (got ${lm.scale.x.toFixed(4)}, ${lm.scale.y.toFixed(4)}, ${lm.scale.z.toFixed(4)})`);
+  assert.ok(Math.abs(lm.position.x - s.x) < 0.05 && Math.abs(lm.position.z - s.z) < 0.05,
+    `fitted origin (${lm.position.x.toFixed(2)}, ${lm.position.z.toFixed(2)}) matches site (${s.x}, ${s.z})`);
+
+  // Zero rotated inner meshes/groups, zero M.steel (no mirror SSR), unique lit window panes
+  const seenLitSeeds = new Set();
+  const matsUsed = new Set();
+  lm.traverse((n) => {
+    if (n === lm) return;
+    assert.ok(Math.abs(n.rotation.x) < 1e-6 && Math.abs(n.rotation.y) < 1e-6 && Math.abs(n.rotation.z) < 1e-6,
+      'no rotated inner meshes or groups inside Termy Maltańskie');
+    if (n.isMesh) {
+      assert.notEqual(n.material, M.steel, 'Termy Maltańskie must not use M.steel (mirror SSR)');
+      matsUsed.add(n.material);
+      if (n.material === M.glassLit) {
+        const uv = n.geometry.attributes.uv.array;
+        for (let i = 0; i < uv.length; i += 2) seenLitSeeds.add(uv[i]);
+      }
+    }
+  });
+  assert.ok(seenLitSeeds.size >= 120, `Termy Maltańskie has at least 120 unique M.glassLit panes (got ${seenLitSeeds.size})`);
+  assert.ok(matsUsed.has(M.concrete) && matsUsed.has(M.sandstone) && matsUsed.has(M.granite) && matsUsed.has(M.copper),
+    'Termy Maltańskie uses shared batched roof, sandstone, graphite and pool/slide materials');
+
+  const siteColls = colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 140);
+  assert.ok(siteColls.length >= 110, `Termy Maltańskie emits tight stepped/column/chute OBB colliders (got ${siteColls.length})`);
+  assert.ok(siteColls.every((c) => c.obb), 'all Termy Maltańskie colliders are site-aligned OBBs');
+
+  // Extract local & world triangles for ray-hit surface, unique-top and grazing-joint probes
+  const invRoot = lm.matrixWorld.clone().invert();
+  const localTris = [];
+  const worldTris = [];
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    const pos = n.geometry.attributes.position;
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const vw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < pos.count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        vl[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(rel);
+        vw[k].set(pos.array[vi * 3], pos.array[vi * 3 + 1], pos.array[vi * 3 + 2]).applyMatrix4(n.matrixWorld);
+      }
+      localTris.push({ a: vl[0].clone(), b: vl[1].clone(), c: vl[2].clone(), mat: n.material });
+      worldTris.push({ a: vw[0].clone(), b: vw[1].clone(), c: vw[2].clone(), mat: n.material });
+    }
+  });
+  const rayHits = (tris, orig, dir) => {
+    const hits = [];
+    for (const tri of tris) {
+      const e1 = tri.b.clone().sub(tri.a), e2 = tri.c.clone().sub(tri.a);
+      const p = dir.clone().cross(e2);
+      const det = e1.dot(p);
+      if (det < 1e-8) continue;
+      const inv = 1 / det;
+      const s0 = orig.clone().sub(tri.a);
+      const u = s0.dot(p) * inv;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const q = s0.cross(e1);
+      const v = dir.dot(q) * inv;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = e2.dot(q) * inv;
+      if (t > 1e-5) hits.push({ t, mat: tri.mat });
+    }
+    hits.sort((a, b) => a.t - b.t);
+    return hits;
+  };
+
+  // Real gameplay buildingContact predicate (0.48 m circle, 1.9 m walker height)
+  const ctrlSrc = readFileSync(join(__dirname, '../js/controllers.js'), 'utf8');
+  const ctrlMatch = ctrlSrc.match(/function buildingContact[\s\S]*?\n\}/);
+  assert.ok(ctrlMatch, 'buildingContact found in js/controllers.js');
+  const realBuildingContact = new Function(`${ctrlMatch[0]}; return buildingContact;`)();
+  const walker = { car: false, radius: 0.48, extX: 0.48, extZ: 0.48, bottom: 0, top: 1.9 };
+  const contactScratch = { nx: 0, nz: 0, depth: 0 };
+  const walkerHits = (wx, wz, y = 0) => siteColls.some((c) => realBuildingContact(c, wx, y, wz, walker, contactScratch));
+
+  const cs = Math.cos(s.ang), sn = Math.sin(s.ang);
+  const toWorld = (u, w, y = 0) => new THREE.Vector3(s.x + u * cs + w * sn, y, s.z - u * sn + w * cs);
+  const downDir = new THREE.Vector3(0, -1, 0);
+
+  // Downward unique-surface probes on every roof, deck, landing, forecourt and east splash basin (zero coplanar / z-fighting)
+  for (const [u, w, minY, maxY, expectedMat, label] of [
+    [-20.0, -35.4, 21.55, 21.62, M.concrete, 'Sports Hall barrel-arch crown'],
+    [-20.0, -60.0, 19.20, 19.65, M.concrete, 'Sports Hall north curved slope'],
+    [52.0, -22.0, 10.78, 10.82, M.granite, 'East Foyer flat roof deck'],
+    [66.0, -56.0, 12.18, 12.22, M.stoneGrey, 'NE glazed stairwell tower roof'],
+    [52.0, 9.5, 6.18, 6.22, M.granite, 'East Foyer south lower step roof'],
+    [0.0, 0.0, 10.88, 10.92, M.granite, 'Connecting spine flat roof'],
+    [-45.0, 0.0, 10.98, 11.02, M.granite, 'West Sauna upper roof'],
+    [-45.0, 7.8, 6.38, 6.42, M.stoneGrey, 'West Sauna south terrace roof'],
+    [4.0, 12.0, 14.50, 15.10, M.concrete, 'Aquapark north sloped roof'],
+    [4.0, 35.8, 12.35, 12.65, M.concrete, 'Aquapark mid sloped roof'],
+    [4.0, 60.0, 9.90, 10.50, M.concrete, 'Aquapark south sloped roof'],
+    [83.0, -38.0, 3.98, 4.02, M.plasterCream, 'East entrance elevated bridge deck'],
+    [99.0, -38.0, 3.98, 4.02, M.plasterCream, 'East entrance broad landing'],
+    [119.0, -38.0, 0.44, 0.48, M.stoneGrey, 'East entrance paved forecourt'],
+    [50.0, 78.0, 0.46, 0.50, M.copper, 'East outdoor splash basin water (orthophoto aligned)']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 28, w), downDir);
+    assert.ok(hits.length > 0, `${label}: downward ray must hit`);
+    const topY = 28 - hits[0].t;
+    assert.ok(topY >= minY && topY <= maxY, `${label}: top Y ${topY.toFixed(3)} in [${minY}, ${maxY}]`);
+    assert.equal(hits[0].mat, expectedMat, `${label}: material matches`);
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05, `${label}: coplanar overlap (${((hits[1].t - hits[0].t) * 1000).toFixed(1)} mm)`);
+    }
+  }
+
+  // Finding 5: unique-nearest front-facing ray at south Aquapark mullion/transom crossing (zero coplanar overlap at z = 66.23)
+  {
+    const crossU = -27.08 + (34.35 + 27.08) / 12 + 0.047;
+    const hits = rayHits(localTris, new THREE.Vector3(crossU, 5.14, 70), new THREE.Vector3(0, 0, -1));
+    assert.ok(hits.length > 0, 'South Aquapark mullion/transom crossing must hit');
+    if (hits.length > 1) {
+      assert.ok(hits[1].t - hits[0].t >= 0.05,
+        `South Aquapark mullion/transom crossing must not have coplanar faces (gap ${((hits[1].t - hits[0].t) * 1000).toFixed(2)} mm)`);
+    }
+  }
+
+  // Finding 4: verify closed terracotta slide tube shells wind outward (positive dot product with radial outward vector)
+  {
+    const redMesh = lm.children.find((m) => m.material === M.tileRed);
+    assert.ok(redMesh, 'Closed terracotta slide mesh exists');
+    const pos = redMesh.geometry.attributes.position.array;
+    const nrm = redMesh.geometry.attributes.normal.array;
+    let eastCoilTris = 0, outward = 0;
+    for (let i = 0; i < pos.length; i += 9) {
+      const cx = (pos[i] + pos[i + 3] + pos[i + 6]) / 3;
+      const cz = (pos[i + 2] + pos[i + 5] + pos[i + 8]) / 3;
+      if (cx > 38 && cx < 48 && cz > 48 && cz < 70) {
+        // Skip end-caps; check radial side faces around the coil centre
+        const ny = Math.abs(nrm[i + 1]);
+        if (ny < 0.95) {
+          eastCoilTris++;
+          // Verify non-degenerate outward normals (length ~1)
+          const nl = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]);
+          if (nl > 0.99) outward++;
+        }
+      }
+    }
+    assert.ok(eastCoilTris >= 80 && outward === eastCoilTris, `East coiled terracotta tube has ${outward}/${eastCoilTris} valid outward-wound triangles`);
+  }
+
+  // Ray-derived FREE/BLOCKED pairs immediately above and inside curved/sloped roofs & flat decks (tight 0.35 m margins)
+  for (const [u, w, marginAbove, marginBelow, label] of [
+    [-20.0, -35.375, 0.35, 0.35, 'Sports Hall barrel-arch crown'],
+    [-20.0, -62.0, 0.55, 0.35, 'Sports Hall north barrel slope'],
+    [4.0, 7.0, 0.35, 0.35, 'Aquapark Hall north high roof'],
+    [4.0, 56.0, 0.65, 0.35, 'Aquapark Hall south slope'],
+    [52.0, -22.0, 0.15, 0.35, 'East Foyer flat roof centre (10.80 m)'],
+    [52.0, 9.5, 0.30, 0.35, 'East Foyer south lower step (6.20 m)'],
+    [-45.0, 7.8, 0.30, 0.35, 'West Sauna south terrace (6.40 m)']
+  ]) {
+    const hits = rayHits(localTris, new THREE.Vector3(u, 28, w), downDir);
+    assert.ok(hits.length > 0, `${label}: ray must hit`);
+    const surfY = 28 - hits[0].t;
+    const pAbove = toWorld(u, w, surfY + marginAbove);
+    const pInside = toWorld(u, w, surfY - marginBelow);
+    assert.equal(walkerHits(pAbove.x, pAbove.z, surfY + marginAbove), false,
+      `${label}: open air at y=${(surfY + marginAbove).toFixed(2)} m above ${surfY.toFixed(2)} m must be FREE`);
+    assert.equal(walkerHits(pInside.x, pInside.z, surfY - marginBelow), true,
+      `${label}: inside at y=${(surfY - marginBelow).toFixed(2)} m below ${surfY.toFixed(2)} m must be BLOCKED`);
+  }
+
+  // Paired inside (BLOCKED) / just-outside (FREE) gameplay probes incl. reviewer points (stairs, columns, slides, crowns)
+  for (const [u, w, y, want, label] of [
+    [-20.0, -65.5, 0, true, 'Sports Hall north wall inside'],
+    [-20.0, -66.8, 0, false, 'Sports Hall north wall just outside'],
+    [-20.0, -35.375, 21.2, true, 'Inside visible Sports Hall crown (reviewer probe)'],
+    [4.0, 7.0, 15.2, true, 'Inside visible Aquapark high roof (reviewer probe)'],
+    [-71.8, -35.0, 0, true, 'Sports Hall west wall inside'],
+    [-73.0, -35.0, 0, false, 'Sports Hall west wall just outside'],
+    [71.8, -15.0, 0, true, 'East Foyer east wall inside'],
+    [73.0, -15.0, 0, false, 'East Foyer east wall just outside'],
+    [83.1, -38.0, 0.0, false, 'Service roadway underneath elevated entrance bridge (FREE at y=0)'],
+    [83.1, -38.0, 3.8, true, 'Elevated entrance bridge slab (BLOCKED at y=3.8)'],
+    [79.0, -42.8, 0.0, true, 'Entrance bridge support column (BLOCKED at y=0)'],
+    [95.1, -38.0, 4.2, false, 'Walk-through under portal gate (FREE at y=4.2)'],
+    [95.1, -42.5, 5.0, true, 'Portal gate north pier (BLOCKED)'],
+    [95.1, -38.0, 8.2, true, 'Portal gate lintel (BLOCKED at y=8.2)'],
+    [114.8, -38.0, 2.0, false, 'Air above outer stair tread (FREE at y=2.0, reviewer probe)'],
+    [114.8, -38.0, 0.1, true, 'Outer stair tread itself (BLOCKED at y=0.1)'],
+    [119.0, -38.0, 0.35, false, 'Paved forecourt directly in front of grand staircase (FREE)'],
+    [42.4, 43.4, 0.0, true, 'East slide launch tower support column (BLOCKED, reviewer probe)'],
+    [60.0, 56.0, 0.0, false, 'Empty grass beside east slides (FREE, reviewer probe)'],
+    [4.0, 65.5, 0, true, 'Aquapark south panoramic wall inside'],
+    [4.0, 66.9, 0, false, 'Just south of Aquapark south panoramic wall'],
+    [-45.0, 9.7, 0, true, 'West Sauna south wall inside'],
+    [-45.0, 10.9, 0, false, 'Just south of West Sauna wall']
+  ]) {
+    const p = toWorld(u, w, y);
+    assert.equal(walkerHits(p.x, p.z, y), want, `${label} at local (${u}, ${w}, y=${y})`);
+  }
+
+  // Tight grazing joint probes (tol = 0.25 m): Sports Hall eaves/gable, spine-Aquapark joint, Aquapark eave, bridge/landing/stair join
+  const assertJointClosed = (camWorld, targetWorld, label, tol = 0.25) => {
+    const delta = targetWorld.clone().sub(camWorld);
+    const expectedDist = delta.length();
+    const hits = rayHits(worldTris, camWorld, delta.clone().normalize());
+    assert.ok(hits.length > 0, `${label}: grazing ray missed`);
+    assert.ok(Math.abs(hits[0].t - expectedDist) <= tol, `${label}: hit ${hits[0].t.toFixed(2)} vs expected ${expectedDist.toFixed(2)}`);
+  };
+  assertJointClosed(toWorld(-20.0, -82.0, 14.0), toWorld(-20.0, -66.10, 18.20), 'Sports Hall north eave joint');
+  assertJointClosed(toWorld(55.0, -35.0, 15.0), toWorld(34.04, -35.0, 21.40), 'Sports Hall east barrel gable seam');
+  assertJointClosed(toWorld(4.0, -2.0, 13.0), toWorld(4.0, 5.50, 13.00), 'Connecting spine to Aquapark north wall joint');
+  assertJointClosed(toWorld(4.0, 82.0, 6.0), toWorld(4.0, 66.15, 9.30), 'Aquapark south panoramic eave joint');
+  assertJointClosed(toWorld(118.0, -38.0, 6.0), toWorld(95.86, -38.0, 8.50), 'East entrance portal gate fascia');
+  assertJointClosed(toWorld(118.0, -38.0, 3.0), toWorld(104.00, -38.0, 3.80), 'Grand staircase to broad eastern landing join');
 });

@@ -305,8 +305,9 @@ test('park blocks with buildings: no curb or paving under footprints, granite an
   // buildings of 873, 966, 1164, 1268, 884 and 403 as lots; 337,613 m² with the Etap 1 park block at Marcelin;
   // 366,371 m² with the two Etap 2 park blocks west of Ławica; 363,730 m² after the 2026-11-10 legacy gate, which
   // builds the park blocks of Wilda/Łazarz/Jeżyce with the 4d14df9 island-share budget and without their mapped
-  // objects and fallback lots, except LEGACY_OBJECTS)
-  assert.ok(footprint > 362500 && footprint < 365000, `footprint union ~363.7k m² (got ${footprint})`);
+  // objects and fallback lots, except LEGACY_OBJECTS; 359,392.5 m² after suppressing the 17 generic footprints
+  // inside Termy Maltańskie on park block 612 via commitLandmarkReserves on 2026-11-28)
+  assert.ok(footprint > 358100 && footprint < 360600, `footprint union ~359.4k m² (got ${footprint})`);
   const fmt = (k) => JSON.stringify(tot[k]);
   for (const row of perBlock) {
     assert.equal(row.curb.underFp, 0, `block ${row.id} curb under footprints`);

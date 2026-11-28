@@ -324,6 +324,7 @@ function buildStadiumLandmarks({ group, colliders, M }) {
   group.add(obj);
   fitToSite([obj], site('Enea Stadion') || ENEA_STADIUM, colliders, c0, { height: 56 });
   buildHalaArena({ group, colliders, M });
+  buildTermyMaltanskie({ group, colliders, M });
 }
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -759,6 +760,632 @@ function buildHalaArena({ group, colliders, M }) {
     const rAnc = (60.4 + 63.2) * 0.5;
     pushOrientedBox(sx + rAnc * dirX, sz + rAnc * dirZ, 1.40, 0.725, worldTheta, 0, 0.95);
   }
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// Termy Maltańskie (ul. Termalna 1, Malta, OSM way/158699450): 2011 aquapark & Olympic swimming complex by ATJ
+// Architekci on the north shore of Jezioro Maltańskie.
+// Today's state (verified against 2024-09-17 GUGiK NMPT − NMT sheet N-33-130-D-d-2-2, GUGiK orthophoto and Wikimedia
+// Commons photographs):
+// - North-West Sports Hall (Baseny Sportowe, u = -72.30..+34.04, w = -66.10..-4.65): dark graphite upper metal
+//   cladding (M.granite), glazed clerestory band & arched gable crescents (M.glassLit), matte light-grey barrel-vaulted
+//   roof (M.concrete, eaves 18.30 m, crown 21.60 m matching NMPT 87.08–87.18 m above interior NMT median 65.56 m).
+// - East Entrance & Foyer Block (u = +34.04..+72.25, w = -62.26..+13.66): warm sandstone split-brick 2-storey block
+//   (M.sandstone, roof 10.80 m, parapet 11.40 m, south step 6.20 m) with NE glazed stairwell tower (12.20 m), rooftop
+//   skylight (12.60 m), and orthophoto-aligned east pedestrian bridge (spanning over the u = 83.1 service road at
+//   w = -43.5..-32.5), broad elevated landing, pale-concrete portal gate with plain blue fascia band, 16-riser shallow
+//   grand staircase, and paved forecourt.
+// - West Sauna / Wellness Terrace Wing (u = -64.43..-27.08, w = -4.65..+10.20): two-tier sandstone wing (11.0 / 6.4 m).
+// - South-Central Aquapark Hall (u = -27.08..+34.35, w = +5.50..+66.15): sweeping curved/sloped matte light-grey roof
+//   (M.concrete, 15.60 m at north sloping gently to 9.40 m at south) over panoramic lake-facing glass curtain walls.
+// - Orthophoto-aligned outdoor slides: east launch tower, open racing chutes & outward-wound terracotta coil landing in
+//   the visible east rectangular basin (w = 71..89.5); west looping open Wild River channel & coiled tubes (no west
+//   rectangular basin, matching the orthophoto and preserving the nearby park tree).
+// Authored unrotated at local origin using only shared batched materials (+0 static batch meshes, zero M.steel SSR).
+// -------------------------------------------------------------------------------------------------------------------
+function buildTermyMaltanskie({ group, colliders, M }) {
+  const tSite = site('Termy Maltańskie');
+  if (!tSite) return;
+  const obj = new THREE.Group();
+
+  // Per-material non-indexed triangle accumulator (all meshes unrotated at local origin).
+  const buckets = new Map();
+  const bucket = (mat) => {
+    let b = buckets.get(mat);
+    if (!b) { b = { pos: [], nrm: [], uv: [] }; buckets.set(mat, b); }
+    return b;
+  };
+  let litSeed = 8201;
+  const pushTri = (mat, a, b, c, n, uvA, uvB, uvC) => {
+    const t = bucket(mat);
+    t.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    t.nrm.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
+    t.uv.push(uvA[0], uvA[1], uvB[0], uvB[1], uvC[0], uvC[1]);
+  };
+  const triNrm = (a, b, c) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
+  };
+  const addTri = (mat, a, b, c, uvOverride) => {
+    const n = triNrm(a, b, c);
+    if (uvOverride) {
+      pushTri(mat, a, b, c, n, uvOverride, uvOverride, uvOverride);
+    } else {
+      pushTri(mat, a, b, c, n, [a[0] * 0.1, a[2] * 0.1], [b[0] * 0.1, b[2] * 0.1], [c[0] * 0.1, c[2] * 0.1]);
+    }
+  };
+  const addQuad = (mat, a, b, c, d, uvOverride) => {
+    addTri(mat, a, b, c, uvOverride);
+    addTri(mat, a, c, d, uvOverride);
+  };
+  const addLitQuad = (a, b, c, d, litShare = 0.55) => {
+    const uv = [litSeed++, litShare];
+    addQuad(M.glassLit, a, b, c, d, uv);
+  };
+  // Axis-aligned box with selectable faces (omits buried/shared faces to avoid coplanar z-fighting)
+  const addBox = (mat, x0, x1, y0, y1, z0, z1, faces = { px: 1, nx: 1, py: 1, ny: 0, pz: 1, nz: 1 }) => {
+    if (x1 <= x0 || y1 <= y0 || z1 <= z0) return;
+    if (faces.py) addQuad(mat, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
+    if (faces.ny) addQuad(mat, [x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]);
+    if (faces.pz) addQuad(mat, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+    if (faces.nz) addQuad(mat, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
+    if (faces.px) addQuad(mat, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
+    if (faces.nx) addQuad(mat, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
+  };
+  // Outward-facing quad helpers for windows (offset slightly proud of wall face, zero coplanar overlap)
+  const winPx = (x, y0, y1, z0, z1, share = 0.55) => addLitQuad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], share);
+  const winPz = (z, x0, x1, y0, y1, share = 0.55) => addLitQuad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], share);
+  const winNz = (z, x0, x1, y0, y1, share = 0.55) => addLitQuad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], share);
+
+  // =================================================================================================================
+  // 1. NORTH-WEST SPORTS HALL (Baseny Sportowe: u = -72.30..+34.04, w = -66.10..-4.65)
+  // =================================================================================================================
+  const SP_X0 = -72.30, SP_X1 = 34.04, SP_Z0 = -66.10, SP_Z1 = -4.65;
+  const SP_ZMID = (SP_Z0 + SP_Z1) * 0.5; // -35.375
+  const SP_HZ = (SP_Z1 - SP_Z0) * 0.5;   // 30.725
+  const SP_EAVE = 18.30;
+  const SP_TOP = 21.60;
+  const SP_SLAB = 0.35;
+  const sportsRoofY = (z) => {
+    const q = (z - SP_ZMID) / SP_HZ;
+    return SP_EAVE + (SP_TOP - SP_EAVE) * (1 - q * q);
+  };
+
+  // Lower stone-grey podium (y = 0..4.80) and upper dark-graphite metal cladding (y = 4.80..15.60).
+  // Omit the buried east wall where the East Foyer abuts (w = -62.26..-4.65, y = 0..10.80) and south wall below spine.
+  addBox(M.stoneGrey, SP_X0, SP_X1, 0, 4.80, SP_Z0, SP_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 0, nz: 1 });
+  // Exposed NE corner of Sports Hall east wall (w = -66.10..-62.26, y = 0..15.60)
+  addQuad(M.stoneGrey, [SP_X1, 0, -62.26], [SP_X1, 0, SP_Z0], [SP_X1, 4.80, SP_Z0], [SP_X1, 4.80, -62.26]);
+  addQuad(M.granite, [SP_X1, 4.80, -62.26], [SP_X1, 4.80, SP_Z0], [SP_X1, 15.60, SP_Z0], [SP_X1, 15.60, -62.26]);
+  // Upper dark-graphite cladding (y = 4.80..15.60) on N, W, and above East Foyer (y = 10.80..15.60) & above south spine (y = 10.90..15.60)
+  addBox(M.granite, SP_X0, SP_X1, 4.80, 15.60, SP_Z0, SP_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 0, nz: 1 });
+  // East face above East Foyer roof (w = -62.26..-4.65, y = 10.80..15.60)
+  addQuad(M.granite, [SP_X1, 10.80, SP_Z1], [SP_X1, 10.80, -62.26], [SP_X1, 15.60, -62.26], [SP_X1, 15.60, SP_Z1]);
+  // South face: exposed westernmost strip (u = -72.30..-64.43, y = 0..15.60) + above connecting spine & sauna wing (u = -64.43..+34.04, y = 10.90..15.60)
+  addQuad(M.stoneGrey, [SP_X0, 0, SP_Z1], [-64.43, 0, SP_Z1], [-64.43, 4.80, SP_Z1], [SP_X0, 4.80, SP_Z1]);
+  addQuad(M.granite, [SP_X0, 4.80, SP_Z1], [-64.43, 4.80, SP_Z1], [-64.43, 15.60, SP_Z1], [SP_X0, 15.60, SP_Z1]);
+  addQuad(M.granite, [-64.43, 10.90, SP_Z1], [SP_X1, 10.90, SP_Z1], [SP_X1, 15.60, SP_Z1], [-64.43, 15.60, SP_Z1]);
+
+  // North & South clerestory glazing band (y = 15.60..17.95) with dark vertical mullions
+  const SP_CLER_Y0 = 15.60, SP_CLER_Y1 = SP_EAVE - SP_SLAB;
+  const SP_NBAYS = 16;
+  const spBayW = (SP_X1 - SP_X0) / SP_NBAYS;
+  for (let i = 0; i < SP_NBAYS; i++) {
+    const bx0 = SP_X0 + i * spBayW;
+    const bx1 = bx0 + spBayW;
+    winNz(SP_Z0, bx0 + 0.12, bx1 - 0.12, SP_CLER_Y0, SP_CLER_Y1, 0.55);
+    winPz(SP_Z1, bx0 + 0.12, bx1 - 0.12, SP_CLER_Y0, SP_CLER_Y1, 0.55);
+    if (i > 0) {
+      addBox(M.darkMetal, bx0 - 0.12, bx0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z0 - 0.06, SP_Z0 + 0.06, { px: 1, nx: 1, py: 0, ny: 0, pz: 0, nz: 1 });
+      addBox(M.darkMetal, bx0 - 0.12, bx0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.06, SP_Z1 + 0.06, { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+    }
+  }
+  // Corner clerestory piers
+  addBox(M.darkMetal, SP_X0, SP_X0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z0, SP_Z0 + 0.12, { px: 0, nx: 1, py: 0, ny: 0, pz: 0, nz: 1 });
+  addBox(M.darkMetal, SP_X1 - 0.12, SP_X1, SP_CLER_Y0, SP_CLER_Y1, SP_Z0, SP_Z0 + 0.12, { px: 1, nx: 0, py: 0, ny: 0, pz: 0, nz: 1 });
+  addBox(M.darkMetal, SP_X0, SP_X0 + 0.12, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.12, SP_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+  addBox(M.darkMetal, SP_X1 - 0.12, SP_X1, SP_CLER_Y0, SP_CLER_Y1, SP_Z1 - 0.12, SP_Z1, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 0 });
+
+  // Ground-floor architectural rhythm on Sports Hall north wall
+  for (let i = 0; i < 6; i++) {
+    const gx0 = SP_X0 + 8 + i * 16;
+    winNz(SP_Z0 - 0.04, gx0, gx0 + 5.5, 0.3, 3.6, 0.45);
+  }
+  // Barrel-vaulted Sports Hall roof (16 smooth N-S segments, single unique M.concrete top surface)
+  // Plus arched east & west clerestory glazing filling the exact curve under the roof.
+  const SP_ARCH_N = 16;
+  for (let i = 0; i < SP_ARCH_N; i++) {
+    const za = SP_Z0 + ((SP_Z1 - SP_Z0) * i) / SP_ARCH_N;
+    const zb = SP_Z0 + ((SP_Z1 - SP_Z0) * (i + 1)) / SP_ARCH_N;
+    const yaT = sportsRoofY(za), ybT = sportsRoofY(zb);
+    const yaB = yaT - SP_SLAB, ybB = ybT - SP_SLAB;
+    // Top roof surface (single exposed top, facing +y; matte light-grey M.concrete avoids midday bloom halo)
+    addQuad(M.concrete, [SP_X0, yaT, za], [SP_X0, ybT, zb], [SP_X1, ybT, zb], [SP_X1, yaT, za]);
+    // Dark metal gable fascia band along East (SP_X1) and West (SP_X0) edges
+    addQuad(M.darkMetal, [SP_X1, ybB, zb], [SP_X1, yaB, za], [SP_X1, yaT, za], [SP_X1, ybT, zb]);
+    addQuad(M.darkMetal, [SP_X0, yaB, za], [SP_X0, ybB, zb], [SP_X0, ybT, zb], [SP_X0, yaT, za]);
+    // Arched clerestory glazing on East & West gables (y = SP_CLER_Y0 .. yaB/ybB)
+    addLitQuad([SP_X1, SP_CLER_Y0, zb], [SP_X1, SP_CLER_Y0, za], [SP_X1, yaB, za], [SP_X1, ybB, zb], 0.55);
+    addLitQuad([SP_X0, SP_CLER_Y0, za], [SP_X0, SP_CLER_Y0, zb], [SP_X0, ybB, zb], [SP_X0, yaB, za], 0.55);
+    if (i > 0) {
+      addBox(M.darkMetal, SP_X1, SP_X1 + 0.08, SP_CLER_Y0, yaB, za - 0.09, za + 0.09, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 1 });
+      addBox(M.darkMetal, SP_X0 - 0.08, SP_X0, SP_CLER_Y0, yaB, za - 0.09, za + 0.09, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
+    }
+  }
+  // North & South eave fascia strips closing the roof slab thickness
+  addQuad(M.darkMetal, [SP_X1, SP_EAVE - SP_SLAB, SP_Z0], [SP_X0, SP_EAVE - SP_SLAB, SP_Z0], [SP_X0, SP_EAVE, SP_Z0], [SP_X1, SP_EAVE, SP_Z0]);
+  addQuad(M.darkMetal, [SP_X0, SP_EAVE - SP_SLAB, SP_Z1], [SP_X1, SP_EAVE - SP_SLAB, SP_Z1], [SP_X1, SP_EAVE, SP_Z1], [SP_X0, SP_EAVE, SP_Z1]);
+
+  // =================================================================================================================
+  // 2. EAST ENTRANCE & FOYER BLOCK (u = +34.04..+72.25, w = -62.26..+13.66)
+  // =================================================================================================================
+  const EF_X0 = 34.04, EF_X1 = 72.25, EF_Z0 = -62.26, EF_ZMID = 5.50, EF_Z1 = 13.66;
+  const EF_ROOF = 10.80, EF_PARA = 11.40;
+  // Main warm sandstone brick volume (west face buried against Sports Hall & spine, omitted)
+  addBox(M.sandstone, EF_X0, EF_X1, 0, EF_ROOF, EF_Z0, EF_ZMID, { px: 1, nx: 0, py: 0, ny: 0, pz: 0, nz: 1 });
+  // South face of main block above south step (y = 6.20..10.80)
+  addQuad(M.sandstone, [EF_X0, 6.20, EF_ZMID], [EF_X1, 6.20, EF_ZMID], [EF_X1, EF_ROOF, EF_ZMID], [EF_X0, EF_ROOF, EF_ZMID]);
+  // Flat dark-grey roof deck (inset inside 0.60 m perimeter parapet so zero coplanar overlap)
+  const PW = 0.60;
+  addQuad(M.granite, [EF_X0, EF_ROOF, EF_Z0 + PW], [EF_X0, EF_ROOF, EF_ZMID - PW], [EF_X1 - PW, EF_ROOF, EF_ZMID - PW], [EF_X1 - PW, EF_ROOF, EF_Z0 + PW]);
+  // Perimeter sandstone parapet walls (N, E, S)
+  addBox(M.sandstone, EF_X0, EF_X1, EF_ROOF, EF_PARA, EF_Z0, EF_Z0 + PW, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+  addBox(M.sandstone, EF_X1 - PW, EF_X1, EF_ROOF, EF_PARA, EF_Z0 + PW, EF_ZMID - PW, { px: 1, nx: 1, py: 1, ny: 0, pz: 0, nz: 0 });
+  addBox(M.sandstone, EF_X0, EF_X1, EF_ROOF, EF_PARA, EF_ZMID - PW, EF_ZMID, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+
+  // South lower step of East Foyer (u = 34.04..72.25, w = 5.50..13.66, y = 0..6.20, parapet 6.60)
+  addBox(M.sandstone, EF_X0, EF_X1, 0, 6.20, EF_ZMID, EF_Z1, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 0 });
+  addQuad(M.granite, [34.35, 6.20, EF_ZMID], [34.35, 6.20, EF_Z1 - PW], [EF_X1 - PW, 6.20, EF_Z1 - PW], [EF_X1 - PW, 6.20, EF_ZMID]);
+  addBox(M.sandstone, EF_X1 - PW, EF_X1, 6.20, 6.60, EF_ZMID, EF_Z1 - PW, { px: 1, nx: 1, py: 1, ny: 0, pz: 0, nz: 0 });
+  addBox(M.sandstone, 34.35, EF_X1, 6.20, 6.60, EF_Z1 - PW, EF_Z1, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+
+  // NE Glazed Stairwell Corner Pavilion (12.20 m, matching Termy_Maltańskie_01.JPG)
+  const ST_X0 = 59.5, ST_X1 = EF_X1, ST_Z0 = EF_Z0, ST_Z1 = -51.5;
+  addBox(M.stoneGrey, ST_X0, ST_X1 - PW, EF_ROOF, 12.20, ST_Z0 + PW, ST_Z1, { px: 0, nx: 1, py: 1, ny: 0, pz: 1, nz: 0 });
+  addBox(M.stoneGrey, ST_X0, ST_X1, EF_PARA, 12.20, ST_Z0, ST_Z0 + PW, { px: 1, nx: 1, py: 1, ny: 0, pz: 0, nz: 1 });
+  addBox(M.stoneGrey, ST_X1 - PW, ST_X1, EF_PARA, 12.20, ST_Z0 + PW, ST_Z1, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 0 });
+  for (let fl = 0; fl < 3; fl++) {
+    const wy0 = 0.8 + fl * 3.6;
+    const wy1 = wy0 + 3.0;
+    winPx(EF_X1 + 0.04, wy0, wy1, -61.5, -52.2, 0.65);
+    winNz(EF_Z0 - 0.04, 60.2, 71.5, wy0, wy1, 0.65);
+  }
+
+  // Rooftop central skylight monitor & low HVAC plant enclosures on East Foyer flat roof (matching ortho.jpg)
+  addBox(M.stoneGrey, 44.0, 63.0, EF_ROOF, 11.70, -33.0, -27.0);
+  addLitQuad([44.0, 11.70, -27.0], [63.0, 11.70, -27.0], [63.0, 12.60, -30.0], [44.0, 12.60, -30.0], 0.50);
+  addLitQuad([63.0, 11.70, -33.0], [44.0, 11.70, -33.0], [44.0, 12.60, -30.0], [63.0, 12.60, -30.0], 0.50);
+  addTri(M.stoneGrey, [44.0, 11.70, -33.0], [44.0, 11.70, -27.0], [44.0, 12.60, -30.0]);
+  addTri(M.stoneGrey, [63.0, 11.70, -27.0], [63.0, 11.70, -33.0], [63.0, 12.60, -30.0]);
+  addBox(M.stoneGrey, 43.0, 61.0, EF_ROOF, 12.10, -50.0, -42.0);
+  addBox(M.stoneGrey, 43.0, 61.0, EF_ROOF, 12.10, -16.0, -9.0);
+
+  // East Facade windows (ul. Termalna front, matching 2019 photo: glazed lobby aligned to the w = -38 bridge + 2-storey windows)
+  for (let i = 0; i < 6; i++) {
+    const wz0 = -47.5 + i * 3.35;
+    winPx(EF_X1 + 0.04, 0.3, 3.4, wz0, wz0 + 3.0, 0.70);
+    winPx(EF_X1 + 0.04, 4.2, 8.8, wz0, wz0 + 3.0, 0.75);
+  }
+  for (const wz of [-24.0, -20.5, -17.0, -13.5, -10.0, -6.5, -3.0, 0.5, 3.8]) {
+    winPx(EF_X1 + 0.04, 1.4, 3.4, wz - 1.1, wz + 1.1, 0.50);
+    winPx(EF_X1 + 0.04, 5.6, 7.6, wz - 1.1, wz + 1.1, 0.50);
+  }
+  for (let i = 0; i < 5; i++) {
+    const wx = 37.5 + i * 4.2;
+    winNz(EF_Z0 - 0.04, wx, wx + 2.4, 1.4, 3.4, 0.45);
+    winNz(EF_Z0 - 0.04, wx, wx + 2.4, 5.6, 7.6, 0.45);
+  }
+  for (let i = 0; i < 6; i++) {
+    const wx = 38.0 + i * 5.2;
+    winPz(EF_Z1 + 0.04, wx, wx + 3.2, 1.4, 4.4, 0.45);
+  }
+
+  // Main Entrance Pedestrian Bridge, Broad Eastern Landing, Pale Portal Gate, 16-Riser Grand Staircase & Paved Forecourt
+  // Georeferenced to the GUGiK orthophoto (bridge axis w = -38.0): spans cleanly OVER the u = 83.1 service road
+  // (w = 4 m -> u = 81.1..85.1) with 3.60 m clear headroom and piers outside the roadway at u = 79.0 and u = 87.5.
+  const BR_X0 = EF_X1, BR_X1 = 93.00, BR_Z0 = -43.5, BR_Z1 = -32.5;
+  const BR_Y0 = 3.60, BR_Y1 = 4.00, BR_RAIL = 4.95;
+  addBox(M.plasterCream, BR_X0, BR_X1, BR_Y0, BR_Y1, BR_Z0, BR_Z1, { px: 0, nx: 0, py: 1, ny: 1, pz: 1, nz: 1 });
+  // Low concrete bridge side parapets (N & S)
+  addBox(M.stoneGrey, BR_X0, BR_X1, BR_Y1, BR_RAIL, BR_Z0, BR_Z0 + 0.35, { px: 0, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+  addBox(M.stoneGrey, BR_X0, BR_X1, BR_Y1, BR_RAIL, BR_Z1 - 0.35, BR_Z1, { px: 0, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+  // Four bridge support columns clear of the u = 83.1 (81.1..85.1) service road
+  const bridgeCols = [[79.0, -42.8], [79.0, -33.2], [87.5, -42.8], [87.5, -33.2]];
+  for (const [cx, cz] of bridgeCols) {
+    addBox(M.darkMetal, cx - 0.25, cx + 0.25, 0, BR_Y0, cz - 0.25, cz + 0.25);
+  }
+
+  // Broad elevated eastern landing (u = 93.00..104.00, w = -48.5..-27.5, y = 0..4.00 m)
+  const LND_X0 = BR_X1, LND_X1 = 104.00, LND_Z0 = -48.5, LND_Z1 = -27.5;
+  addBox(M.sandstone, LND_X0, LND_X1, 0, BR_Y1, LND_Z0, LND_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
+  addQuad(M.plasterCream, [LND_X0, BR_Y1, LND_Z0], [LND_X0, BR_Y1, LND_Z1], [LND_X1, BR_Y1, LND_Z1], [LND_X1, BR_Y1, LND_Z0]);
+  // Top riser face closing the 0.24 m vertical step from the first tread up to the 4.00 m landing edge
+  const TOP_STEP_Y = BR_Y1 - BR_Y1 / 16.5;
+  addQuad(M.plasterCream, [LND_X1, TOP_STEP_Y, LND_Z1], [LND_X1, TOP_STEP_Y, LND_Z0], [LND_X1, BR_Y1, LND_Z0], [LND_X1, BR_Y1, LND_Z1]);
+
+  // Pale-concrete Portal Gate standing on the landing (u = 94.50..95.80, w = -43.0..-33.0, y = 4.00..9.00 m)
+  // Open walk-through underneath (w = -41.9..-34.1, y = 4.00..8.00 m); plain blue band on east face for the wordmark.
+  const P_X0 = 94.50, P_X1 = 95.80, P_Z0 = -43.0, P_Z1 = -33.0, P_PIER = 1.10;
+  addBox(M.plasterCream, P_X0, P_X1, BR_Y1, 8.00, P_Z0, P_Z0 + P_PIER);
+  addBox(M.plasterCream, P_X0, P_X1, BR_Y1, 8.00, P_Z1 - P_PIER, P_Z1);
+  addBox(M.plasterCream, P_X0, P_X1, 8.00, 9.00, P_Z0, P_Z1, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
+  // Plain blue fascia band on east face of portal arch (proud by 0.06 m, zero coplanar overlap)
+  addBox(M.glass, P_X1, P_X1 + 0.06, 8.15, 8.85, P_Z0 + 0.5, P_Z1 - 0.5, { px: 1, nx: 0, py: 1, ny: 1, pz: 1, nz: 1 });
+
+  // Long flight of 16 shallow risers (0.25 m rise × 0.70 m tread, u = 104.00..115.20, w = -48.5..-27.5)
+  const STAIR_STEPS = 16;
+  const STAIR_X0 = LND_X1, STAIR_X1 = 115.20;
+  const STAIR_STEP_W = (STAIR_X1 - STAIR_X0) / STAIR_STEPS; // 0.70 m tread
+  for (let s = 0; s < STAIR_STEPS; s++) {
+    const sx0 = STAIR_X0 + s * STAIR_STEP_W;
+    const sx1 = sx0 + STAIR_STEP_W;
+    const syTop = BR_Y1 - (s + 1) * (BR_Y1 / (STAIR_STEPS + 0.5));
+    addBox(M.plasterCream, sx0, sx1, 0, syTop, LND_Z0, LND_Z1, { px: 1, nx: 0, py: 1, ny: 0, pz: 1, nz: 1 });
+  }
+  // Simple paved forecourt directly east of the stairs (raised to 0.46 m above park lawn, clear of u = 127.8 loop road)
+  const FORE_X0 = STAIR_X1, FORE_X1 = 123.50, FORE_Z0 = -50.0, FORE_Z1 = -26.0, FORE_Y = 0.46;
+  addBox(M.stoneGrey, FORE_X0, FORE_X1, 0, FORE_Y, FORE_Z0, FORE_Z1, { px: 1, nx: 1, py: 1, ny: 0, pz: 1, nz: 1 });
+
+  // =================================================================================================================
+  // 3. CONNECTING SPINE & WEST SAUNA / WELLNESS TERRACE WING
+  // =================================================================================================================
+  // Central connecting spine between Sports Hall and Aquapark Hall (u = -27.08..+34.04, w = -4.65..+5.50, y = 0..10.90)
+  const SPINE_Z1 = 5.50, SPINE_H = 10.90;
+  addQuad(M.granite, [-27.08, SPINE_H, SP_Z1], [-27.08, SPINE_H, SPINE_Z1], [EF_X0, SPINE_H, SPINE_Z1], [EF_X0, SPINE_H, SP_Z1]);
+
+  // West Sauna / Wellness Terrace Wing (u = -64.43..-27.08, w = -4.65..+10.20)
+  const WS_X0 = -64.43, WS_X1 = -27.08, WS_ZMID = 5.50, WS_Z1 = 10.20;
+  const WS_H1 = 11.00, WS_P1 = 11.40, WS_H2 = 6.40, WS_P2 = 6.80;
+  addBox(M.sandstone, WS_X0, WS_X1, 0, WS_H1, SP_Z1, WS_ZMID, { px: 0, nx: 1, py: 0, ny: 0, pz: 0, nz: 0 });
+  addQuad(M.sandstone, [WS_X0, WS_H2, WS_ZMID], [WS_X1, WS_H2, WS_ZMID], [WS_X1, WS_H1, WS_ZMID], [WS_X0, WS_H1, WS_ZMID]);
+  addQuad(M.granite, [WS_X0 + PW, WS_H1, SP_Z1], [WS_X0 + PW, WS_H1, WS_ZMID - PW], [WS_X1, WS_H1, WS_ZMID - PW], [WS_X1, WS_H1, SP_Z1]);
+  addBox(M.sandstone, WS_X0, WS_X0 + PW, WS_H1, WS_P1, SP_Z1, WS_ZMID - PW, { px: 1, nx: 1, py: 1, ny: 0, pz: 0, nz: 0 });
+  addBox(M.sandstone, WS_X0, WS_X1, WS_H1, WS_P1, WS_ZMID - PW, WS_ZMID, { px: 0, nx: 1, py: 1, ny: 0, pz: 1, nz: 1 });
+  addBox(M.sandstone, WS_X0, WS_X1, 0, WS_H2, WS_ZMID, WS_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+  addQuad(M.stoneGrey, [WS_X0 + PW, WS_H2, WS_ZMID], [WS_X0 + PW, WS_H2, WS_Z1 - PW], [WS_X1, WS_H2, WS_Z1 - PW], [WS_X1, WS_H2, WS_ZMID]);
+  addBox(M.sandstone, WS_X0, WS_X0 + PW, WS_H2, WS_P2, WS_ZMID, WS_Z1 - PW, { px: 1, nx: 1, py: 1, ny: 0, pz: 0, nz: 0 });
+  addBox(M.sandstone, WS_X0, WS_X1, WS_H2, WS_P2, WS_Z1 - PW, WS_Z1, { px: 0, nx: 1, py: 1, ny: 0, pz: 1, nz: 1 });
+  for (let i = 0; i < 5; i++) {
+    const wx = WS_X0 + 3.0 + i * 6.5;
+    winPz(WS_Z1 + 0.04, wx, wx + 4.5, 1.6, 4.6, 0.45);
+  }
+
+  // =================================================================================================================
+  // 4. SOUTH-CENTRAL AQUAPARK HALL (Baseny Rekreacyjne: u = -27.08..+34.35, w = +5.50..+66.15)
+  // =================================================================================================================
+  const AQ_X0 = -27.08, AQ_X1 = 34.35, AQ_Z0 = 5.50, AQ_Z1 = 66.15;
+  const AQ_SLAB = 0.35;
+  const aquaRoofY = (z) => {
+    const t = Math.max(0, Math.min(1, (z - AQ_Z0) / (AQ_Z1 - AQ_Z0)));
+    return 15.60 - 6.20 * t - 0.45 * Math.sin(2 * Math.PI * t);
+  };
+  const AQ_NORTH_TOP = aquaRoofY(AQ_Z0); // 15.60
+  const AQ_SOUTH_TOP = aquaRoofY(AQ_Z1); // 9.40
+
+  // North wall of Aquapark Hall above connecting spine (y = 10.90..15.25)
+  addQuad(M.granite, [AQ_X1, SPINE_H, AQ_Z0], [AQ_X0, SPINE_H, AQ_Z0], [AQ_X0, AQ_NORTH_TOP - AQ_SLAB, AQ_Z0], [AQ_X1, AQ_NORTH_TOP - AQ_SLAB, AQ_Z0]);
+  addQuad(M.darkMetal, [AQ_X1, AQ_NORTH_TOP - AQ_SLAB, AQ_Z0], [AQ_X0, AQ_NORTH_TOP - AQ_SLAB, AQ_Z0], [AQ_X0, AQ_NORTH_TOP, AQ_Z0], [AQ_X1, AQ_NORTH_TOP, AQ_Z0]);
+
+  // Low sandstone plinth around exposed W, S, E perimeter of Aquapark Hall (y = 0..1.20)
+  addQuad(M.sandstone, [AQ_X0, 0, 10.20], [AQ_X0, 0, AQ_Z1], [AQ_X0, 1.20, AQ_Z1], [AQ_X0, 1.20, 10.20]);
+  addQuad(M.sandstone, [AQ_X1, 0, AQ_Z1], [AQ_X1, 0, EF_Z1], [AQ_X1, 1.20, EF_Z1], [AQ_X1, 1.20, AQ_Z1]);
+  addQuad(M.sandstone, [AQ_X0, 0, AQ_Z1], [AQ_X1, 0, AQ_Z1], [AQ_X1, 1.20, AQ_Z1], [AQ_X0, 1.20, AQ_Z1]);
+
+  // Sweeping sloped/curved Aquapark roof (12 segments, single unique M.concrete top) + panoramic E & W glass walls
+  const AQ_SEG = 12;
+  for (let i = 0; i < AQ_SEG; i++) {
+    const za = AQ_Z0 + ((AQ_Z1 - AQ_Z0) * i) / AQ_SEG;
+    const zb = AQ_Z0 + ((AQ_Z1 - AQ_Z0) * (i + 1)) / AQ_SEG;
+    const yaT = aquaRoofY(za), ybT = aquaRoofY(zb);
+    const yaB = yaT - AQ_SLAB, ybB = ybT - AQ_SLAB;
+    // Roof top surface (single exposed top, facing +y; matte light-grey M.concrete avoids midday bloom halo)
+    addQuad(M.concrete, [AQ_X0, yaT, za], [AQ_X0, ybT, zb], [AQ_X1, ybT, zb], [AQ_X1, yaT, za]);
+    addQuad(M.darkMetal, [AQ_X1, ybB, zb], [AQ_X1, yaB, za], [AQ_X1, yaT, za], [AQ_X1, ybT, zb]);
+    addQuad(M.darkMetal, [AQ_X0, yaB, za], [AQ_X0, ybB, zb], [AQ_X0, ybT, zb], [AQ_X0, yaT, za]);
+    const wyBot = za < 10.20 ? WS_H2 : 1.20;
+    addLitQuad([AQ_X0, wyBot, za], [AQ_X0, wyBot, zb], [AQ_X0, ybB, zb], [AQ_X0, yaB, za], 0.65);
+    const eyBot = za < EF_Z1 ? 6.20 : 1.20;
+    addLitQuad([AQ_X1, eyBot, zb], [AQ_X1, eyBot, za], [AQ_X1, yaB, za], [AQ_X1, ybB, zb], 0.65);
+    if (i > 0) {
+      addBox(M.darkMetal, AQ_X0 - 0.08, AQ_X0, wyBot, yaB, za - 0.09, za + 0.09, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 1 });
+      addBox(M.darkMetal, AQ_X1, AQ_X1 + 0.08, eyBot, yaB, za - 0.09, za + 0.09, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 1 });
+    }
+  }
+  const zStepW = AQ_Z0 + ((AQ_Z1 - AQ_Z0) * 1) / AQ_SEG;
+  if (zStepW > 10.20) addQuad(M.sandstone, [AQ_X0, 1.20, 10.20], [AQ_X0, 1.20, zStepW], [AQ_X0, WS_H2, zStepW], [AQ_X0, WS_H2, 10.20]);
+  const zStepE = AQ_Z0 + ((AQ_Z1 - AQ_Z0) * 2) / AQ_SEG;
+  if (zStepE > EF_Z1) addQuad(M.sandstone, [AQ_X1, 1.20, zStepE], [AQ_X1, 1.20, EF_Z1], [AQ_X1, 6.20, EF_Z1], [AQ_X1, 6.20, zStepE]);
+
+  // South Lake-Facing Panoramic Curtain Wall (w = +66.15, y = 1.20..9.05)
+  // Vertical mullions are split strictly below (1.20..5.05) and above (5.25..9.05) the horizontal transom (5.05..5.25)
+  // so no coplanar overlap occurs at z = 66.23 on any crossing.
+  const AQ_S_NBAYS = 12;
+  const aqBayW = (AQ_X1 - AQ_X0) / AQ_S_NBAYS;
+  const AQ_TRANS_Y0 = 5.05, AQ_TRANS_Y1 = 5.25;
+  for (let i = 0; i < AQ_S_NBAYS; i++) {
+    const bx0 = AQ_X0 + i * aqBayW;
+    const bx1 = bx0 + aqBayW;
+    winPz(AQ_Z1, bx0 + 0.10, bx1 - 0.10, 1.20, AQ_SOUTH_TOP - AQ_SLAB, 0.70);
+    if (i > 0) {
+      addBox(M.darkMetal, bx0 - 0.10, bx0 + 0.10, 1.20, AQ_TRANS_Y0, AQ_Z1 - 0.04, AQ_Z1 + 0.08, { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+      addBox(M.darkMetal, bx0 - 0.10, bx0 + 0.10, AQ_TRANS_Y1, AQ_SOUTH_TOP - AQ_SLAB, AQ_Z1 - 0.04, AQ_Z1 + 0.08, { px: 1, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+    }
+  }
+  addBox(M.darkMetal, AQ_X0, AQ_X1, AQ_TRANS_Y0, AQ_TRANS_Y1, AQ_Z1, AQ_Z1 + 0.08, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 0 });
+  addQuad(M.darkMetal, [AQ_X0, AQ_SOUTH_TOP - AQ_SLAB, AQ_Z1], [AQ_X1, AQ_SOUTH_TOP - AQ_SLAB, AQ_Z1], [AQ_X1, AQ_SOUTH_TOP, AQ_Z1], [AQ_X0, AQ_SOUTH_TOP, AQ_Z1]);
+  addBox(M.darkMetal, AQ_X0, AQ_X0 + 0.10, 1.20, AQ_SOUTH_TOP - AQ_SLAB, AQ_Z1 - 0.10, AQ_Z1, { px: 0, nx: 1, py: 0, ny: 0, pz: 1, nz: 0 });
+  addBox(M.darkMetal, AQ_X1 - 0.10, AQ_X1, 1.20, AQ_SOUTH_TOP - AQ_SLAB, AQ_Z1 - 0.10, AQ_Z1, { px: 1, nx: 0, py: 0, ny: 0, pz: 1, nz: 0 });
+
+  // =================================================================================================================
+  // 5. ORTHOPHOTO-ALIGNED OUTDOOR SLIDE COMPLEXES & EAST SPLASH BASIN
+  // =================================================================================================================
+  // Helper: frame basis (tangent d, right r, up u) along a 3D polyline
+  const polyFrames = (pts) => pts.map((_, i) => {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const tx = next[0] - prev[0], ty = next[1] - prev[1], tz = next[2] - prev[2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    const dx = tx / tl, dy = ty / tl, dz = tz / tl;
+    let rx = -dz, rz = dx;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+    const ux = -rz * dy, uy = rz * dx - rx * dz, uz = rx * dy;
+    return { p: pts[i], d: [dx, dy, dz], r: [rx, 0, rz], u: [ux, uy, uz] };
+  });
+
+  // Closed slide tube with outward-wound shell and outward-wound end caps (Finding 4).
+  const addClosedSlideTube = (mat, pts, radius = 0.65, sides = 6) => {
+    const frames = polyFrames(pts);
+    const rings = frames.map(({ p, r, u }) => {
+      const ring = [];
+      for (let s = 0; s < sides; s++) {
+        const a = (s * Math.PI * 2) / sides;
+        const ca = Math.cos(a) * radius, sa = Math.sin(a) * radius;
+        ring.push([p[0] + r[0] * ca + u[0] * sa, p[1] + u[1] * sa, p[2] + r[2] * ca + u[2] * sa]);
+      }
+      return ring;
+    });
+    for (let i = 0; i < rings.length - 1; i++) {
+      const r0 = rings[i], r1 = rings[i + 1];
+      for (let s = 0; s < sides; s++) {
+        const s1 = (s + 1) % sides;
+        // Outward winding: (r0[s], r1[s], r1[s1], r0[s1]) points radially outward from centreline
+        addQuad(mat, r0[s], r1[s], r1[s1], r0[s1]);
+      }
+    }
+    const c0 = pts[0], c1 = pts[pts.length - 1];
+    for (let s = 0; s < sides; s++) {
+      const s1 = (s + 1) % sides;
+      addTri(mat, c0, rings[0][s], rings[0][s1]);
+      addTri(mat, c1, rings[rings.length - 1][s1], rings[rings.length - 1][s]);
+    }
+  };
+
+  // Open U-profile slide chute with explicit inner and outer walls (wall thickness 0.08 m, outward-wound on both faces).
+  const addOpenChute = (mat, pts, halfW = 0.75, depth = 0.55) => {
+    const th = 0.08;
+    // Cross-section closed loop in (r, u) coordinates (CCW around solid wall, 8 vertices):
+    // outer left top -> outer left bot -> outer right bot -> outer right top -> inner right top -> inner right bot -> inner left bot -> inner left top
+    const prof = [
+      [-halfW - th, depth], [-halfW - th, -th], [halfW + th, -th], [halfW + th, depth],
+      [halfW, depth], [halfW, 0], [-halfW, 0], [-halfW, depth]
+    ];
+    const frames = polyFrames(pts);
+    const rings = frames.map(({ p, r, u }) => prof.map(([pr, pu]) => [
+      p[0] + r[0] * pr + u[0] * pu, p[1] + u[1] * pu, p[2] + r[2] * pr + u[2] * pu
+    ]));
+    const M_V = prof.length;
+    for (let i = 0; i < rings.length - 1; i++) {
+      const r0 = rings[i], r1 = rings[i + 1];
+      for (let s = 0; s < M_V; s++) {
+        const s1 = (s + 1) % M_V;
+        addQuad(mat, r0[s], r1[s], r1[s1], r0[s1]);
+      }
+    }
+  };
+
+  const addSplashPool = (x0, x1, z0, z1) => {
+    const rim = 1.0, yRim = 0.56, yWater = 0.48;
+    addBox(M.plasterCream, x0, x1, 0, yRim, z0, z0 + rim);
+    addBox(M.plasterCream, x0, x1, 0, yRim, z1 - rim, z1);
+    addBox(M.plasterCream, x0, x0 + rim, 0, yRim, z0 + rim, z1 - rim);
+    addBox(M.plasterCream, x1 - rim, x1, 0, yRim, z0 + rim, z1 - rim);
+    addQuad(M.copper, [x0 + rim, yWater, z0 + rim], [x0 + rim, yWater, z1 - rim], [x1 - rim, yWater, z1 - rim], [x1 - rim, yWater, z0 + rim]);
+  };
+  const slidePosts = [];
+  const addSlidePost = (px, pz, h) => {
+    addBox(M.darkMetal, px - 0.22, px + 0.22, 0, h, pz - 0.22, pz + 0.22);
+    slidePosts.push([px, pz, h]);
+  };
+
+  // --- 5A. EAST OUTDOOR SLIDES & VISIBLE SPLASH BASIN (georeferenced to GUGiK orthophoto) ---
+  // East splash basin directly south of the racing chutes (u = 42.5..61.5, w = 71.0..89.5)
+  addSplashPool(42.5, 61.5, 71.0, 89.5);
+  // Launch platform (u = 42.0..58.0, w = 43.0..47.0, y = 7.00..7.35 m) on 6 grounded posts
+  const E_PLAT = [42.0, 58.0, 43.0, 47.0, 7.00, 7.35];
+  addBox(M.stoneGrey, E_PLAT[0], E_PLAT[1], E_PLAT[4], E_PLAT[5], E_PLAT[2], E_PLAT[3], { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
+  for (const [px, pz] of [[42.4, 43.4], [50.0, 43.4], [57.6, 43.4], [42.4, 46.6], [50.0, 46.6], [57.6, 46.6]]) {
+    addSlidePost(px, pz, E_PLAT[4]);
+  }
+  // Three open-profile parallel racing chutes descending into the east splash basin (w = 46.5..72.5)
+  const eastBlue = [[56.5, 7.1, 46.5], [56.5, 4.7, 54.0], [56.5, 2.5, 63.0], [56.5, 0.85, 72.5]];
+  const eastTurq = [[52.5, 7.1, 46.5], [52.5, 5.1, 54.0], [52.5, 2.9, 63.0], [52.5, 0.85, 72.5]];
+  const eastOchre = [[48.5, 7.1, 46.5], [48.5, 5.0, 54.0], [48.5, 2.8, 63.0], [48.5, 0.85, 72.5]];
+  addOpenChute(M.glass, eastBlue, 0.72, 0.55);
+  addOpenChute(M.copper, eastTurq, 0.90, 0.55);
+  addOpenChute(M.plasterOchre, eastOchre, 0.72, 0.55);
+  for (const px of [48.5, 52.5, 56.5]) {
+    addSlidePost(px, 54.0, 4.6);
+    addSlidePost(px, 63.0, 2.4);
+  }
+  // Coiled closed-profile orange-terracotta spiral tube slide (outward-wound, u = 40.5..46.0, w = 47.0..72.0)
+  const eastCoil = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    const a = t * Math.PI * 3.0;
+    eastCoil.push([43.2 + Math.cos(a) * 2.4, 6.9 - 5.95 * t, 48.0 + 23.5 * t + Math.sin(a) * 2.1]);
+  }
+  addClosedSlideTube(M.tileRed, eastCoil, 0.65, 6);
+  addSlidePost(43.2, 56.0, 4.2);
+  addSlidePost(43.2, 65.0, 2.0);
+
+  // --- 5B. WEST OUTDOOR LOOPING WILD RIVER & COILS (no unsupported west rectangular basin; preserves tree at (-54.13, 68.01)) ---
+  const W_PLAT = [-36.0, -30.5, 19.0, 24.0, 6.80, 7.15];
+  addBox(M.stoneGrey, W_PLAT[0], W_PLAT[1], W_PLAT[4], W_PLAT[5], W_PLAT[2], W_PLAT[3], { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
+  for (const [px, pz] of [[-35.6, 19.4], [-30.9, 19.4], [-35.6, 23.6], [-30.9, 23.6]]) {
+    addSlidePost(px, pz, W_PLAT[4]);
+  }
+  // Multi-loop open turquoise Wild River channel (matching the tight loops in codex-ortho-overlay.png)
+  const westWildRiver = [
+    [-33.2, 6.8, 23.5], [-40.0, 6.2, 24.5], [-44.0, 5.7, 29.0], [-40.5, 5.2, 34.0],
+    [-48.0, 4.6, 36.5], [-56.0, 4.1, 34.0], [-58.5, 3.6, 39.5], [-52.0, 3.1, 43.0],
+    [-44.0, 2.6, 44.5], [-51.0, 2.1, 50.0], [-60.5, 1.6, 54.0], [-58.0, 1.2, 60.5],
+    [-48.0, 0.9, 57.0], [-40.0, 0.7, 61.5], [-34.0, 0.55, 57.5]
+  ];
+  addOpenChute(M.copper, westWildRiver, 0.95, 0.55);
+  for (const [px, pz, ph] of [[-44.0, 29.0, 5.5], [-56.0, 34.0, 3.9], [-58.5, 39.5, 3.4], [-44.0, 44.5, 2.4], [-60.5, 54.0, 1.4]]) {
+    addSlidePost(px, pz, ph);
+  }
+  // Upper-west coiled closed-profile terracotta & ochre slide tubes (u = -48..-31, w = 17..35)
+  const westCoilRed = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const a = t * Math.PI * 2.2;
+    westCoilRed.push([-37.5 + Math.cos(a) * 3.2, 6.7 - 4.8 * t, 22.0 + 13.0 * t + Math.sin(a) * 2.8]);
+  }
+  addClosedSlideTube(M.tileRed, westCoilRed, 0.60, 6);
+  const westCoilOchre = [
+    [-35.0, 6.7, 21.0], [-43.0, 5.6, 19.5], [-46.5, 4.3, 24.5], [-40.5, 3.1, 28.5], [-35.0, 1.9, 34.0]
+  ];
+  addClosedSlideTube(M.plasterOchre, westCoilOchre, 0.58, 6);
+  addSlidePost(-46.5, 24.5, 3.8);
+
+  // Emit one unrotated BufferGeometry mesh per material (zero inner rotations)
+  for (const [mat, b] of buckets) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    obj.add(mesh);
+  }
+
+  // Fit at exact scale = 1.000 and exact origin (tSite.x, tSite.z), compensating for asymmetric entrance & east basin
+  const rawBox = new THREE.Box3().setFromObject(obj);
+  const bc = rawBox.getCenter(new THREE.Vector3());
+  const c0 = colliders.length;
+  const pushC = (minX, maxX, minZ, maxZ, maxY, minY = 0) => {
+    const c = { minX, maxX, minZ, maxZ, maxY };
+    if (minY > 0) c.minY = minY;
+    colliders.push(c);
+  };
+
+  // Sports Hall: walls to eaves (18.30 m) + 6 stepped barrel-arch bands (18.30..21.60 m)
+  // Sample half-span at band midpoint with bounded crown minimum so the 21.60 m summit is never dropped.
+  pushC(SP_X0, SP_X1, SP_Z0, SP_Z1, SP_EAVE);
+  const SP_BANDS = 6;
+  for (let i = 0; i < SP_BANDS; i++) {
+    const y0 = SP_EAVE + ((SP_TOP - SP_EAVE) * i) / SP_BANDS;
+    const y1 = SP_EAVE + ((SP_TOP - SP_EAVE) * (i + 1)) / SP_BANDS;
+    const ySample = y0 + (y1 - y0) * 0.55;
+    const frac = Math.sqrt(Math.max(0, 1 - (ySample - SP_EAVE) / (SP_TOP - SP_EAVE)));
+    const hz = Math.max(4.0, SP_HZ * frac);
+    pushC(SP_X0, SP_X1, SP_ZMID - hz, SP_ZMID + hz, y1, y0);
+  }
+
+  // East Foyer Block: main mass (0..10.80 m) + 3 perimeter parapet rims (10.80..11.40 m, roof centre FREE)
+  pushC(EF_X0, EF_X1, EF_Z0, EF_ZMID, EF_ROOF);
+  pushC(EF_X0, EF_X1, EF_Z0, EF_Z0 + PW, EF_PARA, EF_ROOF);
+  pushC(EF_X1 - PW, EF_X1, EF_Z0 + PW, EF_ZMID - PW, EF_PARA, EF_ROOF);
+  pushC(EF_X0, EF_X1, EF_ZMID - PW, EF_ZMID, EF_PARA, EF_ROOF);
+  pushC(ST_X0, ST_X1, ST_Z0, ST_Z1, 12.20, EF_ROOF);
+  pushC(44.0, 63.0, -33.0, -27.0, 12.60, EF_ROOF);
+  pushC(43.0, 61.0, -50.0, -42.0, 12.10, EF_ROOF);
+  pushC(43.0, 61.0, -16.0, -9.0, 12.10, EF_ROOF);
+  pushC(EF_X0, EF_X1, EF_ZMID, EF_Z1, 6.20);
+  pushC(EF_X1 - PW, EF_X1, EF_ZMID, EF_Z1 - PW, 6.60, 6.20);
+  pushC(34.35, EF_X1, EF_Z1 - PW, EF_Z1, 6.60, 6.20);
+
+  // Main Entrance: elevated bridge (minY = 3.60 -> service road underneath FREE), 4 exact column OBBs, landing,
+  // portal gate piers & lintel (walk-through FREE), and 8 stepped staircase collider bands (air above outer treads FREE)
+  pushC(BR_X0, BR_X1, BR_Z0, BR_Z1, BR_Y1, BR_Y0);
+  pushC(BR_X0, BR_X1, BR_Z0, BR_Z0 + 0.35, BR_RAIL, BR_Y1);
+  pushC(BR_X0, BR_X1, BR_Z1 - 0.35, BR_Z1, BR_RAIL, BR_Y1);
+  for (const [cx, cz] of bridgeCols) {
+    pushC(cx - 0.25, cx + 0.25, cz - 0.25, cz + 0.25, BR_Y0);
+  }
+  pushC(LND_X0, LND_X1, LND_Z0, LND_Z1, BR_Y1);
+  pushC(P_X0, P_X1, P_Z0, P_Z0 + P_PIER, 8.00, BR_Y1);
+  pushC(P_X0, P_X1, P_Z1 - P_PIER, P_Z1, 8.00, BR_Y1);
+  pushC(P_X0, P_X1, P_Z0, P_Z1, 9.00, 8.00);
+  const STAIR_BANDS = 8;
+  for (let b = 0; b < STAIR_BANDS; b++) {
+    const sx0 = STAIR_X0 + ((STAIR_X1 - STAIR_X0) * b) / STAIR_BANDS;
+    const sx1 = STAIR_X0 + ((STAIR_X1 - STAIR_X0) * (b + 1)) / STAIR_BANDS;
+    // Match the height of the upper step in each 2-riser band
+    const sIdx = b * 2;
+    const syTop = BR_Y1 - (sIdx + 1) * (BR_Y1 / (STAIR_STEPS + 0.5));
+    pushC(sx0, sx1, LND_Z0, LND_Z1, syTop);
+  }
+
+  // Connecting Spine & West Sauna Wing
+  pushC(-27.08, EF_X0, SP_Z1, SPINE_Z1, SPINE_H);
+  pushC(WS_X0, WS_X1, SP_Z1, WS_ZMID, WS_H1);
+  pushC(WS_X0, WS_X0 + PW, SP_Z1, WS_ZMID - PW, WS_P1, WS_H1);
+  pushC(WS_X0, WS_X1, WS_ZMID - PW, WS_ZMID, WS_P1, WS_H1);
+  pushC(WS_X0, WS_X1, WS_ZMID, WS_Z1, WS_H2);
+  pushC(WS_X0, WS_X0 + PW, WS_ZMID, WS_Z1 - PW, WS_P2, WS_H2);
+  pushC(WS_X0, WS_X1, WS_Z1 - PW, WS_Z1, WS_P2, WS_H2);
+
+  // Aquapark Hall: wall volume to south eave (9.40 m) + 8 stepped sloped-roof bands (9.40..15.60 m)
+  // Sample zMax at band midpoint with bounded high-roof minimum so (4, 7, 15.2) is covered.
+  pushC(AQ_X0, AQ_X1, AQ_Z0, AQ_Z1, AQ_SOUTH_TOP);
+  const AQ_BANDS = 8;
+  for (let i = 0; i < AQ_BANDS; i++) {
+    const y0 = AQ_SOUTH_TOP + ((AQ_NORTH_TOP - AQ_SOUTH_TOP) * i) / AQ_BANDS;
+    const y1 = AQ_SOUTH_TOP + ((AQ_NORTH_TOP - AQ_SOUTH_TOP) * (i + 1)) / AQ_BANDS;
+    const ySample = y0 + (y1 - y0) * 0.55;
+    let zMax = AQ_Z0 + 3.0;
+    for (let k = 1; k <= 60; k++) {
+      const zk = AQ_Z0 + ((AQ_Z1 - AQ_Z0) * k) / 60;
+      if (aquaRoofY(zk) >= ySample) zMax = zk;
+    }
+    pushC(AQ_X0, AQ_X1, AQ_Z0, zMax, y1, y0);
+  }
+
+  // Slide launch decks, every grounded support column, narrow segmented chute envelopes & east splash basin
+  pushC(E_PLAT[0], E_PLAT[1], E_PLAT[2], E_PLAT[3], E_PLAT[5], E_PLAT[4]);
+  pushC(W_PLAT[0], W_PLAT[1], W_PLAT[2], W_PLAT[3], W_PLAT[5], W_PLAT[4]);
+  for (const [px, pz, ph] of slidePosts) {
+    pushC(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, ph);
+  }
+  const pushChuteSegments = (pts, halfW, halfH) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const x0 = Math.min(a[0], b[0]) - halfW, x1 = Math.max(a[0], b[0]) + halfW;
+      const z0 = Math.min(a[2], b[2]) - halfW, z1 = Math.max(a[2], b[2]) + halfW;
+      const y0 = Math.max(0, Math.min(a[1], b[1]) - halfH);
+      const y1 = Math.max(a[1], b[1]) + halfH;
+      pushC(x0, x1, z0, z1, y1, y0);
+    }
+  };
+  pushChuteSegments(eastBlue, 0.80, 0.55);
+  pushChuteSegments(eastTurq, 0.95, 0.55);
+  pushChuteSegments(eastOchre, 0.80, 0.55);
+  pushChuteSegments(eastCoil, 0.70, 0.65);
+  pushChuteSegments(westWildRiver, 1.00, 0.55);
+  pushChuteSegments(westCoilRed, 0.65, 0.60);
+  pushChuteSegments(westCoilOchre, 0.62, 0.58);
+  // East splash basin rim
+  pushC(42.5, 61.5, 71.0, 89.5, 0.56);
+
+  group.add(obj);
+  fitToSite([obj], tSite, colliders, c0, { height: SP_TOP, horizontal: 1, offset: [bc.x, bc.z] });
 }
 
 // A lattice arch in a vertical plane: upper and lower chords, posts and diagonals. `along` is the span axis.

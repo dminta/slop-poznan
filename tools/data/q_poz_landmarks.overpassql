@@ -22,6 +22,8 @@
   way(129761676);
   way(751066250);
   way(751066251);
+  // Termy Maltańskie (ul. Termalna 1, Malta) is an unnamed building way.
+  way(158699450);
   // The Poznański Czerwiec 1956 crosses are mapped as a single memorial node.
   node["historic"="memorial"]["name"="Poznański Czerwiec 1956"](52.405,16.914,52.410,16.920);
 )->.found;

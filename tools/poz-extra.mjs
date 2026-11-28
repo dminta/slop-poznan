@@ -242,6 +242,7 @@ const LANDMARK_ELEMENTS = {
   'Alfa': ['way/751066249', 'way/751066248', 'way/129761676', 'way/751066250', 'way/751066251'],
   'Kościół św. Małgorzaty': ['way/129450547'],
   'Kościół św. Jana Jerozolimskiego': ['way/104784424'],
+  'Termy Maltańskie': ['way/158699450'],
   'Centrum Wykładowe PP': ['relation/9084535'],
   'Biblioteka Techniczna PP': ['relation/9084537'],
   'Hala Sportowa PP': ['way/497154325']
@@ -288,7 +289,9 @@ const LANDMARK_H = {
   // Kościół św. Małgorzaty (Rynek Śródecki 5, Śródka): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) nave eaves 11.2 m, ridge 19.8 m, west tower 11.6/12.8 m, S/N chapels 7.5/12.2 m, stepped west gable 21.0 m + cross summit 21.6 m (21.39 m pointwise, 21.68 m vs ±20 m site NMT median)
   'Kościół św. Małgorzaty': 21.6,
   // Kościół św. Jana Jerozolimskiego za Murami (ul. Świętojańska 1a, Komandoria): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-1) nave eaves 9.5 m / N aisle 6.0 m / ridge 16.6 m, chancel 15.0 m / N sacristy 4.5 m, NW tower eaves 9.8 m / spire 16.6 m + finial 18.0 m, S Baroque dome 13.5 m / lantern 16.2 m, dividing gable bell-cote summit 18.2 m (18.07 m pointwise, 18.22 m vs ±20 m site NMT median)
-  'Kościół św. Jana Jerozolimskiego': 18.2
+  'Kościół św. Jana Jerozolimskiego': 18.2,
+  // Termy Maltańskie (ul. Termalna 1, Malta): 2024-09-17 GUGiK NMPT − NMT (sheet N-33-130-D-d-2-2) sports hall barrel-vaulted roof eaves 18.3 m / crown 21.6 m (NMPT 87.08 m, 21.52 m above interior NMT median 65.56 m; 22.59 m vs ±20 m site NMT median 64.49 m; 24.16 m max pointwise on NE slope), aquapark sloped/curved roof 15.6→9.4 m, east foyer block 10.8–11.4 m (skylight 12.6 m), west sauna wing 11.0 / 6.4 m
+  'Termy Maltańskie': 21.6
 };
 const LEVEL_H = 3.4;
 // No curated height, no plausible OSM height and no levels: a placeholder until nDSM heights

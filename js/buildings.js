@@ -1037,7 +1037,7 @@ function buildCityBlocks(scene) {
   // Post-subdivision landmark suppression (same RNG-preserving rewind as campusRings): suppresses only individual
   // generic buildings whose footprint overlaps these landmark rings without cutting pre-subdivision lot strips or
   // reshaping untouched neighbouring lots on the same frontage frame.
-  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia', 'Alfa', 'Kościół św. Małgorzaty', 'Kościół św. Jana Jerozolimskiego'].map((name) => {
+  const commitLandmarkReserves = ['Pałac Arcybiskupi', 'Psałteria', 'Hala Arena', 'Palmiarnia', 'Alfa', 'Kościół św. Małgorzaty', 'Kościół św. Jana Jerozolimskiego', 'Termy Maltańskie'].map((name) => {
     const t = LANDMARK_SITES[name];
     if (!t || !t.ring || t.ring.length < 6) return null;
     const pts = [];
@@ -1060,6 +1060,28 @@ function buildCityBlocks(scene) {
     const t = LANDMARK_SITES['Palmiarnia'];
     const cs = Math.cos(t.ang || 0), sn = Math.sin(t.ang || 0);
     for (const [u0, u1, w0, w1] of [[-27.2, -12.0, 9.0, 19.6], [-9.2, 8.0, -3.0, 16.0], [-66.5, -45.3, -35.8, -21.0]]) {
+      const pts = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(([u, w]) => ({
+        x: t.x + u * cs + w * sn,
+        z: t.z - u * sn + w * cs
+      }));
+      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+      commitLandmarkReserves.push({
+        pts, x0: Math.min(...xs) - 0.5, x1: Math.max(...xs) + 0.5, z0: Math.min(...zs) - 0.5, z1: Math.max(...zs) + 0.5
+      });
+    }
+  }
+  // Termy Maltańskie's orthophoto-aligned outdoor slide pockets, east splash basin, and east entrance bridge/landing/
+  // forecourt lie outside way/158699450's concave ring; reserve only the bounds covered by those visible features
+  // (plus the east apron inside the parkFootprint AABB where a stray generic shed stood) without reshaping any other lot on block 612.
+  if (LANDMARK_SITES['Termy Maltańskie']) {
+    const t = LANDMARK_SITES['Termy Maltańskie'];
+    const cs = Math.cos(t.ang || 0), sn = Math.sin(t.ang || 0);
+    for (const [u0, u1, w0, w1] of [
+      [40.0, 62.0, 42.5, 90.0],   // east slide tower, chutes & visible splash basin
+      [55.0, 72.5, 13.5, 32.0],   // east service apron inside parkFootprint AABB
+      [-62.0, -29.5, 16.5, 63.5], // west looping Wild River & coiled tubes (no west basin)
+      [72.0, 124.0, -50.5, -25.5] // east entrance bridge, landing, 16-riser stairs & paved forecourt
+    ]) {
       const pts = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(([u, w]) => ({
         x: t.x + u * cs + w * sn,
         z: t.z - u * sn + w * cs

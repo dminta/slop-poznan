@@ -1723,6 +1723,7 @@ const CITY_LANDMARKS = [
   ['alfa', 'Domy Towarowe Alfa', 'Alfa', 'Alfa', 'Centrum'],
   ['kosciolswmalgorzaty', 'Kościół św. Małgorzaty', 'Św. Małgorzata', 'Kościół św. Małgorzaty', 'Śródka'],
   ['kosciolswjanajerozolimskiego', 'Kościół św. Jana Jerozolimskiego', 'Komandoria', 'Kościół św. Jana Jerozolimskiego', 'Komandoria'],
+  ['termymaltanskie', 'Termy Maltańskie', 'Termy Maltańskie', 'Termy Maltańskie', 'Malta'],
   ['stadium', 'Enea Stadion', 'Enea Stadion', 'Enea Stadion', 'Grunwald Południe']
 ].filter((r) => LANDMARK_SITES[r[3]]).map(([id, name, short, osm, district]) => {
   const s = site(osm, { x: 0, z: 0 });
