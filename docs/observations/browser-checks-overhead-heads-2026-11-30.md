@@ -279,4 +279,5 @@ low repeat, earlier coverage, result.
 5. The audit fixture counts 113 overhead heads, the full-collider build and the browser 115; the two heads that differ
    were not identified (the audit pins in `tests/signal-audit.test.cjs` stay the audit-fixture numbers).
 6. Out of scope, seen in `webgpu-clear-lead-10`: a white arched parapet piece stands on the carriageway under the
-   viaduct, about 6 m ahead of head 10's lead eye, near (−1521.6, 553.4) on edge 157 (see the backlog).
+   viaduct, about 6 m ahead of head 10's lead eye, near (−1521.6, 553.4) on edge 157 (removed, see
+   [stray-parapet-2026-11-30.md](stray-parapet-2026-11-30.md)).

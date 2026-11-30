@@ -703,7 +703,12 @@ function streetSegments() {
 // The pieces of a parapet line (lateral offset s, over [t0, t1] in metres from a) left between the streets that cross
 // it (streetSegments): a road joining the bridge from the side (a junction inside the merged structure) gets a gap of
 // its half width plus 3 m on either side. Roads within ~20° of the bridge axis are its own carriageways and never cut
-// it. Tram tracks get a clearance margin of min 2.0 m from track centerline; railway tracks get min 2.4 m.
+// it. Tram tracks get a clearance margin of min 2.0 m from track centerline; railway tracks get min 2.4 m. The railway
+// crosses the overpasses on viaducts at deck height 6 m (tram-infra.js), so a piece of overpass balustrade left between
+// two railway cuts stands on the street under the viaduct deck, guarding nothing: pieces shorter than RAIL_STUB_MAX
+// between two railway cuts are dropped (9 on Most Dworcowy, 4.0-9.3 m, one of them the arched stub at (-1525, 549)
+// seen from head 10). Only overpasses get railway cuts today; a deck bridge over a railway would need this rule revisited.
+const RAIL_STUB_MAX = 12;
 function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null } = {}) {
   const p0 = f.at(t0 / f.L, s);
   const p1 = f.at(t1 / f.L, s);
@@ -730,10 +735,10 @@ function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null } = 
     // off Most Uniwersytecki at -1425, 117): the old crossing test needed the centrelines to meet on the line.
     const span = lineCapsule(p0, f.dir, a, b, hw);
     if (!span) continue;
-    cuts.push([t0 + span[0] - 3, t0 + span[1] + 3]);
+    cuts.push([t0 + span[0] - 3, t0 + span[1] + 3, false]);
   }
 
-  const cutTracks = (tracks, margin) => {
+  const cutTracks = (tracks, margin, rail) => {
     if (!tracks) return;
     for (const tr of tracks) {
       const segs = getTrackSegments(tr);
@@ -755,19 +760,24 @@ function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null } = 
         // A track crossing the line just past its end still cuts the end within its margin: the 4.8 m second section
         // of the curved Dworcowa slip (-1408, 130) ends 1 m short of a rail crossing and kept its collider 1.88 m off it
         if (t < t0 - half || t > t1 + half) continue;
-        cuts.push([t - half, t + half]);
+        cuts.push([t - half, t + half, rail]);
       }
     }
   };
 
-  cutTracks(tramTracks || defaultTramTracks(), 2.0);
-  cutTracks(railTracks || defaultRailTracks(), 2.4);
+  cutTracks(tramTracks || defaultTramTracks(), 2.0, false);
+  cutTracks(railTracks || defaultRailTracks(), 2.4, true);
 
   cuts.sort((p, q) => p[0] - q[0]);
   const pieces = [];
   let start = t0;
-  for (const [c0, c1] of cuts) {
-    if (c0 > start) pieces.push([start, Math.min(c0, t1)]);
+  let prevRail = false;
+  for (const [c0, c1, rail] of cuts) {
+    if (c0 > start) {
+      const stub = prevRail && rail && c0 - start < RAIL_STUB_MAX;
+      if (!stub) pieces.push([start, Math.min(c0, t1)]);
+    }
+    if (c1 > start) prevRail = rail;
     start = Math.max(start, c1);
   }
   if (start < t1) pieces.push([start, t1]);

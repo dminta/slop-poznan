@@ -430,10 +430,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   [signal checks](observations/browser-checks-signals-2026-11-17.md),
   [visual coverage](observations/browser-checks-2026-11-16.md) and
   [geometric clearance audit](observations/signal-tram-clearance-2026-11-14.md).
-- White arched parapet piece standing on the carriageway under the viaduct, seen about 6 m ahead of head 10's lead eye
-  near (-1521.6, 553.4) on edge 157 (`webgpu-clear-lead-10` of the overhead-head check): look at what it is, whether it
-  belongs there and whether it blocks the lane. Not examined yet
-  ([record](observations/browser-checks-overhead-heads-2026-11-30.md)).
+- Short street-cut balustrade stubs on Most Dworcowy (6 of 2.5–8 m, one visibly arched in `after-dworcowy-north.jpg`) and
+  40 parapet members inside a `LANE_GUIDE` roadway (Św. Wincentego 32, Dworcowa 4, Wiadukt Dolna Wilda 2, Ganowicza 2):
+  not examined ([record](observations/stray-parapet-2026-11-30.md)).
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.
