@@ -17,6 +17,7 @@ import {
   createTreeWallChecker,
   TEATR_POLSKI_SITE,
   TEATR_POLSKI_LAWNS,
+  MB_BOLESNA_CHURCHYARD,
   SPECIES_CROWN_R,
   RAIL_BED_W,
   createPolygonIndex,
@@ -1996,6 +1997,11 @@ function buildCityGrid(scene, opts = {}) {
   const railClear = (x, z, radius) => clearOfRails(x, z, radius) || (offTrack++, false);
   const { isClearOfWalls } = createTreeWallChecker(buildingColliders, SPECIES_CROWN_R);
 
+  // The bbox early-out keeps the lawn polygon test off every other square in the city
+  const onChurchyardLawn = (x, z) => x >= -2473 && x <= -2409 && z >= 1761 && z <= 1812 &&
+    polygonIn(MB_BOLESNA_CHURCHYARD.lawnOuter, x, z) &&
+    !MB_BOLESNA_CHURCHYARD.lawnHoles.some((h) => polygonIn(h, x, z));
+
   function addPlanterTree(x, z, species = 1, scale = 0.85) {
     // Reject the planter's 2.4 m box and its tree before creating either geometry or colliders.
     if (!railClear(x, z, 1.7) || !clearOfRails(x, z, 0.4 * scale, { scale, species })) return false;
@@ -2057,6 +2063,8 @@ function buildCityGrid(scene, opts = {}) {
     if (!edge) continue;
     const grownHoles = holes.map((h) => offsetPolygon(h, -2.5) || h);
     const clear = (x, z) => !grownHoles.some((h) => polygonIn(h, x, z));
+    // Benches and planters keep off the churchyard lawn drawn in section 6b (lamps stay: a post in grass is fine)
+    const clearOfYard = (x, z) => !onChurchyardLawn(x, z);
     // lampposts every ~30 m round the edge, a bench facing in beside every other one
     const s = polygonCentroidArea(edge) > 0 ? 1 : -1;
     let k = 0;
@@ -2097,7 +2105,7 @@ function buildCityGrid(scene, opts = {}) {
         if (clearRoad(px, pz, 0.3) && !addLamp(px, PLAZA_Y, pz)) continue;
         // the bench 2.4 m along the edge from the lamp, its back to the edge
         const bx = px + nx * 1.0 + tx * 2.4, bz = pz + nz * 1.0 + tz * 2.4;
-        if (k % 2 === 0 && clear(bx, bz) && clearRoad(bx, bz, 1.0)) {
+        if (k % 2 === 0 && clear(bx, bz) && clearOfYard(bx, bz) && clearRoad(bx, bz, 1.0)) {
           addBench(bx, PLAZA_Y, bz, Math.atan2(nx, nz));
         }
       }
@@ -2110,7 +2118,7 @@ function buildCityGrid(scene, opts = {}) {
       for (let gx = pl.minX + SP * 0.5; gx < pl.maxX; gx += SP) {
         for (let gz = pl.minZ + SP * 0.5; gz < pl.maxZ; gz += SP) {
           if (prand(gx, gz, 11) < 0.5) continue;
-          if (!polygonIn(inner, gx, gz) || !clear(gx, gz) || !clearRoad(gx, gz, 1.7)) continue;
+          if (!polygonIn(inner, gx, gz) || !clear(gx, gz) || !clearOfYard(gx, gz) || !clearRoad(gx, gz, 1.7)) continue;
           addPlanterTree(gx, gz, prand(gz, gx, 12) < 0.6 ? 1 : 0, 0.8 + prand(gx, gz, 13) * 0.2);
         }
       }
@@ -2426,6 +2434,19 @@ function buildCityGrid(scene, opts = {}) {
     }
   }
 
+  // 6b. KOŚCIÓŁ MATKI BOSKIEJ BOLESNEJ'S CHURCHYARD (city-config.js MB_BOLESNA_CHURCHYARD): the unnamed square round the
+  //    church is paved by the plaza pass above, but the real yard is lawn under trees on three sides. A flat lawn slab
+  //    (0.2 m + 0.06 m like the part-park lawns, so its top is 2 cm over the 0.24 m plaza paving) is drawn on it with
+  //    the Grota Maryjna plaza as its hole, leaving the forecourt and the path round the walls as paving. A slab, not
+  //    a granite-coped park bed: the bed pass insets 5 m inside a park block, and block 1137 (the church lot) is only
+  //    3-10 m wider than the church. No footprint, route or collider is added (pedestrian routes follow the roadside
+  //    sidewalks, not plazas); the trees get the usual trunk colliders and street-details.js's wall predicate.
+  parkLawnGeos.push(createExtrudedPolygonMesh(MB_BOLESNA_CHURCHYARD.lawnOuter, SW_TOP - 0.02, 0.06, lawnMat, true, false,
+    MB_BOLESNA_CHURCHYARD.lawnHoles).geometry);
+  for (const t of MB_BOLESNA_CHURCHYARD.trees) {
+    treeSites.push({ x: t.x, y: SW_TOP + 0.04, z: t.z, scale: t.scale, species: t.species });
+  }
+
   // One merged lawn mesh for every park
   if (parkLawnGeos.length) {
     const parkLawnMesh = new THREE.Mesh(mergeGeometries(parkLawnGeos, false), lawnMat);
@@ -2434,7 +2455,7 @@ function buildCityGrid(scene, opts = {}) {
   }
 
   // =========================================================================
-  // 6b. TEATR POLSKI SITE (city-config.js TEATR_POLSKI_SITE): the surveyed car parks, the three full mapped lawns, the
+  // 6c. TEATR POLSKI SITE (city-config.js TEATR_POLSKI_SITE): the surveyed car parks, the three full mapped lawns, the
   //     27 Grudnia promenade and the portico walk, with benches and lamps. The block frontage
   //     stays open; everything here is the real ground between Okrąglak and Ratajczaka.
   // =========================================================================

@@ -1847,6 +1847,53 @@ const TEATR_POLSKI_SITE = {
 // The three Teatr Polski lawns are the OSM grass ways kept by tools/poz-extra.mjs. Their full mapped outlines are drawn
 // by city-grid's site pass; the long one stops at the block edge where it reaches the 27 Grudnia pavement.
 const TEATR_POLSKI_LAWNS = (GEO.parks || []).filter((p) => p.teatr);
+// Kościół Matki Boskiej Bolesnej's churchyard (docs/observations/mb-bolesna-churchyard-2026-11-30.md). OSM maps the whole
+// yard as the unnamed square PLAZAS[87] with the church outline as its hole, so the generic grid paved all of it; the
+// GUGiK orthophoto (retrieved 2026-11-30) shows brick paving only on the Głogowska forecourt and in a band round the
+// walls, and lawn under trees to the north, east and south. `lawnOuter` and `lawnHoles` are the square minus: the forecourt (everything
+// west of x -2472), a 2.2 m path round the church outline (5.2 m along the south wall and the apse, where the bricks
+// run wide), a 0.6 m kerb inside the square's edge, the Grota Maryjna plaza (PLAZAS[36]) with 1.2 m round it and the
+// square's south-east lobe beyond z 1811.5, which runs out to the Floriana Stablewskiego pavement.
+// city-grid draws them as a flat lawn slab on the plaza; `trees` are generic yard crowns where the orthophoto shows
+// them (the surveyed OSM trees stand on the Głogowska frontage and south of the square), each at least its crown
+// radius from every church collider and the neighbouring lots, checked by the wall predicate street-details.js applies.
+const MB_BOLESNA_CHURCHYARD = {
+  lawnOuter: toPts([
+    -2472, 1762, -2462.4, 1762, -2442.1, 1772.2, -2438.8, 1773.2, -2435.5, 1773.5, -2430.2, 1773.1, -2425.3, 1771.5,
+    -2421.5, 1768.5, -2410.5, 1772.1, -2410.9, 1773.4, -2410.1, 1773.9, -2410.7, 1775.7, -2414.2, 1774.5,
+    -2418.6, 1777.3, -2425.9, 1800.6, -2430.5, 1809.9, -2431.2, 1809.6, -2431.6, 1809.8, -2432.5, 1811.5,
+    -2440.3, 1811.5, -2439.6, 1809.5, -2441, 1808.8, -2448, 1809.8, -2451.2, 1809.8, -2454.4, 1809, -2459.7, 1805.5,
+    -2457.7, 1805.1, -2457.1, 1804.7, -2454.8, 1805.5, -2453.1, 1806.9, -2451.2, 1807.8, -2449.2, 1808.2, -2447.2, 1807.8, -2443.4, 1805.6, -2442.3, 1803.9,
+    -2441.7, 1802.2, -2439.4, 1801.6, -2437.7, 1800.5, -2434.4, 1796.2, -2434.3, 1795.6, -2437, 1794.2,
+    -2437.3, 1790.9, -2438.9, 1788.5, -2437, 1786.5, -2436.3, 1783.5, -2436.7, 1782.3, -2438, 1780.2, -2438.8, 1779.8,
+    -2441.6, 1779.7, -2442.8, 1778.4, -2445.4, 1777.3, -2445, 1776, -2445.2, 1775.2, -2446.2, 1774, -2452.6, 1770.8,
+    -2453.6, 1770.6, -2455.2, 1771.2, -2455.8, 1772.2, -2456.9, 1771.1, -2458.4, 1770.3, -2459.7, 1770.2,
+    -2460.7, 1769.7, -2461.9, 1768.5, -2465.3, 1767.2, -2466.3, 1766, -2472, 1763.2
+  ]),
+  lawnHoles: [toPts([
+    -2428.1, 1781.7, -2427.7, 1782.5, -2427, 1782.9, -2427.6, 1783.5, -2427.3, 1784.8, -2426.5, 1785.2,
+    -2425.6, 1784.7, -2424.3, 1784.9, -2423.6, 1783.9, -2422.5, 1783.6, -2422.2, 1782.4, -2421.2, 1781.7,
+    -2421.2, 1780.7, -2422.3, 1780, -2422.4, 1779.5, -2421.3, 1778.8, -2421.3, 1777.8, -2421.9, 1777.2,
+    -2423.1, 1777.4, -2422.8, 1776.9, -2422.8, 1775.9, -2423.4, 1775.3, -2424.4, 1775.3, -2425, 1775.9, -2425, 1776.7,
+    -2426, 1776.7, -2426.6, 1777.3, -2426.6, 1778.3, -2425.9, 1778.9, -2426.5, 1780.6, -2427.7, 1780.9
+  ])],
+  trees: [
+    { x: -2434, z: 1775, species: 1, scale: 0.95 },
+    { x: -2428.5, z: 1794, species: 3, scale: 1.01 },
+    { x: -2438.5, z: 1803, species: 0, scale: 0.94 },
+    { x: -2462.5, z: 1766, species: 0, scale: 0.97 },
+    { x: -2431.5, z: 1807, species: 3, scale: 1.03 },
+    { x: -2435, z: 1788.5, species: 0, scale: 1.04 },
+    { x: -2427.5, z: 1801, species: 0, scale: 0.91 },
+    { x: -2416, z: 1771.5, species: 0, scale: 0.98 },
+    { x: -2453.5, z: 1768, species: 0, scale: 0.89 },
+    { x: -2431.5, z: 1782, species: 1, scale: 0.92 },
+    { x: -2443, z: 1774.5, species: 0, scale: 0.88 },
+    { x: -2456.5, z: 1806, species: 0, scale: 0.87 },
+    { x: -2423, z: 1771.5, species: 0, scale: 1.05 },
+    { x: -2443.5, z: 1808, species: 1, scale: 0.93 }
+  ]
+};
 // buildings.js applies the world-axis reserve below only in frontage frames within 8.6° of the world axes, i.e. the
 // 27 Grudnia frontage (block 631's main frame turns -3.5°). The block's 29.3° and 42.4° Mielżyńskiego / 3 Maja frames
 // turn the 177 m world rectangle into a 140 m–deep AABB: before this limit it stripped 20 of the block's 32 deep
@@ -2387,6 +2434,7 @@ export {
   TEATR_POLSKI_RESERVE_FRAME,
   TEATR_POLSKI_SITE,
   TEATR_POLSKI_LAWNS,
+  MB_BOLESNA_CHURCHYARD,
   TEATR_POLSKI_PROMENADE,
   TEATR_POLSKI_GARDEN_TREES,
   RAISED_GROUND,

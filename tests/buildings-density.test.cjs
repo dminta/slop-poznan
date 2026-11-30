@@ -93,6 +93,18 @@ test('Kościół Matki Boskiej Bolesnej keeps block 1137 neighbours and block 11
     'block 1103 records are byte-identical');
 });
 
+// The Kościół Matki Boskiej Bolesnej churchyard (2026-11-30) is drawn by city-grid on the plaza, so the generic lot layout
+// is untouched: block 1137's records and every other block's are byte-identical to b8e64c5.
+test('Kościół Matki Boskiej Bolesnej churchyard leaves block 1137 and every other block byte-identical', async () => {
+  const { city } = await buildCity();
+  const digest = (blocks) => createHash('sha256').update(JSON.stringify(blocks)).digest('hex');
+  assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId === 1137)),
+    '6078345e77156abd59183810d0146498591643e400b1e7755a6c2668d48d6ae7', 'block 1137 records (church lot)');
+  assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId !== 1137)),
+    'f553e5381576fb221f1e84632507db1349372f2e5b72c558b9d7291ab23cc108', 'all other blocks (real rail clearance)');
+  assert.equal(city.allBlocks.length, 21690);
+});
+
 // Footprints on a 2 m raster, each cell counted once for the block under it; returns block id -> built m²
 function generatedByBlock(config, city) {
   const B = config.CITY_BOUNDS;

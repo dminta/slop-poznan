@@ -335,9 +335,6 @@ share are not thinned; [central-density record](observations/central-density-202
      Raczyńskich and NMP; many may be hidden contacts. Check each in the browser for flicker and fix the real ones
      with a zero-budget doubled-face test ([record](observations/landmark-zfight-2026-11-28.md)). Termy Maltańskie is
      fixed and now has a zero-pair test ([revision record](observations/termy-revision-2026-11-28.md)).
-     MB Bolesna surroundings: block 1137 renders as a large bare paved area around the church, while the real
-     churchyard is green with trees to the north, east and south and only the Głogowska forecourt is paved; give the
-     block its green and trees without moving the church site ([record](observations/mb-bolesna-2026-11-28.md)).
   2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
      each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
      1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets
