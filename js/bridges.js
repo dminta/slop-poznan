@@ -709,9 +709,16 @@ function streetSegments() {
 // between two railway cuts are dropped (9 on Most Dworcowy, 4.0-9.3 m, one of them the arched stub at (-1525, 549)
 // seen from head 10). With overpass: true the same rule applies between any two cuts (street, tram or rail), since an
 // overpass over land has street-level balustrade there that guards nothing. Only overpasses get railway cuts today; a
-// deck bridge over a railway would need this rule revisited.
+// deck bridge over a railway would need this rule revisited. An overpass's end pieces follow the same rule: a piece
+// shorter than RAIL_STUB_MAX between a structure end and the first cut (17 of them, 2.3-12 m: corner slabs, median
+// slivers, the Most Dworcowy start piece grazing a turning curve) is a wall stub on the street-level approach with
+// nothing to guard, so it goes too, unless the end is a joint to the next section of a curved structure (jointStart,
+// jointEnd) where the line carries on. The rule assumes buildOverpass lays its balustrade at street level (y 0, flat
+// deck); a ramped or raised overpass would need a height check before dropping a short end piece.
 const RAIL_STUB_MAX = 12;
-function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null, overpass = false } = {}) {
+function parapetPieces(f, s, t0, t1, {
+  tramTracks = null, railTracks = null, overpass = false, jointStart = false, jointEnd = false
+} = {}) {
   const p0 = f.at(t0 / f.L, s);
   const p1 = f.at(t1 / f.L, s);
   const dx = p1.x - p0.x;
@@ -778,12 +785,16 @@ function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null, ove
     if (c0 > start) {
       // Between two cuts, shorter than RAIL_STUB_MAX: two railway cuts anywhere, any two cuts on an overpass
       const stub = prevCut && c0 - start < RAIL_STUB_MAX && (overpass || (prevCut === 'rail' && rail));
-      if (!stub) pieces.push([start, Math.min(c0, t1)]);
+      // An overpass's first piece, from the structure start to its first cut, is the same sliver when it is that short
+      const endStub = overpass && !prevCut && !jointStart && c0 - start < RAIL_STUB_MAX;
+      if (!stub && !endStub) pieces.push([start, Math.min(c0, t1)]);
     }
     if (c1 > start) prevCut = rail ? 'rail' : 'other';
     start = Math.max(start, c1);
   }
-  if (start < t1) pieces.push([start, t1]);
+  // ... and its last piece, from the last cut to the structure end (a line without any cut is the whole structure)
+  const endStub = overpass && prevCut && !jointEnd && t1 - start < RAIL_STUB_MAX;
+  if (start < t1 && !endStub) pieces.push([start, t1]);
   return pieces.filter(([a, b]) => b - a >= 2);
 }
 
@@ -1055,7 +1066,9 @@ function buildOverpass(group, spec, mats, colliders, panelGeo, options = {}) {
   const tA = spec.joinStart ? -spec.miterStart * s : 2;
   const tB = spec.joinEnd ? L + spec.miterEnd * s : L - 2;
   for (const sg of [-1, 1]) {
-    for (const [t0, t1] of parapetPieces(f, sg * s, tA, tB, { ...options, overpass: true })) {
+    for (const [t0, t1] of parapetPieces(f, sg * s, tA, tB, {
+      ...options, overpass: true, jointStart: !!spec.joinStart, jointEnd: !!spec.joinEnd
+    })) {
       const n = Math.max(1, Math.round((t1 - t0) / BALUSTRADE_PANEL));
       const scale = (t1 - t0) / (n * BALUSTRADE_PANEL);
       for (let k = 0; k < n; k++) {

@@ -432,9 +432,8 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   [geometric clearance audit](observations/signal-tram-clearance-2026-11-14.md).
 - Overpass balustrade between two crossing streets that lies on a sidewalk refuge island is now dropped when shorter than 12 m
   (parapet-roads pass); the 36 members still inside a `LANE_GUIDE` roadway are classified legit
-  ([record](observations/parapet-roads-2026-11-30.md)). Open: short structure-end pieces are exempt from that rule and
-  were not examined: Ganowicza's 9.8 m corner-slab piece (looks stray), Most Teatralny 10.4 m and 8 m, Słowiańska 12 m,
-  Most Dworcowy 8.4 m (its 0.07 m rail graze).
+  ([record](observations/parapet-roads-2026-11-30.md)); structure-end pieces under 12 m went in the parapet-ends pass
+  ([record](observations/parapet-ends-2026-11-30.md)).
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.

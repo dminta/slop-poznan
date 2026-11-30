@@ -200,6 +200,26 @@ test('parapetPieces drops pieces under 12 m between two cuts: rail|rail everywhe
   assert.equal(count({ tramTracks: [], railTracks: [cross(40), cross(60)] }), 3, '15.2 m piece kept');
 });
 
+// docs/observations/parapet-ends-2026-11-30.md: on an overpass the piece between a structure end and its first (or last)
+// cut is a stub too when shorter than 12 m, unless that end is a joint of a curved structure
+test('parapetPieces drops overpass end pieces under 12 m next to a cut, except at a joint', () => {
+  const f = {
+    L: 100,
+    dir: new Vector3(1, 0, 0),
+    side: new Vector3(0, 0, 1),
+    at: (t, s) => new Vector3(t * 100, 0, s)
+  };
+  const cross = (x) => ({ pts: [{ x, z: -10 }, { x, z: 10 }] });
+  const lines = (tracks, opts = {}) => bridgesMod.parapetPieces(f, 5, 2, 98, { tramTracks: tracks, railTracks: [], ...opts });
+  const tracks = [cross(10), cross(90)];
+  assert.equal(lines(tracks).length, 3, 'deck bridge keeps both 6-8 m end pieces');
+  assert.equal(lines(tracks, { overpass: true }).length, 1, 'overpass drops both end pieces, keeps the middle');
+  assert.equal(lines(tracks, { overpass: true, jointStart: true }).length, 2, 'joint start keeps its piece');
+  assert.equal(lines(tracks, { overpass: true, jointEnd: true }).length, 2, 'joint end keeps its piece');
+  assert.equal(lines([cross(20), cross(80)], { overpass: true }).length, 3, '16 m end pieces are kept');
+  assert.equal(lines([], { overpass: true }).length, 1, 'a line without any cut is kept whole');
+});
+
 test('tram tracks on Most Chrobrego stay inside the arch deck and clear of ribs, hangers and parapets', () => {
   const spec = bridgesMod.bridgeStructures().find((s) => s.name === 'Most Bolesława Chrobrego');
   assert.ok(spec, 'Most Bolesława Chrobrego structure exists');
