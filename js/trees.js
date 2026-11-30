@@ -1310,7 +1310,12 @@ function createTreeField(scene, sites) {
       farCells.set(farKey, farCell);
     }
     const mi = meshIndex[sp];
-    const treeTypes = [mi.l0[variant], mi.l1[variant === 1 && profile.lod1Variants === 1 ? 0 : variant], mi.l2];
+    // `denseNear` sites (the allotment fruit trees) keep their whole-crown shell at every distance: a 3 m crown at scale
+    // 0.5 gets 0.5-scale leaf cards, which read as bare branches in the twig levels (see docs/rendering.md). The shell
+    // goes in the site's 200 m cell for levels 0-1, so those instances still repack with their cell.
+    const treeTypes = t.denseNear
+      ? [mi.l2, mi.l2, mi.l2]
+      : [mi.l0[variant], mi.l1[variant === 1 && profile.lod1Variants === 1 ? 0 : variant], mi.l2];
     for (let l = 0; l < 3; l++) {
       const type = treeTypes[l];
       const home = l === 2 ? farCell : cell;

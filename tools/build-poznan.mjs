@@ -13,6 +13,7 @@ import { blockStats, blockFootprints, blockParkBuildings, blockAnchors, blockObj
 import { canopies } from './poz-canopies.mjs';
 import { aeroway } from './poz-aeroway.mjs';
 import { piotrowo } from './poz-piotrowo.mjs';
+import { landuse } from './poz-landuse.mjs';
 import { trees } from './poz-trees.mjs';
 import { buildRoadGraph } from './poz-roadgraph.mjs';
 
@@ -159,7 +160,11 @@ const GEO = {
   parks,
   // { name: { x, z, w, d, h, area, ring, ang } }: w and d along the turned axes (ang, radians)
   landmarks,
-  piotrowo
+  piotrowo,
+  // { allotments, garages, construction, meadow, farmland }: patches [ang, ring, hole, ...] (flat [x, z, ...] rings) of
+  // blank block land with that OSM landuse, clear of the kerb band, parks and plazas (poz-landuse.mjs). js/landuse.js
+  // lays their ground and props; ang is the plot grid's direction.
+  landuse
 };
 
 const json = JSON.stringify(GEO);

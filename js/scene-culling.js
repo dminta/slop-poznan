@@ -213,7 +213,7 @@ function setupSceneCulling(scene, roots, shadow = null, { propShadowProxies = tr
   // them below the big-caster threshold and leave one draw per category per 250 m cell; baking now lets the whole
   // category share the ~500 m proxy cells. Trees keep their own LOD shadow cells, and heavy props (hydrants at 1.37M
   // triangles citywide) stay direct casters so the stand-ins do not duplicate a large share of the vertex budget.
-  const PROP_PROXY_ROOTS = new Set(['StreetDetails', 'TramInfrastructure', 'CityGrid']);
+  const PROP_PROXY_ROOTS = new Set(['StreetDetails', 'TramInfrastructure', 'CityGrid', 'LandUse']);
   const PROP_PROXY_MIN_TRIS = 4000;
   const PROP_PROXY_MAX_TRIS = 300000;
   const inTreeField = (o) => {

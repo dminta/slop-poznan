@@ -3,8 +3,9 @@ import { pass, mrt, output, normalView, positionView, metalness, roughness, vec2
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { createPostProcessing } from './post-processing.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
-import { getLocationLabel, STREET_JOIN, districtAt, isTypingInField, formatCount, ROADS, CITY_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
-import { buildCityGrid, railClearance } from './city-grid.js';
+import { getLocationLabel, STREET_JOIN, districtAt, isTypingInField, formatCount, ROADS, CITY_LANDMARKS, TELEPORT_LOCATIONS, SPECIES_CROWN_R, createTreeWallChecker } from './city-config.js';
+import { buildCityGrid, railClearance, clearOfRails, railRectClear, parkTreeSites } from './city-grid.js';
+import { buildLandUse } from './landuse.js';
 import { buildAirport } from './airport.js';
 import { buildCanopies } from './canopies.js';
 import { buildOutskirts } from './outskirts.js';
@@ -204,6 +205,21 @@ async function initApp() {
     buildingColliders
   });
   markInit('cityGrid');
+  // OSM landuse furniture (allotments, garage courts, construction sites, meadows) on blank block land. It appends its
+  // trees to the live park tree list and its colliders to the grid's prop colliders, so it must run after the grid and
+  // before populateLeftoverSlabs and street-details read those.
+  const landUse = buildLandUse({
+    footprints: cityBlocks.footprintsByBlock,
+    colliders: buildingColliders,
+    treeSites: parkTreeSites,
+    propColliders: cityGrid.propColliders,
+    clearOfRails,
+    railRectClear,
+    isClearOfWalls: createTreeWallChecker(buildingColliders, SPECIES_CROWN_R).isClearOfWalls,
+    castShadows: qualitySettings.shadowCasters
+  });
+  scene.add(landUse.group);
+  markInit('landUse');
   // Ławica is cut out of the block raster, so its runway, taxiways, aprons and terminals are their own layer.
   const airport = buildAirport(scene);
   markInit('airport');
@@ -325,7 +341,7 @@ async function initApp() {
 
   // City-wide static geometry: chunk & distance-cull the small props, shadow stand-ins for the big casters
   // (scene-culling.js)
-  const cullingRoots = ['CityGrid', 'Airport', 'CityBlocks', 'Canopies', 'StreetDetails', 'Landmarks', 'Outskirts', 'Bridges', 'TramInfrastructure']
+  const cullingRoots = ['CityGrid', 'LandUse', 'Airport', 'CityBlocks', 'Canopies', 'StreetDetails', 'Landmarks', 'Outskirts', 'Bridges', 'TramInfrastructure']
     .map((name) => scene.getObjectByName(name))
     .filter(Boolean);
   setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow, {
@@ -353,7 +369,7 @@ async function initApp() {
   // The low tier keeps the building and landmark shadow proxies baked by scene-culling but turns off tree, street
   // furniture/prop, tram and city-grid casters. Apply that once at boot; high leaves every caster exactly as built.
   if (!qualitySettings.shadowCasters) {
-    for (const name of ['StreetDetails', 'CityGrid', 'TramInfrastructure', 'Trams']) {
+    for (const name of ['StreetDetails', 'CityGrid', 'LandUse', 'TramInfrastructure', 'Trams']) {
       scene.getObjectByName(name)?.traverse((object) => {
         if (object.isMesh) object.castShadow = false;
       });

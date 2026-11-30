@@ -1,6 +1,6 @@
 // Headless world build: timings (--gc: heap), 24 hashes (--hashes), optional real surface triangulation.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -177,6 +177,27 @@ async function main() {
   });
   const gridSnap = gridMod.snapshot();
   phases.cityGrid = performance.now() - t0;
+
+  // 2b. OSM landuse furniture (js/landuse.js, main.js step after the grid): trees join the park tree list, colliders
+  // the grid's prop colliders. Roots without the module (older commits) skip the phase.
+  let landUseStats = null;
+  if (existsSync(join(root, 'js/landuse.js'))) {
+    t0 = performance.now();
+    const landUseMod = loadModule(js('landuse.js'), {
+      imports: { ...three, './geodata.js': { GEO }, './city-config.js': config, './tsl-materials.js': inert() },
+      globals: G, filename: 'landuse.js'
+    });
+    landUseStats = landUseMod.buildLandUse({
+      footprints: cityBlocks.footprintsByBlock,
+      colliders: cityBlocks.colliders,
+      treeSites: gridSnap.parkTreeSites,
+      propColliders: cityGrid.propColliders,
+      clearOfRails: gridMod.clearOfRails,
+      railRectClear: gridMod.railRectClear,
+      isClearOfWalls: config.createTreeWallChecker(cityBlocks.colliders, config.SPECIES_CROWN_R).isClearOfWalls
+    }).stats;
+    phases.landUse = performance.now() - t0;
+  }
 
   // 3. Road network + Tram infra module
   const rnMod = loadModule(js('road-network.js'), {
@@ -368,7 +389,7 @@ async function main() {
     mem = process.memoryUsage();
   }
 
-  const out = { root, totalMs, phases, hashes, mem };
+  const out = { root, totalMs, phases, landUseStats, hashes, mem };
   if (args.json) {
     mkdirSync(dirname(args.json), { recursive: true });
     writeFileSync(args.json, JSON.stringify(out, null, 2));

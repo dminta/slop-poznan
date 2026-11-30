@@ -36,8 +36,9 @@
    never switched at runtime: the other pass layout would recompile every scene pipeline and freeze for seconds.
    `clearStoredQuality()` removes the retired `graphics-quality` key.
 2. City builders, in this order: `buildLandmarks`, `buildCityBlocks`, `buildCityGrid` (with injected building footprints
-   and colliders), `buildAirport` (the Ławica layer cut out of the block raster), `buildCanopies`, `populateLeftoverSlabs`,
-   `buildOutskirts`, `buildBridges`, `buildStreetDetails`,
+   and colliders), `buildLandUse` (OSM landuse furniture on blank land: it appends trees to the live park tree list and
+   colliders to the grid's prop colliders, so it runs right after the grid), `buildAirport` (the Ławica layer cut out of
+   the block raster), `buildCanopies`, `populateLeftoverSlabs`, `buildOutskirts`, `buildBridges`, `buildStreetDetails`,
    `createTrafficSystem`, `buildRoadPaint`, `buildTramInfrastructure`, `createTramSystem`, then
    `trafficSystem.setTrams(tramSystem)`. After
    traffic configures the road network, street details add vehicle heads on existing or newly placed poles,

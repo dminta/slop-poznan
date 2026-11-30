@@ -329,8 +329,9 @@ share are not thinned; [central-density record](observations/central-density-202
      lake beach are reserved out of block 612, and the east and west slide basins are real pale-turquoise pool-water
      pools with visible floors and copings (not the city lake material)
      ([revision record](observations/termy-revision-2026-11-28.md)).
-  2. **Landuse for unmapped land:** fetch OSM `landuse` (allotments, garages, construction, farmland) for the 207 ha of
-     blank land without lots and the peripheral superblocks, and furnish them in character instead of bare paving.
+  2. **Landuse for unmapped land:** done 2026-11-30 for the classes OSM tags (allotments, garages, construction,
+     meadow/greenfield, farmland; [record](observations/landuse-2026-11-30.md)). Still bare: brownfield (14.7 ha blank),
+     quarry, plant nurseries, and the 2,660 ha of blank land (442 ha of it outside every lot) that has no landuse tag.
 - Road levels and richer road-priority classification; revisit only with a runtime consumer.
 - **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building
   height source for Poznań — 946 public `.b3dm` tiles with `measuredHeight` and ground/highest/lowest roof elevations,

@@ -212,6 +212,7 @@ collected tree envelopes against both geodata corridors and actual emitted balla
 1. `buildLandmarks(scene)` builds landmark models and gathers their oriented colliders.
 2. `buildCityBlocks(scene)` generates building footprints and colliders, keeping buildings off `BRIDGES` decks (+3 m, 4 m past each end). It records `footprintsByBlock` for ground-level footprints.
 3. `buildCityGrid(scene, { buildingFootprints, buildingColliders })` receives building footprints (to cut park paving, granite beds, and lawn under buildings without slicing surfaces into fragments) and colliders (to drop plaza planters whose trees would collide with walls before emitting boxes/hedges). It assigns **live `let` exports** that later builders import: `parkTreeSites`, `parkLampSites`, `pavedPlazaRects` and `sidewalkBlocks`.
+   `buildLandUse(...)` runs right after it (`LandUse` group; see **Landuse furniture** below): it appends its fruit and meadow trees to the live `parkTreeSites` and its colliders to `cityGrid.propColliders`, so it must precede `populateLeftoverSlabs()` and `buildStreetDetails`.
 4. `buildAirport(scene)` draws the Ławica layer (`GEO.aeroway`) after the grid and before the canopies/outskirts. Its terminal walls join `allColliders`; the flat surfaces and lights do not collide.
 5. `buildCanopies(scene)` emits the open platform, tram-stop and petrol-station roofs from `GEO.canopies`. Its columns join `allColliders`; the decks are above the ground actors and only block a flying camera. It runs after the grid so the city surfaces exist before the canopies shade them, and before the outskirts/bridges are built.
 6. `cityBlocks.populateLeftoverSlabs()` places trees on leftover lot slabs now that `parkTreeSites` is populated.
@@ -234,6 +235,24 @@ collected tree envelopes against both geodata corridors and actual emitted balla
 13. On WebGPU only, instance matrices are swapped for storage attributes; see [`rendering.md`](rendering.md#renderer-and-the-webgl2-fallback).
 
 Per frame: `cityBlocks.update(camX, camZ)` (detail streaming), `cityBlocks.updateLights`, `streetDetails.update(camera)` (pooled lamp lights), `landmarks.update(dt, elapsed, presetId)` (the Ratusz goats, using the shared `city-clock.js` show schedule also read by audio: start on `midday`, repeat every 120 s), and `updateSceneCulling`. Outskirts and bridges have no per-frame update. Trees update themselves from a chained `scene.onBeforeRender` that skips orthographic and array cameras, so shadow passes don't change the levels of detail.
+
+## Landuse furniture (`landuse.js`, 2026-11-30)
+`buildLandUse({ footprints, colliders, treeSites, propColliders, clearOfRails, railRectClear, isClearOfWalls, castShadows })` furnishes
+`GEO.landuse` patches (blank land inside the kerb band, see [geodata.md](geodata.md)) and returns `{ group, stats }`;
+`main.js` adds the group (`LandUse`, one of the culling roots). Ground is flat polygons at y = 0.262 merged per 512 m cell:
+the park lawn material for allotments and meadow alike and one vertex-coloured material for asphalt, bare earth, fields
+and allotment paths. Props (sheds, garages, hoarding, containers and hedges) are one instanced unit-box mesh coloured per
+instance; it casts shadows on high only (`castShadows`), and `LandUse` is a prop-proxy root in `scene-culling.js`, so
+the boxes bake into the merged 500 m prop shadow cells (24.5 k boxes stay under its 300 k-triangle cap: adding boxes
+past about 25 k would silently turn the proxy off, check `PROP_PROXY_MAX_TRIS`). Allotments use 16 × 22 m plots with a 3 m path along their front, hedges, a shed and a
+fruit tree on every other plot; garages are 2.8 × 5.6 m bays in rows with a 6.5 m aisle; construction sites get a 2 m
+hoarding in 5 m panels and containers; meadows get sparse trees, farmland none. Props keep 1 m off footprints, colliders, landmark sites, `GEO.canopies` rects, `GEO.industry` boxes and what city-grid
+already placed (its prop colliders, and a 1.2 m box round each of its tree sites), as oriented box vs box, and use
+`railRectClear`/`clearOfRails`; trees use the production wall and rail checks, keep 2.5 m from OSM trees and existing tree
+sites and carry `tier` 2 (allotment fruit trees) or 1 (meadow trees) so they leave the distant tree cells. Fruit trees (maple, scale 0.42-0.56) also carry `denseNear`: `trees.js` draws their whole-crown shell at every distance instead of the twig levels, whose cards shrink with the tree and read bare.
+Colliders go to `propColliders` (player only), nothing is added to the traffic or pedestrian inputs. A new landuse class
+needs a class entry in `tools/poz-landuse.mjs`, a block in `buildLandUse` and a pin in `tests/landuse.test.cjs`.
+[Measurements and shots](observations/landuse-2026-11-30.md).
 
 ## Road network (shared by traffic, pedestrians and paint)
 The [2026-11-12 sweep audit](observations/car-tram-sweep-2026-11-12.md) checks the final lane-end standing positions
