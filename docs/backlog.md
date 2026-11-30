@@ -385,15 +385,23 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- Check rendered demand crossings beyond node `2422`, the full rendered Św. Marcin green-wave corridor, and
-  crossing ticks against displayed heads (headless NPC demand-request coverage now spans all 23 demand-crossing nodes,
-  `tools/audit-demand-crossings.mjs`, [2026-11-15 audit](observations/demand-crossings-2026-11-15.md); Most Teatralny
-  pole-mounted heads and Głogowska/Hetmańska were checked on WebGPU and WebGL2 in
-  [2026-11-14](observations/browser-checks-2026-11-14.md) and [2026-11-15](observations/browser-checks-2026-11-15.md)).
-  [Previous coverage and limits](observations/signals-2026-10-30.md).
-- Check Dworzec's connected refuge route, signals and pedestrian/vehicle interactions on WebGL2; record a full
-  rendered interaction with a naturally approaching bus, including rear clearance.
-  [Dworzec checks](observations/dworzec-2026-10-30.md), [bus population check](observations/bus-population-2026-10-30.md).
+- **Bus–pedestrian near-contact west of Dworzec (found 2026-11-30, needs a decision).** On the 12.3 m crossing of node `4751`
+  at (−1589, 561) an 18 m bus (`held = 'pedestrian'`, 9.2–9.4 m/s, barely slowing) passed a walking pedestrian with the walker's
+  centre 0.04 m outside its hull's front corner; the same bus and crossing gave a walker inside the hull inflated by 0.2 m in an
+  earlier load. Traffic/pedestrian behaviour (yield decision), so left unchanged; judge any fix with `accept-traffic`.
+  [Record](observations/browser-checks-2026-11-30.md#5-defects-and-findings-nothing-fixed-here).
+- Rendered demand crossings: 9 of the browser's 26 nodes on WebGPU high and 3 on WebGL2 low checked 2026-11-30 (request →
+  amber → red → WALK → flashing → road green at the plan offsets, heads equal to the logic) in
+  [that record](observations/browser-checks-2026-11-30.md); the other 17 run the same plan code and are unsampled.
+  `tools/audit-demand-crossings.mjs` covers 23 headless nodes, the browser has 26 (four ids with no audit counterpart).
+- Św. Marcin green wave and crossing ticks are checked (same record): the corridor is two plans (`160`, `248`), eastbound
+  platoons pass both on green, westbound meets 248's red 8.4 s because of the `+12 s` shift (documented trade, revisit only if a
+  westbound wave is wanted); ticks match the heads at 1490 of 1490 emissions, 84 ms reaction. Not heard in a real browser.
+- Dworzec on WebGL2 low and WebGPU high with natural buses is recorded (same record): the refuge route, signals, left-turn holds,
+  waiting walkers and rear clearance behave; the one finding is the near-contact above. An 18 m articulated trailer's sweep is
+  the rigid hull of `traffic.js`, not the rendered body.
+  [Earlier Dworzec checks](observations/dworzec-2026-10-30.md), [bus population check](observations/bus-population-2026-10-30.md),
+  [previous signal coverage and limits](observations/signals-2026-10-30.md).
 - **Stop lines versus Table 7.2 (done, awaiting visual approval and merge).** Overhead heads now hang 10.7–15 m past the
   line; side-head stop lines move upstream on links of 17.5 m or more (**variant L17.5**, `SIDE_HEAD_MIN_LINK`; 216 of 954 approaches in the
   audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Open items:
