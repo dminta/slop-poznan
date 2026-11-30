@@ -463,8 +463,14 @@ Built before the road network, so everything that stands near a lane is checked 
   line, over or beyond the junction, facing the approach; the lead car (eye 1.2 m, 1 m behind the line) then sees it
   at 15–19.3°. The earlier version read the table backwards and hung 101 of 114 heads 8–15 m *behind* the line
   ([record](observations/browser-checks-signals-2026-11-17.md)). The span search samples targets at 10.7, 12.5, 14 and
-  15 m and picks the pair of anchors with the lowest stay cost. An approach with no clear site past the line would stay without a head (audit class C, 0 in the furnished grid, pinned by
-  `summary.unplaced`); nothing falls back to the old upstream side.
+  15 m and picks the pair of anchors with the lowest stay cost. A cantilever whose mast stands within 0.45 m of the
+  served lane's centre line between 30 m upstream and 0.5 m short of the head is rejected (`mastOnSightline`): an arm
+  running straight down the approach once hid its head behind its own mast. A static signal pole within 0.3 m of the
+  lead eye's sightline is rejected too when its top, projected to the head's distance, rises above the housing bottom
+  (`poleOnSightline`; head 94 moved to a span for it,
+  [record](observations/browser-checks-overhead-heads-2026-11-30.md)). An approach with no clear site past the line
+  would stay without a head (audit class C, 0 in the furnished grid, pinned by `summary.unplaced`); nothing falls back
+  to the old upstream side.
   Span placement rejects anchors within 0.3 m of building collider AABBs and pairs whose stays are less than 12°
   apart. It reserves each elevated rail deck's 2.7 m half-width and the 6 m above its deck for the train and contact
   wire (the rail contact and messenger wires are 5.6 m and 7 m above rail level). The 10 m and 7.2 m stays cannot

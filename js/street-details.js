@@ -3130,6 +3130,33 @@ function buildStreetDetails(scene, opts = {}) {
           // Keep the mast foot 3.1 m from every track as a conservative buffer above the 1.75 m tram-pole and
           // 2.6 m railway-mast setbacks, and 3.1 m from the real tram poles and railway masts handed in by main.js.
           const mastClear = (px, pz) => clearOfRails(px, pz, 1.1) && supportClear(px, pz);
+          // A mast on the lane's centre line between the queue and the head hides the head from every driver in that
+          // lane (head 94 of browser-checks-overhead-heads-2026-11-30.md: an arm running straight down the approach
+          // put its own mast 1.9 m in front of the lens, 0.08 m off the sightline). Masts within 0.45 m of the line are
+          // out.
+          const mastOnSightline = (px, pz, target) => {
+            const along = (px - x) * edge.dx + (pz - z) * edge.dz;
+            if (along <= -30 || along >= target.along - 0.5) return false;
+            const lat = (px - x) * edge.rx + (pz - z) * edge.rz;
+            return Math.abs(lat - ((target.x - x) * edge.rx + (target.z - z) * edge.rz)) < 0.45;
+          };
+          // A static signal pole (4.3 m with its cap) standing near the lead driver's sightline still hides the housing
+          // when its top, projected from the 1.2 m eye 1 m behind the line to the head's distance, rises above the
+          // housing bottom: head 94's old pole, 8.75 m past the line and 0.08 m off the lane line, covered the right
+          // third of a head placed 13 m out (5.65 m projected against the 4.85 m housing bottom) but not one at 10.7 m
+          // (4.92 m).
+          const poleOnSightline = (target, foot) => {
+            const lane = (target.x - x) * edge.rx + (target.z - z) * edge.rz, dHead = target.along + 1;
+            for (const record of signalArmPoles.values()) for (const item of record.poles) {
+              const q = item.p;
+              if (foot && q.x === foot.x && q.z === foot.z) continue;
+              const d = (q.x - x) * edge.dx + (q.z - z) * edge.dz + 1;
+              if (d <= 0 || d >= dHead - 0.5) continue;
+              if (Math.abs((q.x - x) * edge.rx + (q.z - z) * edge.rz - lane) > 0.3) continue;
+              if (1.2 + (0.1 + SIGNAL_POLE_H - 1.2) * dHead / d > OVERHEAD_Y - 0.45) return true;
+            }
+            return false;
+          };
           const alongLo = OVERHEAD_AHEAD_MIN - OVERHEAD_REACH, alongHi = OVERHEAD_AHEAD_MAX + OVERHEAD_REACH;
           let best = null;
           for (const record of signalArmPoles.values()) for (const item of record.poles) {
@@ -3141,7 +3168,8 @@ function buildStreetDetails(scene, opts = {}) {
             if (reach > OVERHEAD_REACH || reach < 0.3) continue;
             const score = reach - 3;
             if (best && score >= best.score) continue;
-            if (!armClear(p, target)) continue;
+            if (mastOnSightline(p.x, p.z, target) || poleOnSightline(target, p) ||
+              !armClear(p, target)) continue;
             best = { foot: p, existing: true, reach, score, target };
           }
           for (let along = Math.floor(alongLo); along <= alongHi; along += 1) {
@@ -3158,7 +3186,8 @@ function buildStreetDetails(scene, opts = {}) {
               // mastClear already verified clearOfRails(px, pz, 1.1), so skip the weaker 0.22 check in failures.
               if (!mastClear(px, pz) || failures(px, pz, true, true).length) continue;
               const target = { x: x + edge.dx * t + edge.rx * lane, z: z + edge.dz * t + edge.rz * lane, along: t };
-              if (!armClear({ x: px, z: pz }, target)) continue;
+              if (mastOnSightline(px, pz, target) || poleOnSightline(target) ||
+                !armClear({ x: px, z: pz }, target)) continue;
               best = { foot: { x: px, z: pz }, existing: false, reach, score: reach, target };
             }
           }

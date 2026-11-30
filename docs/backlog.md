@@ -418,11 +418,22 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   five interleaved pairs) with identical benchmark and runtime-head/anchor hashes. The older +362 ms measurement
   used different runs, so the remaining gap is not directly established. [Performance record](observations/perf-span-boot-2026-11-18.md),
   [signal span audit and browser check](observations/signal-spans-2026-11-17.md).
-- Remaining overhead-head checks: 81 of 113 furnished-grid overhead heads have no visual check yet; supports and
-  coverage were checked on WebGPU only. Lead-car and rear-queue views need further coverage after the sign fix.
-  [Record](observations/browser-checks-signals-2026-11-17.md), earlier
+- Overhead-head checks (done 2026-11-30): all 115 overhead heads of the browser build (the furnished-grid audit counts
+  113; the two heads that differ were not identified) were captured from the lead car and a 20 m rear-queue eye on
+  WebGPU, with a support view each, and 20 of them again on WebGL2 low; all are visible, no stay or arm touches a
+  building, wire or portal. One defect (head 94: its own mast, then the old 4.2 m static pole, hid the head) was fixed
+  by `mastOnSightline` and `poleOnSightline` in `findOverhead`; head 94 is now a span head at the 10.7 m minimum.
+  Still open: 22 span heads hang 1.5-3.5 m off their lane centre (design tolerance of the span search); head 58's
+  span is two close 10 m masts (gallows-like, visible and connected); balconies and leaf-off/wind frames are not
+  modelled in the triage.
+  [Record](observations/browser-checks-overhead-heads-2026-11-30.md), earlier
+  [signal checks](observations/browser-checks-signals-2026-11-17.md),
   [visual coverage](observations/browser-checks-2026-11-16.md) and
   [geometric clearance audit](observations/signal-tram-clearance-2026-11-14.md).
+- White arched parapet piece standing on the carriageway under the viaduct, seen about 6 m ahead of head 10's lead eye
+  near (-1521.6, 553.4) on edge 157 (`webgpu-clear-lead-10` of the overhead-head check): look at what it is, whether it
+  belongs there and whether it blocks the lane. Not examined yet
+  ([record](observations/browser-checks-overhead-heads-2026-11-30.md)).
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.

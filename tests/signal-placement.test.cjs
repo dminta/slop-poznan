@@ -493,6 +493,23 @@ test('overhead heads stand 10.5 m past their stop line and shifted side-head sto
   }
 });
 
+test('no overhead head hides behind its own mast from the lane it serves', () => {
+  const { street } = world;
+  let checked = 0;
+  for (const h of street.runtimeHeads.filter((r) => r.overhead && !r.bridge)) {
+    const e = h.edge, x = e.sx + e.dx * e.len, z = e.sz + e.dz * e.len;
+    const headAlong = (h.p.x - x) * e.dx + (h.p.z - z) * e.dz, headLat = (h.p.x - x) * e.rx + (h.p.z - z) * e.rz;
+    for (const m of h.span ? h.anchors : [h.pole]) {
+      const along = (m.x - x) * e.dx + (m.z - z) * e.dz, lat = (m.x - x) * e.rx + (m.z - z) * e.rz;
+      // head 94 of the 2026-11-30 check: arm along the approach, mast 1.9 m before the head, 0.08 m off the sightline
+      assert.ok(!(along > -30 && along < headAlong - 0.5 && Math.abs(lat - headLat) < 0.45),
+        `the mast at ${m.x.toFixed(1)}, ${m.z.toFixed(1)} stands on the sightline to its head`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 100, 'the masts of the overhead heads are checked');
+});
+
 // Read-only after the runtime placements above: the tram and railway layouts are built last in main.js, so this
 // checks the finished arms against the masts that the real build places, not only the 2.6 m track setback.
 test('overhead and span heads keep 3.1 m from tram poles and railway masts', () => {
