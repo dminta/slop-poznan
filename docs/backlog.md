@@ -329,12 +329,7 @@ share are not thinned; [central-density record](observations/central-density-202
      lake beach are reserved out of block 612, and the east and west slide basins are real pale-turquoise pool-water
      pools with visible floors and copings (not the city lake material)
      ([revision record](observations/termy-revision-2026-11-28.md)).
-  2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
-     each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
-     1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets
-     ([street-fabric constraint](observations/central-density-2026-11-08.md)); the five legacy-layout districts give
-     interior OSM buildings no lot of their own.
-  3. **Landuse for unmapped land:** fetch OSM `landuse` (allotments, garages, construction, farmland) for the 207 ha of
+  2. **Landuse for unmapped land:** fetch OSM `landuse` (allotments, garages, construction, farmland) for the 207 ha of
      blank land without lots and the peripheral superblocks, and furnish them in character instead of bare paving.
 - Road levels and richer road-priority classification; revisit only with a runtime consumer.
 - **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building
