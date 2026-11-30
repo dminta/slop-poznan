@@ -166,6 +166,11 @@
     `cityUniforms.uInteriorGlow`. Each pane carries a unique seed in `uv.x` and its lit share in `uv.y` (0.45 standard,
     0.20 on churches), hashed per pane for uniform lighting with a dimmer, warm/cool mix and night fade. Unlit
     architectural glass uses plain `M.glass`.
+    `createLitWindowMaterial({ greenhouse: true, ... })` (`M.greenhouseGlass`, the Palmiarnia glazing; no extra
+    draws, at most +1 shader program, it was already its own transparent pipeline) swaps the warm emissive for a dim
+    pale green-white one, night-only (exactly 0 by day) at about a
+    twelfth of the warm strength, with a tenth of the panes as brighter bays
+    ([record](observations/palmiarnia-night-2026-11-30.md)).
   - Bałtyk's 14th-floor party (`baltyk-disco.js`, [`world.md`](world.md#bałtyk-14th-floor-disco-baltyk-discojs-landmarks-towersjs)):
     three emissive meshes (room shell, mirror ball, glass pane; +6 programs) animated by one `uniform(0)` time written from
     `landmarks.update`, faded by `smoothstep(0.7, 1.2, uInteriorGlow)` and hidden (`visible = false`) below 0.62, so the

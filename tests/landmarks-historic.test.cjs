@@ -13,7 +13,7 @@ const tslStub = {
   createPreWarBuildingMaterial: (o) => ({ ...o }),
   createCurtainWallMaterial: (o) => ({ ...o }),
   createFacadeBoxes: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), {}),
-  createLitWindowMaterial: (opts = {}) => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x1c2a36, ...opts }), { isLitWindow: true, userData: { isLitWindow: true } })
+  createLitWindowMaterial: ({ greenhouse, ...opts } = {}) => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x1c2a36, ...opts }), { isLitWindow: true, userData: { isLitWindow: true } })
 };
 
 const kitSource = readFileSync(join(__dirname, '../js/landmark-kit.js'), 'utf8');
@@ -587,10 +587,41 @@ test('createLitWindowMaterial uses uInteriorGlow, UV per-pane hash and vertex li
   const fn = vm.runInNewContext('(() => { let _litWindowMat = null; ' + fnText + '; return createLitWindowMaterial; })()', context);
 
   const mat = fn();
+  // `{ greenhouse: true }` builds a separate instance, is stripped before the material and leaves the cache alone
+  const glass = fn({ greenhouse: true, opacity: 0.44 });
+  assert.notEqual(glass, mat, 'greenhouse variant is its own instance');
+  assert.ok(!('greenhouse' in glass), 'greenhouse option is not passed to the material');
+  assert.equal(glass.opacity, 0.44, 'other options still reach the material');
+  assert.equal(fn(), mat, 'cached M.glassLit instance is untouched');
+  assert.ok(!('greenhouse' in mat) && mat.opacity === undefined, 'cached instance carries no greenhouse options');
   assert.ok(mat.userData.usesInteriorGlow, 'material flags usage of uInteriorGlow');
   assert.ok(mat.isLitWindow, 'material marks isLitWindow');
   assert.ok(calls.includes('uv'), 'material reads uv() for pane seed and lit probability');
   assert.ok(calls.includes('hash2D'), 'material computes per-pane cellHash via hash2D');
   assert.ok(calls.includes('smoothstep'), 'material uses smoothstep for night fade');
   assert.ok(mat.emissiveNode, 'material assigns emissiveNode');
+});
+
+test('Palmiarnia glazing has a dim cool night emissive and M.glassLit keeps its warm one', () => {
+  const source = readFileSync(join(__dirname, '../js/tsl-materials.js'), 'utf8');
+  const start = source.indexOf('function createLitWindowMaterial');
+  const body = source.slice(start, source.indexOf('function createFacadeBoxes', start));
+  const [, greenhouse, warm] = body.match(/if \(greenhouse\) \{([\s\S]*?)\} else \{([\s\S]*?)\n  \}\n/);
+  // M.glassLit (no opts): the original warm emissive, unchanged
+  assert.match(warm, /mat\.emissiveNode = warm\.mul\(lit\)\.mul\(dimmer\)\.mul\(fade\)\.mul\(0\.85\);/);
+  // greenhouse: cool pale colours only (green channel >= red, blue >= red), night-only (no uInteriorGlow day term)
+  const hexes = [...greenhouse.matchAll(/color\(0x([0-9a-f]{6})\)/g)].map((m) => parseInt(m[1], 16));
+  assert.equal(hexes.length, 2, 'dim and bay colours');
+  for (const h of hexes) {
+    assert.ok(((h >> 8) & 255) >= (h >> 16) && (h & 255) >= (h >> 16), `cool colour 0x${h.toString(16)}`);
+  }
+  assert.ok(!/\bfade\b|uInteriorGlow/.test(greenhouse.replace(/\/\/.*$/gm, '')),
+    'greenhouse emissive has no day-time term, only the night smoothstep');
+  assert.match(greenhouse, /\.mul\(night\)/);
+  const [, bayGain, baseGain] = greenhouse.match(/bay\.mul\(([\d.]+)\)\.add\(([\d.]+)\)/);
+  assert.ok(Number(baseGain) <= 0.1, `ordinary pane gain ${baseGain} stays dim (warm windows: 0.85)`);
+  assert.ok(Number(bayGain) + Number(baseGain) <= 0.25, 'bays stay dim, well below the warm windows peak');
+  // the kit opts the Palmiarnia glazing in
+  assert.match(readFileSync(join(__dirname, '../js/landmark-kit.js'), 'utf8'),
+    /greenhouseGlass: createLitWindowMaterial\(\{\s*greenhouse: true/);
 });

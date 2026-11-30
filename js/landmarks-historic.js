@@ -3680,7 +3680,7 @@ function buildPsalteria(group, colliders, M) {
 // GUGiK NMPT − NMT LiDAR, sheet N-33-130-D-d-1-1) rather than the temporary construction site of the KPO modernisation
 // that began in November 2026 (PIM update 2026-11-19: demolition of entrance/cloakroom/rear cultivation pavilions and
 // old boiler chimney while exhibition halls retain their collections). Ten interconnected modular ~22–24° pitched-roof
-// glazed pavilions use translucent greenish-clear M.greenhouseGlass (low metalness, moderate roughness, warm night
+// glazed pavilions use translucent greenish-clear M.greenhouseGlass (low metalness, moderate roughness, dim cool night
 // glow) with slim non-overlapping matte white/concrete framing and low-poly interior botanical planting/palm crowns
 // (batched M.hedge, M.wood, M.copper) visible through the panes, plus the buff-brick south entrance vestibule (4.15 m
 // parapet, 4.01 m slate deck) and the attached single-storey north cafe ("7 kontynentów", OSM way/505114890, flush to

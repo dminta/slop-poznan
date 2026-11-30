@@ -212,8 +212,10 @@ function createLandmarkMaterials() {
     glass: std(0x1c2a36, 0.08, 0.6), // plain dark window panes on non-facade parts
     glassLit: createLitWindowMaterial(), // warm interior glow at night
     // Translucent greenish-clear botanical glasshouse glazing: low metalness and moderate roughness avoid mirror SSR
-    // and solar-panel specular hot spots in daylight while showing interior foliage and keeping the warm night glow.
+    // and solar-panel specular hot spots in daylight while showing interior foliage, with a dim cool night glow
+    // (not the warm M.glassLit one).
     greenhouseGlass: createLitWindowMaterial({
+      greenhouse: true,
       color: 0x9ec4b8,
       roughness: 0.42,
       metalness: 0.06,

@@ -322,8 +322,7 @@ share are not thinned; [central-density record](observations/central-density-202
   1. **Centre landmarks, one per task:** the queue is empty. Heights from the lidar, as for the existing landmarks;
      recipe in [world](world.md) (landmark pattern).
      Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
-     demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish. Its night
-     glazing glows a uniform heavy orange; tone it down after a browser check
+     demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
      ([record](observations/palmiarnia-2026-11-27.md)).
      Termy Maltańskie follow-ups: done 2026-11-28 — the entrance forecourt's paved approach now meets the ul. Termalna
      loop pavement flush on the block 612 lawn-bed edge, the four generic villas on the surveyed entrance parking and

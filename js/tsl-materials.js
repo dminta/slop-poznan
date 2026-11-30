@@ -1514,11 +1514,14 @@ let _litWindowMat = null;
 function createLitWindowMaterial(opts = null) {
   if (!opts && _litWindowMat) return _litWindowMat;
 
+  // `greenhouse: true` swaps the warm night glow for a dim cool one (Palmiarnia glazing, see below); every other
+  // option is a MeshStandardNodeMaterial parameter.
+  const { greenhouse = false, ...params } = opts || {};
   const mat = new THREE.MeshStandardNodeMaterial({
     color: 0x1c2a36,
     roughness: 0.1,
     metalness: 0.5,
-    ...opts
+    ...params
   });
 
   const p = uv();
@@ -1531,7 +1534,17 @@ function createLitWindowMaterial(opts = null) {
   const night = smoothstep(0.6, 1.15, cityUniforms.uInteriorGlow);
   const fade = night.mul(0.95).add(cityUniforms.uInteriorGlow.mul(0.1));
 
-  mat.emissiveNode = warm.mul(lit).mul(dimmer).mul(fade).mul(0.85);
+  if (greenhouse) {
+    // A palm house at night is mostly dark glass with faint cool light: gain 0.07, about 1/12 of the warm windows'
+    // ~0.8 peak, pale green-white, and no day-time term (night-only, 0 below glow 0.6).
+    // A tenth of the panes are slightly brighter bays (hash band 0.9-1.0 of the same per-pane seed, gain 0.07 + 0.12
+    // = 0.19, tinted toward the glass green so they do not read as flat white slabs): deterministic, free.
+    const bay = step(0.9, fract(cellHash.mul(7.3)));
+    const cool = mix(color(0xb4dccb), color(0xc8e6d6), bay);
+    mat.emissiveNode = cool.mul(lit).mul(dimmer).mul(night).mul(bay.mul(0.12).add(0.07));
+  } else {
+    mat.emissiveNode = warm.mul(lit).mul(dimmer).mul(fade).mul(0.85);
+  }
   mat.isLitWindow = true;
   mat.userData = {
     isLitWindow: true,

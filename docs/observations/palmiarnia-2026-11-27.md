@@ -17,7 +17,8 @@ on blocks 867 and 886 and Park Wilsona's lawns, paths, ponds and trees intact:
   beside separate building `way/697114584` and is not part of `way/35270118`.)
 - **Translucent greenhouse glazing & interior planting:** All ten pitched-roof pavilions use translucent greenish-clear
   `M.greenhouseGlass` (`color: 0x9ec4b8`, `opacity: 0.44`, `roughness: 0.42`, `metalness: 0.06`, `depthWrite: false`,
-  `castShadow: false`, carrying the same `uInteriorGlow` warm night emissive as `M.glassLit`, 302 unique panes) framed
+  `castShadow: false`, carrying a dim cool `uInteriorGlow` night emissive since 2026-11-30, see
+  [night glazing](palmiarnia-night-2026-11-30.md); 302 unique panes) framed
   by slim non-overlapping matte white/concrete mullions, transoms, rafters and sparse roof purlins (`0.07 m` bars, zero
   `M.steel` mirror SSR). Low-poly interior botanical planting beds and palm crowns (batched `M.hedge`, `M.wood`,
   `M.copper`) stand inside every pavilion strictly below the sloped roofs so green foliage reads through the panes in
