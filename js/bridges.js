@@ -707,9 +707,11 @@ function streetSegments() {
 // crosses the overpasses on viaducts at deck height 6 m (tram-infra.js), so a piece of overpass balustrade left between
 // two railway cuts stands on the street under the viaduct deck, guarding nothing: pieces shorter than RAIL_STUB_MAX
 // between two railway cuts are dropped (9 on Most Dworcowy, 4.0-9.3 m, one of them the arched stub at (-1525, 549)
-// seen from head 10). Only overpasses get railway cuts today; a deck bridge over a railway would need this rule revisited.
+// seen from head 10). With overpass: true the same rule applies between any two cuts (street, tram or rail), since an
+// overpass over land has street-level balustrade there that guards nothing. Only overpasses get railway cuts today; a
+// deck bridge over a railway would need this rule revisited.
 const RAIL_STUB_MAX = 12;
-function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null } = {}) {
+function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null, overpass = false } = {}) {
   const p0 = f.at(t0 / f.L, s);
   const p1 = f.at(t1 / f.L, s);
   const dx = p1.x - p0.x;
@@ -771,13 +773,14 @@ function parapetPieces(f, s, t0, t1, { tramTracks = null, railTracks = null } = 
   cuts.sort((p, q) => p[0] - q[0]);
   const pieces = [];
   let start = t0;
-  let prevRail = false;
+  let prevCut = null; // the cut the piece starts at: null at the line's start, else 'rail' or 'other'
   for (const [c0, c1, rail] of cuts) {
     if (c0 > start) {
-      const stub = prevRail && rail && c0 - start < RAIL_STUB_MAX;
+      // Between two cuts, shorter than RAIL_STUB_MAX: two railway cuts anywhere, any two cuts on an overpass
+      const stub = prevCut && c0 - start < RAIL_STUB_MAX && (overpass || (prevCut === 'rail' && rail));
       if (!stub) pieces.push([start, Math.min(c0, t1)]);
     }
-    if (c1 > start) prevRail = rail;
+    if (c1 > start) prevCut = rail ? 'rail' : 'other';
     start = Math.max(start, c1);
   }
   if (start < t1) pieces.push([start, t1]);
@@ -1052,7 +1055,7 @@ function buildOverpass(group, spec, mats, colliders, panelGeo, options = {}) {
   const tA = spec.joinStart ? -spec.miterStart * s : 2;
   const tB = spec.joinEnd ? L + spec.miterEnd * s : L - 2;
   for (const sg of [-1, 1]) {
-    for (const [t0, t1] of parapetPieces(f, sg * s, tA, tB, options)) {
+    for (const [t0, t1] of parapetPieces(f, sg * s, tA, tB, { ...options, overpass: true })) {
       const n = Math.max(1, Math.round((t1 - t0) / BALUSTRADE_PANEL));
       const scale = (t1 - t0) / (n * BALUSTRADE_PANEL);
       for (let k = 0; k < n; k++) {

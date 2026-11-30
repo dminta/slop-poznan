@@ -19,17 +19,16 @@ test('no bridge balustrade or lamp post stands on a Krzywoustego lane, and the b
   assert.equal(result.structures.filter((s) => s.name === 'Bolesława Krzywoustego').length, 10);
 });
 
-test('bridge parapets and lamps keep out of car lanes city-wide, except the Dworcowa slip road mouth', () => {
-  // The residual is at junctions the network merges: off Most Uniwersytecki it moves the Dworcowa mouth 11 m west of
-  // the slip road's own node, so a turning curve crosses its gore-side balustrade (1.94 m deep over 4.8 m) at (-1423.5,
-  // 122.7); Most Dworcowy's turning curve grazes one rail by 0.07 m at (-1363.1, 614.5). Before the fix: 210 members
-  // (15 lamps) and 32 colliders.
+test('bridge parapets and lamps keep out of car lanes city-wide, except one Most Dworcowy rail', () => {
+  // Most Dworcowy's turning curve grazes one rail by 0.07 m at (-1363.1, 614.5). Before the fix: 210 members (15 lamps)
+  // and 32 colliders. The Dworcowa slip road mouth's 4 members (2026-11-15 residual, a 1.94 m deep gore-side piece
+  // between a street and a rail cut at (-1423.5, 122.7)) went with the sliver rule below.
   const residual = result.rows.map((r) => `${r.name}:${r.type}`).sort();
-  assert.deepEqual(residual, ['Dworcowa:panel', 'Dworcowa:panel', 'Dworcowa:parapet', 'Most Dworcowy:parapet']);
+  assert.deepEqual(residual, ['Most Dworcowy:parapet']);
   assert.ok(result.rows.every((r) => r.curve), 'the residual is on junction turning curves only');
   assert.ok(result.rows.find((r) => r.name === 'Most Dworcowy').depth <= 0.07);
   assert.equal(result.rows.filter((r) => r.type === 'lamp').length, 0, 'no lamp post on a lane');
-  assert.equal(result.colliderRows.length, 2, 'parapet colliders on a lane (the same two pieces)');
+  assert.equal(result.colliderRows.length, 1, 'parapet colliders on a lane (the same rail)');
 });
 
 // docs/observations/stray-parapet-2026-11-30.md: the railway crosses Most Dworcowy on viaducts, and the 2.4 m cut round
@@ -55,10 +54,30 @@ test('no balustrade stub stands between two railway beds under a viaduct', () =>
   };
   const dworcowy = result.standing.filter((m) => m.name === 'Most Dworcowy' && m.type !== 'lamp');
   assert.equal(dworcowy.filter((m) => Math.hypot(m.x + 1528.5, m.z - 548.5) < 8).length, 0, 'the arched stub is gone');
-  // before: 956 panels + 526 parapet members city-wide (b2e49ea); the nine stubs took 28 panels and 9 parapet members
-  assert.equal(result.counts.panel, 928);
-  assert.equal(result.counts.parapet, 517);
-  assert.equal(result.colliders, 203, 'parapet colliders (212 before)');
+  // before: 956 panels + 526 parapet members city-wide (b2e49ea); the nine stubs took 28 panels and 9 parapet members.
+  // The street-cut slivers of the parapet-roads pass took another 46 panels, 16 members and 16 colliders (928 / 517 / 203)
+  assert.equal(result.counts.panel, 882);
+  assert.equal(result.counts.parapet, 501);
+  assert.equal(result.colliders, 187, 'parapet colliders (212 at b2e49ea, 203 at b50eec6)');
   // what remains of the line keeps clear of the beds themselves
   assert.ok(dworcowy.every((m) => dist(m.x, m.z) > 3.0), 'no Dworcowy member stands on a railway bed');
+});
+
+// docs/observations/parapet-roads-2026-11-30.md: every parapet member and balustrade panel whose centre stands inside a
+// LANE_GUIDE roadway (roadClearance < 0), classified in the browser. 40 before the sliver rule (Dworcowa 4 went with it).
+// None stands on a carriageway a vehicle drives through: Św. Wincentego's 32 are the railings of a 3 m deck over water
+// (the guide takes the street's 7.5 m nominal width, the sidewalk-edge railings stand 0.47 m inside it), and the 2 + 2
+// panels of Wiadukt Dolna Wilda and Wiadukt Ryszarda Ganowicza stand on the sidewalk edge of the overpass corridor where
+// the guide's tram-strip or junction-chord roadway overhangs it.
+test('the only parapet members inside a LANE_GUIDE roadway are the justified Wincentego, Wilda and Ganowicza ones', () => {
+  const { roadClearance } = require('../js/city-config.js');
+  const inRoad = result.standing.filter((m) => m.type !== 'lamp' && roadClearance(m.x, m.z) < 0);
+  const byBridge = {};
+  for (const m of inRoad) byBridge[`${m.name}:${m.type}`] = (byBridge[`${m.name}:${m.type}`] || 0) + 1;
+  assert.deepEqual(byBridge, {
+    'Świętego Wincentego:parapet': 32,
+    'Wiadukt Dolna Wilda:panel': 2,
+    'Wiadukt Ryszarda Ganowicza:panel': 2
+  });
+  assert.ok(Math.min(...inRoad.filter((m) => m.name === 'Świętego Wincentego').map((m) => roadClearance(m.x, m.z))) > -0.5);
 });

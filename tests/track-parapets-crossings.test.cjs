@@ -179,6 +179,27 @@ test('parapetPieces cuts gaps with min 2.0 m margin for tram tracks and min 2.4 
   assert.ok(piecesRail[1][0] >= 52.4, `piece 1 starts at or after 52.4 m (got ${piecesRail[1][0]})`);
 });
 
+// docs/observations/parapet-roads-2026-11-30.md: a piece shorter than 12 m between two cuts is a sliver. Between two
+// railway cuts it goes on every structure (viaduct stubs); on an overpass (balustrade at street level over land) it
+// goes between any two cuts, a bridge over water keeps its short deck-edge pieces beside side streets.
+test('parapetPieces drops pieces under 12 m between two cuts: rail|rail everywhere, any cuts on an overpass', () => {
+  const f = {
+    L: 100,
+    dir: new Vector3(1, 0, 0),
+    side: new Vector3(0, 0, 1),
+    at: (t, s) => new Vector3(t * 100, 0, s)
+  };
+  const cross = (x) => ({ pts: [{ x, z: -10 }, { x, z: 10 }] });
+  const rails = [cross(40), cross(48)];
+  const trams = [cross(40), cross(48)];
+  const count = (opts) => bridgesMod.parapetPieces(f, 5, 10, 90, opts).length;
+  assert.equal(count({ tramTracks: [], railTracks: rails }), 2, 'rail|rail sliver dropped: first and last piece only');
+  assert.equal(count({ tramTracks: trams, railTracks: [] }), 3, 'tram|tram piece kept on a deck bridge');
+  assert.equal(count({ tramTracks: trams, railTracks: [], overpass: true }), 2, 'tram|tram sliver dropped on an overpass');
+  assert.equal(count({ tramTracks: [], railTracks: [cross(40), cross(60)], overpass: true }), 3, '15.2 m piece kept');
+  assert.equal(count({ tramTracks: [], railTracks: [cross(40), cross(60)] }), 3, '15.2 m piece kept');
+});
+
 test('tram tracks on Most Chrobrego stay inside the arch deck and clear of ribs, hangers and parapets', () => {
   const spec = bridgesMod.bridgeStructures().find((s) => s.name === 'Most Bolesława Chrobrego');
   assert.ok(spec, 'Most Bolesława Chrobrego structure exists');
