@@ -303,8 +303,8 @@ const OUTLINES = { rect: rectOutline, arch: archOutline, point: pointOutline };
 // triangular pediment (`hood: 'pediment'`) above, and stone jambs (`jambs`). Gothic windows (`mullions` n) get n
 // brick mullions instead of a stone surround.
 function win(b, M, f, u, v, w, h, opts = {}) {
-  const { shape = 'rect', trim = M.sandstone, glass = M.glassLit, sill = true, hood = false, jambs = false, mullions = 0, litShare = b.litShare ?? 0.45 } = opts;
-  panel(b, glass, f, OUTLINES[shape](w, h), u, v, 0.035, litShare);
+  const { shape = 'rect', trim = M.sandstone, glass = M.glassLit, sill = true, hood = false, jambs = false, mullions = 0, litShare = b.litShare ?? 0.45, glassOff = 0.035 } = opts;
+  panel(b, glass, f, OUTLINES[shape](w, h), u, v, glassOff, litShare);
   if (sill) band(b, trim, f, u - w / 2 - 0.15, u + w / 2 + 0.15, v - 0.16, 0.16, 0.24, SIDES | PY);
   if (hood === 'pediment') {
     band(b, trim, f, u - w / 2 - 0.25, u + w / 2 + 0.25, v + h + 0.05, 0.18, 0.28);
@@ -440,14 +440,16 @@ function helm(obj, M, profile, segs, x, y, z, material = M.copper) {
   lathe(obj, profile, segs, material, x, y, z);
   const tip = y + profile[profile.length - 1][1];
   const b = parts();
+  // The bars are 4 cm wider than the 0.12 m shaft and the z-bar sits 3 cm inside the x-bar's height, so no two faces
+  // of the cross are coplanar
   put(b, M.darkMetal, [0.12, 1.3, 0.12, x, tip - 0.1, z]);
-  put(b, M.darkMetal, [0.7, 0.1, 0.1, x, tip + 0.75, z]);
-  put(b, M.darkMetal, [0.1, 0.1, 0.7, x, tip + 0.75, z]);
+  put(b, M.darkMetal, [0.7, 0.16, 0.2, x, tip + 0.75, z]);
+  put(b, M.darkMetal, [0.2, 0.1, 0.7, x, tip + 0.78, z]);
   emit(obj, b);
 }
 // Openings (panes) round a ring at radius r: one per angle in `as`
 function ringPanes(b, material, cx, cz, r, as, v, w, h, shape = 'rect') {
-  for (const a of as) panel(b, material, rface(cx, cz, r, a), OUTLINES[shape](w, h), 0, v, 0.02);
+  for (const a of as) panel(b, material, rface(cx, cz, r, a), OUTLINES[shape](w, h), 0, v, 0.05);
 }
 // Rustication: channelled joints (thin courses 3 cm proud, top and front only) every 0.75 m from v0 to v1
 function rusticate(b, material, f, u0, u1, v0, v1) {
@@ -485,14 +487,14 @@ function buildRaczynski(group, colliders, M) {
   const bays = pairs.slice(1).map((x, i) => (x + pairs[i]) / 2);
   for (const x of bays) {
     if (Math.abs(x) < 0.1) {
-      panel(b, M.wood, pf, archOutline(2.0, 3.3), x, 0, 0.04);
+      panel(b, M.wood, pf, archOutline(2.0, 3.3), x, 0, 0.09); // 6 cm in front of the 3 cm rustication joints
       for (const s of [-1, 1]) pilaster(b, M.sandstone, pf, x + s * 1.25, 0, 3.6, 0.4, 0.13);
     } else {
-      win(b, M, pf, x, 1.2, 1.2, 2.1, { shape: 'arch', sill: false });
+      win(b, M, pf, x, 1.2, 1.2, 2.1, { shape: 'arch', sill: false, glassOff: 0.09 });
     }
   }
-  for (const f of [pe, pw]) windowGrid(b, M, f, [-5, -1, 3], [1.2], 1.1, 2.0, { shape: 'arch', sill: false });
-  windowGrid(b, M, pb, bays, [1.2], 1.1, 2.0, { shape: 'arch', sill: false });
+  for (const f of [pe, pw]) windowGrid(b, M, f, [-5, -1, 3], [1.2], 1.1, 2.0, { shape: 'arch', sill: false, glassOff: 0.09 });
+  windowGrid(b, M, pb, bays, [1.2], 1.1, 2.0, { shape: 'arch', sill: false, glassOff: 0.09 });
 
   // Upper block behind the loggia: two storeys, windows in every bay (responds behind each column pair)
   box(obj, W - 0.6, ENT - P + 1.3, LOGGIA + 7.7, wall, 0, P, (LOGGIA - 7.7) / 2);
@@ -525,19 +527,19 @@ function buildRaczynski(group, colliders, M) {
   for (let i = 0; i < pairs.length; i++) {
     const x = pairs[i];
     if (Math.abs(x) < pedi) continue;
-    put(b, trim, [1.5, 1.1, 0.9, x, COR, 7.55]);
+    put(b, trim, [1.5, 1.1, 0.9, x, COR, 7.55, 63 & ~NY]);
     if (i < pairs.length - 1 && Math.abs(bays[i]) > pedi) {
       for (const du of spread(-1.0, 1.0, 5)) put(b, trim, [0.16, 0.8, 0.16, bays[i] + du, COR + 0.14, 7.55, SIDES]);
     }
   }
   for (const s of [-1, 1]) {
     const x0 = s * pedi, x1 = s * (W / 2);
-    put(b, trim, [Math.abs(x1 - x0), 0.14, 0.7, (x0 + x1) / 2, COR, 7.55]);
-    put(b, trim, [Math.abs(x1 - x0), 0.16, 0.8, (x0 + x1) / 2, COR + 0.94, 7.55]);
+    put(b, trim, [Math.abs(x1 - x0), 0.14, 0.7, (x0 + x1) / 2, COR, 7.55, 63 & ~NY]);
+    put(b, trim, [Math.abs(x1 - x0), 0.10, 0.8, (x0 + x1) / 2, COR + 0.94, 7.55]); // top rail 6 cm under the pedestal tops
     // Solid attic parapet round the flanks and back
     put(b, trim, [0.4, 1.1, D - 0.9, s * (W / 2 - 0.2), COR, -0.45]);
   }
-  put(b, trim, [W, 1.1, 0.4, 0, COR, -7.8]);
+  put(b, trim, [W - 0.8, 1.1, 0.4, 0, COR, -7.8, 63 & ~(PX | NX)]); // butts the flank parapets' inner faces
   gableSlab(obj, [[-5.6, 0], [5.6, 0], [0, 2.5]], 1.6, trim, 0, COR, 7.26, 'z');
   panel(b, M.sandstone, face('z', 8.06, 1), [[-4.6, 0.25], [4.6, 0.25], [0, 2.0]], 0, COR, 0.03);
   // Copper-clad hipped roof, half hidden by the balustrade
@@ -1183,19 +1185,19 @@ function buildBernardyni(group, colliders, M) {
   const wall = M.plasterCream;
   const trim = M.plasterWhite;
   const ZC = -10; // the church axis
-  const TX = -34.5, TS = 6.2; // towers: centre x and side; their fronts flush with the front's plane
+  const TX = -34.5, TS = 6.2; // towers: centre x and side; their fronts on the front's plane (x -37.6)
   const TZ = [ZC - 8.5, ZC + 8.5];
   const SHAFT = 31.0;
 
   // --- Nave, presbytery and their flanks ---
   {
     const b = parts(0.20);
-    box(obj, 46.05, 19.0, 18, wall, -13.025, 0, ZC);
+    box(obj, 45.6, 19.0, 18, wall, -12.8, 0, ZC); // from the west front's back face (x -35.6), not into it
     box(obj, 27.9, 16, 15, wall, 23.95, 0, ZC);
     gableSlab(obj, [[-7.5, 0], [7.5, 0], [0, 9.4]], 0.4, wall, 37.77, 16, ZC, 'x'); // to x 37.97
     const nN = face('z', ZC - 9, -1), nS = face('z', ZC + 9, 1);
     for (const f of [nN, nS]) {
-      band(b, trim, f, -36.05, 10, 18.3, 0.7, 0.4);
+      band(b, trim, f, -35.6, 10, 18.3, 0.7, 0.4);
       const xs = f === nN ? spread(-27.0, 6.4, 6) : [3.2, 7.2];
       for (const x of xs) {
         win(b, M, f, x, f === nN ? 9.0 : 13.0, 2.2, f === nN ? 6.0 : 4.0, { trim, shape: 'arch', jambs: true });
@@ -1219,9 +1221,16 @@ function buildBernardyni(group, colliders, M) {
   // --- The west front: three tiers of pilasters, cornices and niches with the saints, the gable, the portal ---
   {
     const b = parts(0.20);
-    // Its plane stands 0.2 m behind the towers' fronts, so the saints and portal columns stay inside the outline
-    box(obj, 2.0, 19.0, 26, wall, -36.6, 0, ZC);
-    box(obj, 1.6, 7.97, 10.4, wall, -36.8, 19.03, ZC);
+    // The front's plane is x -37.6, flush with the towers' fronts. The lower tier is split into the parts between and
+    // beside the towers (z ZC +-5.4 and ZC +-11.6..13) so no wall face is coplanar with a tower's front; the towers
+    // fill x -37.6..-35.6 over their own z range
+    box(obj, 2.0, 19.0, 10.8, wall, -36.6, 0, ZC);
+    for (const s of [-1, 1]) box(obj, 2.0, 19.0, 1.4, wall, -36.6, 0, ZC + s * 12.3);
+    // upper tier 10.2 wide (z ZC +-5.1): the towers' string-course ends (z ZC +-5.1..5.4) stop at its edge, not on its front
+    box(obj, 1.6, 7.97, 10.2, wall, -36.8, 19.03, ZC);
+    // fillers close the 5 cm slit between the upper box (z ZC +-5.1) and the towers' corner pilasters (z ZC +-5.2..5.4);
+    // they overlap both, stand 3 cm behind the pilaster fronts and start 5 cm below their feet so no face is coplanar
+    for (const s of [-1, 1]) box(obj, 1.42, 6.6, 0.2, wall, -36.81, 19.4, ZC + s * 5.15);
     gableSlab(obj, scrollGable(5.3, 3.05, 30.9 - 27.0, 2, 35.1 - 27.0), 1.2, wall, -37.0, 27.0, ZC, 'x');
     const fF = face('x', -37.6, -1);
     const piers = [ZC - 12.5, ZC - 8.5 - 2.6, ZC - 8.5 + 2.6, ZC - 4.8, ZC - 2.3, ZC + 2.3, ZC + 4.8, ZC + 8.5 - 2.6, ZC + 8.5 + 2.6, ZC + 12.5];
@@ -1232,7 +1241,7 @@ function buildBernardyni(group, colliders, M) {
     panel(b, M.wood, fF, archOutline(2.6, 4.6), ZC, 0, 0.32);
     for (const s of [-1, 1]) column(b, trim, -37.85, 0, ZC + s * 1.9, 5.6, 0.3);
     band(b, trim, fF, ZC - 2.4, ZC + 2.4, 5.6, 0.5, 0.45);
-    for (const s of [-1, 1]) panel(b, trim, fF, [[0, 0], [s * 1.6, 0], [s * 0.3, 0.9]].map(([u, v]) => [u + s * 0.8, v]), ZC, 6.1, 0.3);
+    for (const s of [-1, 1]) panel(b, trim, fF, [[0, 0], [s * 1.6, 0], [s * 0.3, 0.9]].map(([u, v]) => [u + s * 0.8, v]), ZC, 6.1, 0.35);
     const niche = (z, v, h = 2.6) => {
       panel(b, trim, fF, archOutline(1.3, h), z, v, 0.05);
       statue(b, M.sandstone, -37.95, v, z, h - 0.6);
@@ -1248,7 +1257,7 @@ function buildBernardyni(group, colliders, M) {
     niche(ZC, 19.6, 3.4);
     for (const z of [ZC - 3.55, ZC + 3.55]) niche(z, 20.4);
     band(b, trim, fF, ZC - 5.3, ZC + 5.3, 26.6, 0.4, 0.35);
-    panel(b, M.glassLit, face('x', -37.6, -1), discOutline(0.8), ZC, 28.6, 0.02);
+    panel(b, M.glassLit, face('x', -37.6, -1), discOutline(0.8), ZC, 28.6, 0.06);
     put(b, M.darkMetal, [0.12, 1.3, 0.12, -37.0, 35.0, ZC]);
     emit(obj, b);
   }
@@ -1261,8 +1270,11 @@ function buildBernardyni(group, colliders, M) {
     for (const f of fs) {
       const c = f.axis === 'x' ? tz : TX;
       for (const v of [19.0, 26.0]) band(b, trim, f, c - TS / 2, c + TS / 2, v, 0.45, 0.3);
-      band(b, trim, f, c - TS / 2 - 0.3, c + TS / 2 + 0.3, SHAFT - 0.4, 0.4, 0.3);
-      for (const s of [-1, 1]) pilaster(b, trim, f, c + s * (TS / 2 - 0.4), 19.0, SHAFT - 19.4, 0.8, 0.2);
+      // the x faces' top bands run round the corners; the z faces' stop at the tower corner so the two never overlap
+      const ext = f.axis === 'x' ? 0.3 : 0;
+      band(b, trim, f, c - TS / 2 - ext, c + TS / 2 + ext, SHAFT - 0.4, 0.4, 0.3);
+      // corner pilasters 5 cm inside the bands' ends, standing on the lower band
+      for (const s of [-1, 1]) pilaster(b, trim, f, c + s * (TS / 2 - 0.45), 19.45, SHAFT - 19.85, 0.8, 0.2);
       panel(b, M.darkMetal, f, archOutline(1.5, 3.2), c, 26.8, 0.03);
       win(b, M, f, c, 20.4, 1.0, 2.2, { trim, shape: 'arch' });
     }
@@ -1451,7 +1463,7 @@ function buildNmp(group, colliders, M) {
     for (const x of [X0 + 0.5, (X0 + XE) / 2, XE]) {
       pilaster(b, M.brick, f, x, 0, EAVE, 1.2, 0.4);
       const lf = face('z', s * (HW + 0.4), s);
-      for (const v of [3.5, 8.5]) panel(b, blende, lf, pointOutline(0.7, 2.6), x, v, 0.01);
+      for (const v of [3.5, 8.5]) panel(b, blende, lf, pointOutline(0.7, 2.6), x, v, 0.06);
       const gab = [facePt(f, x - 0.6, EAVE, 0.2), facePt(f, x + 0.6, EAVE, 0.2), facePt(f, x, EAVE + 1.6, 0.2)];
       put(b, M.brick, { poly: gab, n: faceN(f) });
       put(b, M.brick, { poly: gab, n: faceN(f).map((c) => -c) }); // seen over the roof from the far side too
@@ -1461,7 +1473,7 @@ function buildNmp(group, colliders, M) {
       if (portal && s > 0) {
         // South portal of moulded glazed brick, the main entrance
         panel(b, M.clinker, f, pointOutline(3.0, 4.6), x, 0, 0.06);
-        panel(b, M.wood, f, pointOutline(2.0, 3.8), x, 0, 0.08);
+        panel(b, M.wood, f, pointOutline(2.0, 3.8), x, 0, 0.12);
       } else if (portal) {
         panel(b, M.clinker, f, pointOutline(2.6, 4.2), x, 0, 0.05); // the walled-up north portal
       }
@@ -1476,23 +1488,23 @@ function buildNmp(group, colliders, M) {
   for (const u of [0, -1.95, 1.95, -3.9, 3.9, -5.85, 5.85]) {
     let top = 0;
     for (let k = 0; k < HWS.length; k++) if (Math.abs(u) + 0.75 <= HWS[k]) top = VS[k];
-    if (top > 1.5) panel(b, blende, gf, pointOutline(1.2, top - 1.0), u, EAVE + 0.4, 0.01);
+    if (top > 1.5) panel(b, blende, gf, pointOutline(1.2, top - 1.0), u, EAVE + 0.4, 0.06);
   }
   for (let k = 0; k < HWS.length; k++) {
     for (const s of [-1, 1]) {
       const z = s * (HWS[k] - 0.3);
       // The crown's pair stays under the turret's tip
       const sh = k === HWS.length - 1 ? 0.5 : 1.2;
-      put(b, M.brick, [0.5, sh, 0.5, X0, EAVE + VS[k], z]);
+      put(b, M.brick, [0.5, sh, 0.5, X0, EAVE + VS[k], z, 63 & ~NY]); // the base sits on the gable step
       put(b, M.brick, { ring: [0.38, 0, k === HWS.length - 1 ? 0.6 : 0.8, 4, X0, EAVE + VS[k] + sh, z], a0: Math.PI / 4 });
     }
   }
-  put(b, M.brick, [0.9, 0.8, 0.9, X0, EAVE + VS[5], 0]);
+  put(b, M.brick, [0.9, 0.8, 0.9, X0, EAVE + VS[5], 0, 63 & ~NY]);
   put(b, M.copper, { ring: [0.62, 0, NMP.top - EAVE - VS[5] - 0.8, 4, X0, EAVE + VS[5] + 0.8, 0], a0: Math.PI / 4 });
   // West wall below the gable: the tall west window and the gallery's small windows
   const ww = face('x', X0, -1);
   win(b, M, ww, 0, 4.0, 3.0, 9.0, { shape: 'point', trim: M.clinker, mullions: 2 });
-  for (const z of [-5, 5]) panel(b, blende, ww, pointOutline(1.2, 6.0), z, 6.0, 0.02);
+  for (const z of [-5, 5]) panel(b, blende, ww, pointOutline(1.2, 6.0), z, 6.0, 0.06);
   emit(obj, b);
 
   group.add(obj);
@@ -1722,7 +1734,7 @@ function buildZbawiciel(group, colliders, M) {
   for (const s of [-1, 1]) {
     const fx = face('x', s > 0 ? X1 : X0, s);
     band(b, M.clinker, fx, Z0, Z1, 0, 1.4, 0.22);
-    band(b, M.clinker, fx, Z0, Z1, EAVE - 0.45, 0.45, 0.28);
+    band(b, M.clinker, fx, Z0, Z1, EAVE - 0.5, 0.45, 0.28); // top 5 cm under the buttress tops
     for (const z of bz) {
       const mid = z > -10 && z < 11;
       const d1 = mid ? 1.15 : 0.95;
@@ -1733,12 +1745,13 @@ function buildZbawiciel(group, colliders, M) {
       put(b, M.clinker, fbox(fx, z, 1.04, EAVE - 0.2, 0.24, d2 / 2, d2 + 0.06));
       // Brick pinnacle finial rising above the eaves on each buttress
       const px = (s > 0 ? X1 : X0) + s * (d2 * 0.45);
-      put(b, M.brick, [0.65, 1.8, 0.65, px, EAVE, z]);
+      put(b, M.brick, [0.65, 1.8, 0.65, px, EAVE, z, 63 & ~NY]);
       put(b, M.clinker, { ring: [0.46, 0.05, 1.1, 4, px, EAVE + 1.8, z], a0: Math.PI / 4 });
     }
     for (const z of wz) {
-      win(b, M, fx, z, 4.2, 2.4, 10.6, { shape: 'point', trim: M.sandstone, mullions: 1 });
-      panel(b, M.clinker, fx, pointOutline(2.7, 10.9), z, 4.1, 0.015);
+      // The clinker backing stands 4 cm and the pane 9 cm off the brick wall (never within 2 cm of each other)
+      win(b, M, fx, z, 4.2, 2.4, 10.6, { shape: 'point', trim: M.sandstone, mullions: 1, glassOff: 0.09 });
+      panel(b, M.clinker, fx, pointOutline(2.7, 10.9), z, 4.1, 0.04);
       win(b, M, fx, z, 1.65, 1.1, 1.85, { shape: 'point', trim: M.clinker, sill: false });
     }
   }
@@ -1752,16 +1765,16 @@ function buildZbawiciel(group, colliders, M) {
     const gf = face('z', Z1 + 0.25, 1);
     band(b, M.clinker, gf, gx0, gx1, EAVE - 0.3, 0.35, 0.18);
     for (const du of [-gw * 0.24, gw * 0.24]) {
-      panel(b, M.clinker, gf, pointOutline(1.25, 3.6), gc + du, EAVE + 0.4, 0.02);
-      panel(b, M.brick, gf, pointOutline(0.95, 3.2), gc + du, EAVE + 0.5, 0.035);
+      panel(b, M.clinker, gf, pointOutline(1.25, 3.6), gc + du, EAVE + 0.4, 0.05);
+      panel(b, M.brick, gf, pointOutline(0.95, 3.2), gc + du, EAVE + 0.5, 0.10);
     }
-    panel(b, M.clinker, gf, discOutline(1.25, 12), gc, EAVE + 4.3, 0.02);
-    panel(b, M.glassLit, gf, discOutline(0.95, 12), gc, EAVE + 4.6, 0.035);
+    panel(b, M.clinker, gf, discOutline(1.25, 12), gc, EAVE + 4.3, 0.05);
+    panel(b, M.glassLit, gf, discOutline(0.95, 12), gc, EAVE + 4.6, 0.10);
     put(b, M.darkMetal, [0.1, 1.0, 0.1, gc, 26.6, Z1 - 0.2]);
-    put(b, M.darkMetal, [0.6, 0.1, 0.1, gc, 27.25, Z1 - 0.2]);
+    put(b, M.darkMetal, [0.6, 0.1, 0.16, gc, 27.25, Z1 - 0.2]); // bar 3 cm proud of the shaft each side
     // Outer corner pinnacle
     const ox = gx0 < 0 ? X0 + 0.4 : X1 - 0.4;
-    put(b, M.brick, [0.95, 6.2, 0.95, ox, EAVE, Z1 - 0.2]);
+    put(b, M.brick, [0.95, 6.2, 0.95, ox, EAVE, Z1 - 0.2, 63 & ~NY]);
     put(b, M.clinker, { ring: [0.68, 0.06, 1.5, 4, ox, EAVE + 6.2, Z1 - 0.2], a0: Math.PI / 4 });
   }
 
@@ -1786,18 +1799,19 @@ function buildZbawiciel(group, colliders, M) {
 
   // East end (-z): central high gable (31.5 m) and flanking aisle gables (24.5 m), polygonal apse and low sacristies
   {
-    gableSlab(obj, [[-5.6, 0], [5.6, 0], [0, 31.5 - EAVE]], 0.9, M.brick, XC, EAVE, Z0 + 0.2, 'z');
+    // 5 cm under the side slabs' bottoms (y = EAVE) so their overhang past the nave's east face has no coplanar underside
+    gableSlab(obj, [[-5.6, 0], [5.6, 0], [0, 31.5 - EAVE + 0.05]], 0.9, M.brick, XC, EAVE - 0.05, Z0 + 0.2, 'z');
     const feG = face('z', Z0 - 0.25, -1);
-    panel(b, M.clinker, feG, discOutline(1.4, 12), XC, EAVE + 5.8, 0.02);
-    panel(b, M.glassLit, feG, discOutline(1.05, 12), XC, EAVE + 6.15, 0.035);
+    panel(b, M.clinker, feG, discOutline(1.4, 12), XC, EAVE + 5.8, 0.05);
+    panel(b, M.glassLit, feG, discOutline(1.05, 12), XC, EAVE + 6.15, 0.10);
     put(b, M.darkMetal, [0.1, 1.1, 0.1, XC, 31.5, Z0 + 0.2]);
-    put(b, M.darkMetal, [0.65, 0.1, 0.1, XC, 32.2, Z0 + 0.2]);
+    put(b, M.darkMetal, [0.65, 0.1, 0.16, XC, 32.2, Z0 + 0.2]);
     for (const [gx0, gx1] of [[X0, -4.5], [4.7, X1]]) {
       const gc = (gx0 + gx1) / 2;
       const gw = gx1 - gx0;
       gableSlab(obj, [[-gw / 2, 0], [gw / 2, 0], [0, 24.5 - EAVE]], 0.75, M.brick, gc, EAVE, Z0 + 0.2, 'z');
-      panel(b, M.clinker, feG, discOutline(1.05, 10), gc, EAVE + 3.2, 0.02);
-      panel(b, M.glassLit, feG, discOutline(0.75, 10), gc, EAVE + 3.5, 0.035);
+      panel(b, M.clinker, feG, discOutline(1.05, 10), gc, EAVE + 3.2, 0.05);
+      panel(b, M.glassLit, feG, discOutline(0.75, 10), gc, EAVE + 3.5, 0.10);
     }
     // Polygonal east apse (eaves 14.5 m, copper roof to 21.8 m, 5 lancet windows, end buttresses reaching -21.85)
     put(b, M.brick, { ring: [AR, AR, AH, 8, AX, 0, AZ], a0: Math.PI / 8, cap: true });
@@ -1817,8 +1831,8 @@ function buildZbawiciel(group, colliders, M) {
       box(obj, 5.8, 6.2, 6.4, M.brick, sx, 0, sz);
       pitchedRoof(obj, 6.1, 6.7, 2.2, M.copper, sx, 6.2, sz, { hip: 0.6 });
       const fs = face('x', sx + s * 2.9, s);
-      band(b, M.clinker, fs, sz - 3.2, sz + 3.2, 0, 1.1, 0.18);
-      for (const dz of [-1.4, 1.4]) win(b, M, fs, sz + dz, 2.0, 1.0, 2.8, { shape: 'point', trim: M.clinker });
+      band(b, M.clinker, fs, sz - 3.2, sz + 2.85, 0, 1.1, 0.18); // stops at the nave buttress, whose face stands 2 cm further out
+      for (const dz of [-1.4, 1.45]) win(b, M, fs, sz + dz, 2.0, 1.0, 2.8, { shape: 'point', trim: M.clinker }); // sills clear of the corner buttress faces
       // Corner buttresses matching OSM outer span ±11.15
       put(b, M.brick, [0.9, 5.6, 0.9, s * 10.7, 0, -17.2]);
       put(b, M.brick, [0.9, 5.6, 0.9, s * 10.7, 0, -14.8]);
@@ -1835,10 +1849,12 @@ function buildZbawiciel(group, colliders, M) {
     for (const f of [fT, fTL, fTR]) {
       const c = f.axis === 'z' ? TX : TZ;
       const span = f.axis === 'z' ? TW : TD;
+      // Only the front courses wrap the corners; the flank courses stop at the front plane, so no two overlap
+      const k = f === fT ? 1 : 0;
       band(b, M.clinker, f, c - span / 2, c + span / 2, 0, 1.6, 0.24);
-      band(b, M.clinker, f, c - span / 2 - 0.15, c + span / 2 + 0.15, 13.6, 0.35, 0.25);
-      band(b, M.clinker, f, c - span / 2 - 0.2, c + span / 2 + 0.2, 27.6, 0.4, 0.28);
-      band(b, M.clinker, f, c - span / 2 - 0.3, c + span / 2 + 0.3, SH - 0.65, 0.65, 0.36);
+      band(b, M.clinker, f, c - span / 2 - 0.15 * k, c + span / 2 + 0.15 * k, 13.6, 0.35, 0.25);
+      band(b, M.clinker, f, c - span / 2 - 0.2 * k, c + span / 2 + 0.2 * k, 27.6, 0.4, 0.28);
+      band(b, M.clinker, f, c - span / 2 - 0.3 * k, c + span / 2 + 0.3 * k, SH - 0.7, 0.65, 0.36); // top 5 cm under the buttress tops
     }
     // Heavy stepped corner buttresses on all four tower corners (front pair reaching z = 21.85), crowned by pinnacles
     for (const dx of [-1, 1]) {
@@ -1865,10 +1881,10 @@ function buildZbawiciel(group, colliders, M) {
     panel(b, M.clinker, fT, discOutline(1.9, 14), TX, 9.4, 0.05);
     panel(b, M.glassLit, fT, discOutline(1.5, 14), TX, 9.8, 0.075);
     put(b, M.sandstone, fbox(fT, TX, 0.16, 9.8, 3.0, 0.09, 0.12));
-    put(b, M.sandstone, fbox(fT, TX, 3.0, 11.22, 0.16, 0.09, 0.12));
+    put(b, M.sandstone, fbox(fT, TX, 3.0, 11.22, 0.16, 0.12, 0.18)); // 6 cm proud of the vertical bar
     // Tall central pointed lancet window on front (+z) and side lancets on -x/+x
-    win(b, M, fT, TX, 14.6, 2.6, 11.8, { shape: 'point', trim: M.sandstone, mullions: 2 });
-    panel(b, M.clinker, fT, pointOutline(2.95, 12.15), TX, 14.5, 0.015);
+    win(b, M, fT, TX, 14.6, 2.6, 11.8, { shape: 'point', trim: M.sandstone, mullions: 2, glassOff: 0.09 });
+    panel(b, M.clinker, fT, pointOutline(2.95, 12.15), TX, 14.5, 0.04);
     for (const f of [fTL, fTR]) {
       win(b, M, f, TZ, 17.0, 1.7, 9.2, { shape: 'point', trim: M.sandstone, mullions: 1 });
     }
@@ -1877,7 +1893,7 @@ function buildZbawiciel(group, colliders, M) {
       const c = f.axis === 'z' ? TX : TZ;
       panel(b, M.darkMetal, f, discOutline(1.05, 12), c, 29.75, 0.05);
       put(b, M.plasterWhite, fbox(f, c, 0.1, 30.8, 0.78, 0.075, 0.06));
-      put(b, M.plasterWhite, fbox(f, c + 0.28, 0.62, 30.76, 0.1, 0.075, 0.06));
+      put(b, M.plasterWhite, fbox(f, c + 0.33, 0.62, 30.76, 0.1, 0.105, 0.1)); // 5 cm proud of the other hand
     }
     // Octagonal brick belfry (34.0..43.2 m) with 8 pointed louver openings and 8 steep triangular gablets
     const BR = 2.65, BH = 9.2;
@@ -1898,7 +1914,7 @@ function buildZbawiciel(group, colliders, M) {
     }
     // Iron spire cross (60.0..62.6 m, documented 2.6 m height)
     put(b, M.darkMetal, [0.14, 2.6, 0.14, TX, 60.0, TZ]);
-    put(b, M.darkMetal, [1.3, 0.14, 0.14, TX, 61.75, TZ]);
+    put(b, M.darkMetal, [1.3, 0.14, 0.2, TX, 61.75, TZ]);
   }
   emit(obj, b);
 
@@ -2367,7 +2383,7 @@ function buildNowaSynagoga(group, colliders, M) {
     n: [0, 0.67, 0.74]
   });
   // Closed west gable wall triangle & eaves soffits
-  put(b, M.plasterCream, { poly: [[X_WF, W_ROOF_Y, Z_WHN], [X_WF, W_ROOF_Y, Z_WHS], [X_WF, H_W_RIDGE, 0]], n: [-1, 0, 0] });
+  put(b, M.plasterCream, { poly: [[X_WF, W_ROOF_Y + 0.15, Z_WHN], [X_WF, W_ROOF_Y + 0.15, Z_WHS], [X_WF, H_W_RIDGE, 0]], n: [-1, 0, 0] }); // from the wall box's top
   put(b, M.stoneGrey, [X_CW - X_WF + 0.6, 0.2, 0.25, (X_WF + X_CW + 0.2) / 2, W_ROOF_Y - 0.2, Z_WHN - 0.08]);
   put(b, M.stoneGrey, [X_CW - X_WF + 0.6, 0.2, 0.25, (X_WF + X_CW + 0.2) / 2, W_ROOF_Y - 0.2, Z_WHS + 0.08]);
   // West gable 4-bay tall vertical glass-block window & small upper vent slot
@@ -2379,14 +2395,14 @@ function buildNowaSynagoga(group, colliders, M) {
     put(b, M.darkMetal, fbox(fW, 0, 0.55, 19.0, 1.1, 0.06, 0.12));
   }
   // Low west entrance vestibule (white plaster, granite plinth, recessed portal + steps, 2 portholes, zinc canopy)
-  box(obj, 2.5, 4.1, Z_WHS - Z_WHN, M.plasterWhite, X_PORCH + 1.25, 0, 0);
+  box(obj, X_WF - X_PORCH, 4.1, Z_WHS - Z_WHN, M.plasterWhite, (X_PORCH + X_WF) / 2, 0, 0); // ends on the hall's west wall
   {
     const fP = face('x', X_PORCH, -1);
     band(b, M.granite, fP, Z_WHN, Z_WHS, 0, 0.65, 0.10);
     // Recessed central main entrance portal + double doors + transom + granite steps
     put(b, M.darkMetal, fbox(fP, 0, 3.8, 0.45, 2.95, 0.06, 0.12));
-    put(b, M.wood, fbox(fP, -0.78, 1.35, 0.45, 2.35, 0.09, 0.08));
-    put(b, M.wood, fbox(fP, 0.78, 1.35, 0.45, 2.35, 0.09, 0.08));
+    put(b, M.wood, fbox(fP, -0.78, 1.35, 0.45, 2.35, 0.15, 0.08)); // leaves 7 cm in front of the dark frame
+    put(b, M.wood, fbox(fP, 0.78, 1.35, 0.45, 2.35, 0.15, 0.08));
     win(b, M, fP, 0, 2.85, 3.2, 0.5, { trim: M.darkMetal, frame: 0.08 });
     // 3 granite entrance steps
     put(b, M.granite, [0.75, 0.15, 4.4, X_PORCH - 0.375, 0, 0]);
@@ -2413,7 +2429,8 @@ function buildNowaSynagoga(group, colliders, M) {
   for (const [z0, z1, sgn] of [[Z_NW, Z_WHN, -1], [Z_WHS, Z_SW, 1]]) {
     const zOut = sgn < 0 ? z0 : z1;
     const zIn = sgn < 0 ? z1 : z0;
-    box(obj, X_AISLE_E - X_WF, H_PAV_EAVE + 0.15, z1 - z0, M.plasterCream, (X_WF + X_AISLE_E) / 2, 0, (z0 + z1) / 2);
+    // The box ends 5 cm inside both gable triangles' planes (X_WF and X_AISLE_E), which they overlap for 25 cm of height
+    box(obj, X_AISLE_E - X_WF - 0.1, H_PAV_EAVE + 0.15, z1 - z0, M.plasterCream, (X_WF + X_AISLE_E) / 2, 0, (z0 + z1) / 2);
     // Lean-to clay-tile roof from outer eave (7.7 m) up to west hall wall (13.2 m), extending to X_AISLE_E
     put(b, M.tileRed, {
       poly: sgn < 0
@@ -2453,7 +2470,7 @@ function buildNowaSynagoga(group, colliders, M) {
     const pw = z1 - z0;
     const xEnd = z0 < 0 ? X_PAV : -25.22;
     const pRoofY = H_PAV_EAVE - 0.15;
-    box(obj, X_WF - xEnd + 0.3, pRoofY + 0.11, pw, M.plasterWhite, (xEnd + X_WF + 0.3) / 2, 0, zc);
+    box(obj, X_WF - xEnd + 0.05, pRoofY + 0.11, pw, M.plasterWhite, (xEnd + X_WF + 0.05) / 2, 0, zc); // butts the aisle's west wall
     put(b, M.tileRed, {
       poly: [[xEnd - 0.12, pRoofY, z0 - 0.18], [X_WF + 0.3, pRoofY, z0 - 0.18],
         [X_WF + 0.3, H_PAV_RIDGE, zc], [xEnd - 0.12, H_PAV_RIDGE, zc]],
@@ -2465,7 +2482,7 @@ function buildNowaSynagoga(group, colliders, M) {
       n: [0, 0.74, 0.67]
     });
     // Closed west gable triangle on pavilion
-    put(b, M.plasterWhite, { poly: [[xEnd, pRoofY, z0], [xEnd, pRoofY, z1], [xEnd, H_PAV_RIDGE, zc]], n: [-1, 0, 0] });
+    put(b, M.plasterWhite, { poly: [[xEnd, pRoofY + 0.11, z0], [xEnd, pRoofY + 0.11, z1], [xEnd, H_PAV_RIDGE, zc]], n: [-1, 0, 0] });
     // Granite plinth & single tall vertical glass-block window on west gable
     const fPav = face('x', xEnd, -1);
     band(b, M.granite, fPav, z0, z1, 0, 0.85, 0.10);
@@ -2502,8 +2519,8 @@ function buildNowaSynagoga(group, colliders, M) {
     // Closed gable triangle & eaves soffits
     put(b, M.plasterCream, {
       poly: sgn < 0
-        ? [[u1, TR_ROOF_Y, zOut], [u0, TR_ROOF_Y, zOut], [uc, H_TR_RIDGE, zOut]]
-        : [[u0, TR_ROOF_Y, zOut], [u1, TR_ROOF_Y, zOut], [uc, H_TR_RIDGE, zOut]],
+        ? [[u1, TR_ROOF_Y + 0.12, zOut], [u0, TR_ROOF_Y + 0.12, zOut], [uc, H_TR_RIDGE, zOut]]
+        : [[u0, TR_ROOF_Y + 0.12, zOut], [u1, TR_ROOF_Y + 0.12, zOut], [uc, H_TR_RIDGE, zOut]],
       n: [0, 0, sgn]
     });
     put(b, M.stoneGrey, [0.25, 0.2, zLen + 0.5, u0 - 0.08, TR_ROOF_Y - 0.2, zMid - sgn * 0.15]);
@@ -2545,18 +2562,18 @@ function buildNowaSynagoga(group, colliders, M) {
     n: [0, 0.79, 0.61]
   });
   // Closed east gable wall triangle & eaves soffits
-  put(b, M.plasterCream, { poly: [[X_EF, E_ROOF_Y, Z_SE], [X_EF, E_ROOF_Y, Z_NE], [X_EF, H_E_RIDGE, E_ZC]], n: [1, 0, 0] });
+  put(b, M.plasterCream, { poly: [[X_EF, E_ROOF_Y + 0.12, Z_SE], [X_EF, E_ROOF_Y + 0.12, Z_NE], [X_EF, H_E_RIDGE, E_ZC]], n: [1, 0, 0] });
   put(b, M.stoneGrey, [EW + 0.5, 0.2, 0.28, (X_CE + X_EF - 0.2) / 2, E_ROOF_Y - 0.2, Z_NE - 0.10]);
   put(b, M.stoneGrey, [EW + 0.5, 0.2, 0.28, (X_CE + X_EF - 0.2) / 2, E_ROOF_Y - 0.2, Z_SE + 0.10]);
   // East gable 4-bay tall window, upper vent & small dark-metal siren platform at apex
   {
     const fE = face('x', X_EF, 1);
-    band(b, M.granite, fE, Z_NE, Z_SE, 0, 1.0, 0.10);
+    band(b, M.granite, fE, -7.08, 7.02, 0, 1.0, 0.10); // between the corner projections, which carry their own plinths
     for (const wz of [-3.0, -1.0, 1.0, 3.0]) {
       win(b, M, fE, wz, 5.2, 1.25, 6.8, { trim: M.stoneGrey, frame: 0.14 });
     }
     put(b, M.darkMetal, fbox(fE, 0, 0.55, 20.4, 1.2, 0.06, 0.12));
-    put(b, M.darkMetal, [0.9, 0.9, 0.9, X_EF - 0.45, H_E_RIDGE - 0.1, E_ZC]);
+    put(b, M.darkMetal, [0.9, 0.9, 0.9, X_EF - 0.4, H_E_RIDGE - 0.1, E_ZC]); // east face 5 cm proud of the gable
   }
   // North & south flanks of east arm: plinth + 3 rows of rectangular windows
   for (const [zFace, sgn] of [[Z_NE, -1], [Z_SE, 1]]) {
@@ -2573,7 +2590,7 @@ function buildNowaSynagoga(group, colliders, M) {
     const zc = (z0 + z1) / 2;
     const zd = z1 - z0;
     const xEnd = z0 < 0 ? 25.20 : X_EEND;
-    box(obj, xEnd - X_EF + 0.2, H_E_EAVE, zd, M.plasterCream, (X_EF + xEnd - 0.2) / 2, 0, zc);
+    box(obj, xEnd - X_EF, H_E_EAVE, zd, M.plasterCream, (X_EF + xEnd) / 2, 0, zc);
     put(b, M.granite, [xEnd - X_EF + 0.1, 1.0, zd + 0.08, (X_EF + xEnd) / 2, 0, zc, SIDES]);
     put(b, M.tileRed, {
       poly: [[X_EF - 0.1, H_E_EAVE + 0.4, z0], [xEnd + 0.12, H_E_EAVE - 0.05, z0],

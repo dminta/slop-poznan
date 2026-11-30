@@ -3662,60 +3662,8 @@ test('Kościół Wszystkich Świętych (Grobla): 36.0 m LiDAR summit, hipped sla
   // No doubled coplanar faces, either same-facing (two tops on one patch) or back-to-back (opposite normals): a real
   // polygon intersection area > 1e-3 m² would z-fight. Bounding-box overlap alone would flag the two halves of one
   // quad, so clip the projected triangles.
-  const planeInfo = localTris.map((t) => {
-    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
-    const l = n.length();
-    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
-  }).filter(Boolean);
-  const polyArea = (p) => {
-    let a = 0;
-    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
-    return a / 2;
-  };
-  const clipArea = (pa, pb) => {
-    if (polyArea(pa) < 0) pa.reverse();
-    if (polyArea(pb) < 0) pb.reverse();
-    let out = pa;
-    for (let i = 0; i < pb.length && out.length; i++) {
-      const a = pb[i], b = pb[(i + 1) % pb.length];
-      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
-      const inp = out;
-      out = [];
-      for (let j = 0; j < inp.length; j++) {
-        const p = inp[j], q = inp[(j + 1) % inp.length];
-        if (inside(p)) out.push(p);
-        if (inside(p) !== inside(q)) {
-          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
-          if (Math.abs(den) < 1e-12) continue;
-          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
-          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-        }
-      }
-    }
-    return Math.abs(polyArea(out));
-  };
-  let doubledFaces = 0;
-  for (let i = 0; i < planeInfo.length; i++) {
-    const A = planeInfo[i];
-    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const u = up.clone().cross(A.n).normalize();
-    const v = A.n.clone().cross(u).normalize();
-    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
-    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
-    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
-    for (let j = i + 1; j < planeInfo.length; j++) {
-      const B = planeInfo[j];
-      if (Math.abs(A.n.dot(B.n)) < 0.999) continue;
-      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > 0.01) continue;
-      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
-      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
-      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
-      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
-          Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
-      if (clipArea(pA, pB) > 1e-3) doubledFaces++;
-    }
-  }
-  assert.equal(doubledFaces, 0, 'no same-facing or back-to-back doubled coplanar faces in Kościół Wszystkich Świętych');
+  const doubled = doubledPairs(localTris, { maxGap: 0.01, minDot: 0.999, sameFacing: false });
+  assert.equal(doubled.length, 0, 'no same-facing or back-to-back doubled coplanar faces in Kościół Wszystkich Świętych');
 
   // OSM tree wall clearance: the six surveyed trees within 50 m stand north of the church and stay clear
   const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
@@ -4025,60 +3973,8 @@ test('Kościół Matki Boskiej Bolesnej (Łazarz): 48.8 m native-lattice LiDAR s
   }
 
   // No doubled coplanar faces, same-facing or back-to-back (a real intersection > 1e-3 m² would z-fight).
-  const planeInfo = localTris.map((t) => {
-    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
-    const l = n.length();
-    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
-  }).filter(Boolean);
-  const polyArea = (p) => {
-    let a = 0;
-    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
-    return a / 2;
-  };
-  const clipArea = (pa, pb) => {
-    if (polyArea(pa) < 0) pa.reverse();
-    if (polyArea(pb) < 0) pb.reverse();
-    let out = pa;
-    for (let i = 0; i < pb.length && out.length; i++) {
-      const a = pb[i], b = pb[(i + 1) % pb.length];
-      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
-      const inp = out;
-      out = [];
-      for (let j = 0; j < inp.length; j++) {
-        const p = inp[j], q = inp[(j + 1) % inp.length];
-        if (inside(p)) out.push(p);
-        if (inside(p) !== inside(q)) {
-          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
-          if (Math.abs(den) < 1e-12) continue;
-          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
-          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-        }
-      }
-    }
-    return Math.abs(polyArea(out));
-  };
-  let doubledFaces = 0;
-  for (let i = 0; i < planeInfo.length; i++) {
-    const A = planeInfo[i];
-    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const u = up.clone().cross(A.n).normalize();
-    const v = A.n.clone().cross(u).normalize();
-    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
-    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
-    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
-    for (let j = i + 1; j < planeInfo.length; j++) {
-      const B = planeInfo[j];
-      if (Math.abs(A.n.dot(B.n)) < 0.999) continue;
-      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > 0.01) continue;
-      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
-      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
-      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
-      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
-          Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
-      if (clipArea(pA, pB) > 1e-3) doubledFaces++;
-    }
-  }
-  assert.equal(doubledFaces, 0, 'no same-facing or back-to-back doubled coplanar faces in Kościół Matki Boskiej Bolesnej');
+  const doubled = doubledPairs(localTris, { maxGap: 0.01, minDot: 0.999, sameFacing: false });
+  assert.equal(doubled.length, 0, 'no same-facing or back-to-back doubled coplanar faces in Kościół Matki Boskiej Bolesnej');
 
   // OSM tree wall clearance: the 18 surveyed trees within 50 m of the site stay clear of the church.
   const { isClearOfWalls } = cityConfig.createTreeWallChecker(siteColls, cityConfig.SPECIES_CROWN_R);
@@ -4128,10 +4024,12 @@ test('Kościół Matki Boskiej Bolesnej (Łazarz): 48.8 m native-lattice LiDAR s
 });
 
 // -------------------------------------------------------------------------------------------------------------------
-// Coplanar / near-coplanar face helpers for the facade flicker tests. The Kościół Wszystkich Świętych check above is
-// kept verbatim; these two helpers reuse its plane projection and Sutherland-Hodgman triangle clipping.
+// Coplanar / near-coplanar face helpers for the doubled-face tests: plane projection plus Sutherland-Hodgman triangle
+// clipping. `sameFacing: false` also reports back-to-back pairs (opposite normals); `minDot` is the |n·n'| cut-off
+// (the church tests use 0.999 and a 1 cm gap, the facade tests 0.9994 and 2 cm); `ignoreGround` skips down-facing
+// faces lying on y = 0.
 // -------------------------------------------------------------------------------------------------------------------
-function doubledPairs(tris, { maxGap = 0.02, minArea = 1e-3, sameFacing = true } = {}) {
+function doubledPairs(tris, { maxGap = 0.02, minArea = 1e-3, sameFacing = true, minDot = 0.9994, ignoreGround = false } = {}) {
   const planeInfo = tris.map((t) => {
     const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
     const l = n.length();
@@ -4176,16 +4074,18 @@ function doubledPairs(tris, { maxGap = 0.02, minArea = 1e-3, sameFacing = true }
     for (let j = i + 1; j < planeInfo.length; j++) {
       const B = planeInfo[j];
       const dot = A.n.dot(B.n);
-      if (sameFacing ? dot < 0.9994 : Math.abs(dot) < 0.9994) continue;
+      if (sameFacing ? dot < minDot : Math.abs(dot) < minDot) continue;
       if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > maxGap) continue;
       const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
       const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
       const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
       if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
           Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
+      // Down-facing contacts on the ground plane (y = 0 in the landmark's frame) are underground: no camera sees them.
+      if (ignoreGround && A.n.y < -0.99 && Math.abs(A.t.a.y) < 1e-3) continue;
       const area = clip2(pA, pB);
       if (area > minArea) {
-        pairs.push({ area, n: A.n, c: A.t.a.clone().add(A.t.b).add(A.t.c).multiplyScalar(1 / 3) });
+        pairs.push({ area, n: A.n, c: A.t.a.clone().add(A.t.b).add(A.t.c).multiplyScalar(1 / 3), dot });
       }
     }
   }
@@ -4217,18 +4117,51 @@ function boxTriangles(lm, world) {
   return out;
 }
 
-// Kit meshes used by the heritage builders: boxes and vertical profileSlab extrusions (fan caps for the convex
-// tympanum/pediment/niche outlines; the non-convex volutes are not on these probe rays). Cylinders and lathes cover
+// Ear-clipping triangulation of a simple polygon given as [x, y] points (either winding); returns index triples in
+// counter-clockwise order.
+function earClip(pts) {
+  const n = pts.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1]; }
+  const idx = [...Array(n).keys()];
+  if (area < 0) idx.reverse();
+  const cross = (a, b, c) => (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]);
+  const inside = (a, b, c, p) => cross(a, b, p) >= -1e-12 && cross(b, c, p) >= -1e-12 && cross(c, a, p) >= -1e-12;
+  const out = [];
+  let guard = n * n;
+  while (idx.length > 3 && guard-- > 0) {
+    let clipped = false;
+    for (let k = 0; k < idx.length; k++) {
+      const a = idx[(k + idx.length - 1) % idx.length], b = idx[k], c = idx[(k + 1) % idx.length];
+      if (cross(a, b, c) <= 1e-12) continue;
+      if (idx.some((p) => p !== a && p !== b && p !== c && inside(a, b, c, p))) continue;
+      out.push([a, b, c]);
+      idx.splice(k, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) break;
+  }
+  if (idx.length === 3) out.push([idx[0], idx[1], idx[2]]);
+  return out;
+}
+
+// Kit meshes used by the heritage builders: boxes and vertical profileSlab extrusions (caps ear-clipped, so exact
+// for the non-convex outlines too). Cylinders and lathes cover
 // the columns/statues with a side surface only.
 function kitTriangles(lm, world) {
   const out = [];
   const invRoot = lm.matrixWorld.clone().invert();
-  const addTri = (p, m) => out.push({ a: p[0].clone().applyMatrix4(m), b: p[1].clone().applyMatrix4(m), c: p[2].clone().applyMatrix4(m), mat: null });
+  let mat = null;
+  let src = null;
+  const addTri = (p, m) => out.push({ a: p[0].clone().applyMatrix4(m), b: p[1].clone().applyMatrix4(m), c: p[2].clone().applyMatrix4(m), mat, src });
   const quad = (m, a, b, c, d) => { addTri([a, b, c], m); addTri([a, c, d], m); };
   lm.traverse((n) => {
     if (!n.isMesh) return;
     const m = world ? n.matrixWorld : new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
     const g = n.geometry;
+    mat = n.material;
+    src = n;
     if (g?.type === 'BoxGeometry') {
       const { width: w, height: h, depth: d } = g.parameters;
       const x = w / 2, y = h / 2, z = d / 2;
@@ -4250,16 +4183,43 @@ function kitTriangles(lm, world) {
         if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9) pts.push(p);
       }
       if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-9) pts.pop();
-      for (let i = 1; i < pts.length - 1; i++) {
-        // front cap at z = -depth/2 faces -z; back cap faces +z
-        addTri([new THREE.Vector3(pts[0][0], pts[0][1], -depth / 2), new THREE.Vector3(pts[i + 1][0], pts[i + 1][1], -depth / 2), new THREE.Vector3(pts[i][0], pts[i][1], -depth / 2)], m);
-        addTri([new THREE.Vector3(pts[0][0], pts[0][1], depth / 2), new THREE.Vector3(pts[i][0], pts[i][1], depth / 2), new THREE.Vector3(pts[i + 1][0], pts[i + 1][1], depth / 2)], m);
+      // three.js extrudes every outline counter-clockwise, whatever order it was authored in
+      let outlineArea = 0;
+      for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length]; outlineArea += pts[i][0] * q[1] - q[0] * pts[i][1]; }
+      if (outlineArea < 0) pts.reverse();
+      // front cap at z = -depth/2 faces -z; back cap faces +z. Ear clipping keeps non-convex outlines (volutes,
+      // arches with returns) exact; a convex outline is the same fan as before.
+      for (const [i0, i1, i2] of earClip(pts)) {
+        addTri([new THREE.Vector3(pts[i0][0], pts[i0][1], -depth / 2), new THREE.Vector3(pts[i2][0], pts[i2][1], -depth / 2), new THREE.Vector3(pts[i1][0], pts[i1][1], -depth / 2)], m);
+        addTri([new THREE.Vector3(pts[i0][0], pts[i0][1], depth / 2), new THREE.Vector3(pts[i1][0], pts[i1][1], depth / 2), new THREE.Vector3(pts[i2][0], pts[i2][1], depth / 2)], m);
       }
       for (let i = 0; i < pts.length; i++) {
         const j = (i + 1) % pts.length;
         quad(m, new THREE.Vector3(pts[i][0], pts[i][1], -depth / 2), new THREE.Vector3(pts[j][0], pts[j][1], -depth / 2),
           new THREE.Vector3(pts[j][0], pts[j][1], depth / 2), new THREE.Vector3(pts[i][0], pts[i][1], depth / 2));
       }
+    }
+  });
+  return out;
+}
+
+// Every rasterised triangle of a landmark: kit boxes and profileSlab extrusions from their parameters (the vm test
+// stub has no vertex data for them) plus the partsGeometry / pitched-roof meshes from their position attribute.
+// Cylinders and lathes stay out (curved facets are never coplanar pairs).
+function landmarkTriangles(lm, world) {
+  const out = kitTriangles(lm, world);
+  const invRoot = lm.matrixWorld.clone().invert();
+  lm.traverse((n) => {
+    if (!n.isMesh || !n.geometry?.attributes?.position) return;
+    if (n.geometry.type === 'BoxGeometry' || n.geometry.type === 'ExtrudeGeometry') return;
+    const pos = n.geometry.attributes.position;
+    const idx = n.geometry.index;
+    const m = world ? n.matrixWorld : new THREE.Matrix4().multiplyMatrices(invRoot, n.matrixWorld);
+    const vtx = (i) => new THREE.Vector3(pos.array[i * 3], pos.array[i * 3 + 1], pos.array[i * 3 + 2]).applyMatrix4(m);
+    const count = idx ? idx.count : pos.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      const at = (k) => (idx ? idx.array[i + k] : i + k);
+      out.push({ a: vtx(at(0)), b: vtx(at(1)), c: vtx(at(2)), mat: n.material, src: n });
     }
   });
   return out;
@@ -4440,60 +4400,8 @@ test('Termy Maltańskie: zero doubled coplanar faces (water pools, path, gable g
   const localTris = collectTriangles(lm, false);
   assert.ok(localTris.length > 2500, `Termy Maltańskie has its full triangle set (got ${localTris.length})`);
 
-  const planeInfo = localTris.map((t) => {
-    const n = t.b.clone().sub(t.a).cross(t.c.clone().sub(t.a));
-    const l = n.length();
-    return l > 1e-9 ? { t, n: n.multiplyScalar(1 / l) } : null;
-  }).filter(Boolean);
-  const polyArea = (p) => {
-    let a = 0;
-    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
-    return a / 2;
-  };
-  const clipArea = (pa, pb) => {
-    if (polyArea(pa) < 0) pa.reverse();
-    if (polyArea(pb) < 0) pb.reverse();
-    let out = pa;
-    for (let i = 0; i < pb.length && out.length; i++) {
-      const a = pb[i], b = pb[(i + 1) % pb.length];
-      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
-      const inp = out;
-      out = [];
-      for (let j = 0; j < inp.length; j++) {
-        const p = inp[j], q = inp[(j + 1) % inp.length];
-        if (inside(p)) out.push(p);
-        if (inside(p) !== inside(q)) {
-          const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
-          if (Math.abs(den) < 1e-12) continue;
-          const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
-          out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-        }
-      }
-    }
-    return Math.abs(polyArea(out));
-  };
-  let doubledFaces = 0;
-  for (let i = 0; i < planeInfo.length; i++) {
-    const A = planeInfo[i];
-    const up = Math.abs(A.n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const u = up.clone().cross(A.n).normalize();
-    const v = A.n.clone().cross(u).normalize();
-    const pA = [A.t.a, A.t.b, A.t.c].map((p) => [p.dot(u), p.dot(v)]);
-    const minAu = Math.min(...pA.map((p) => p[0])), maxAu = Math.max(...pA.map((p) => p[0]));
-    const minAv = Math.min(...pA.map((p) => p[1])), maxAv = Math.max(...pA.map((p) => p[1]));
-    for (let j = i + 1; j < planeInfo.length; j++) {
-      const B = planeInfo[j];
-      if (Math.abs(A.n.dot(B.n)) < 0.999) continue;
-      if (Math.abs(B.t.a.clone().sub(A.t.a).dot(A.n)) > 0.01) continue;
-      const pB = [B.t.a, B.t.b, B.t.c].map((p) => [p.dot(u), p.dot(v)]);
-      const minBu = Math.min(...pB.map((p) => p[0])), maxBu = Math.max(...pB.map((p) => p[0]));
-      const minBv = Math.min(...pB.map((p) => p[1])), maxBv = Math.max(...pB.map((p) => p[1]));
-      if (Math.min(maxAu, maxBu) - Math.max(minAu, minBu) <= 0.01 ||
-        Math.min(maxAv, maxBv) - Math.max(minAv, minBv) <= 0.01) continue;
-      if (clipArea(pA, pB) > 1e-3) doubledFaces++;
-    }
-  }
-  assert.equal(doubledFaces, 0, 'no same-facing or back-to-back doubled coplanar faces in Termy Maltańskie');
+  const doubled = doubledPairs(localTris, { maxGap: 0.01, minDot: 0.999, sameFacing: false });
+  assert.equal(doubled.length, 0, 'no same-facing or back-to-back doubled coplanar faces in Termy Maltańskie');
 });
 
 test('Termy Maltańskie: forecourt path butts on the block 612 park-walk edge with no grass strip or overlap', () => {
@@ -4636,4 +4544,103 @@ test('Termy Maltańskie: generic houses cleared from the surveyed grounds with e
     assert.equal(fp612.some((ring) => inPoly(ring, x, z)), false,
       `no generic house remains at the cleared Termy ground point (${x}, ${z})`);
   }
+});
+
+// -------------------------------------------------------------------------------------------------------------------
+// Doubled-face budgets (batch A of the landmark z-fight screen, docs/observations/landmark-zfight-a-2026-11-30.md).
+// Every triangle of the landmark (kit boxes and profileSlabs from their parameters, partsGeometry and roofs from their
+// vertex data) is checked pairwise for coplanar overlaps (> 1e-3 m², planes within 2 cm). `same` counts same-facing
+// triangle pairs: both would be rasterised and z-fight wherever the plane is visible, so every visible one is fixed
+// and the remainder are hidden contacts (listed per landmark). `back` counts back-to-back pairs (opposite normals): the
+// landmark materials are FrontSide, so these are never drawn together; they are stacked-box and wall-on-wall contacts,
+// double-sided gablets and the self-overlap of fan-triangulated pointed arches, and are pinned so new ones show up.
+// Down-facing faces lying on y = 0 are underground and ignored.
+// -------------------------------------------------------------------------------------------------------------------
+function landmarkDoubledFaces(lm) {
+  lm.updateMatrixWorld(true);
+  const tris = landmarkTriangles(lm, false);
+  const pairs = doubledPairs(tris, { maxGap: 0.02, minDot: 0.999, sameFacing: false, ignoreGround: true });
+  return {
+    tris: tris.length,
+    same: pairs.filter((p) => p.dot > 0),
+    back: pairs.filter((p) => p.dot < 0)
+  };
+}
+
+function buildBatchALandmarks() {
+  const hist = loadModule(readFileSync(join(__dirname, '../js/landmarks-historic.js'), 'utf8'), {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-config.js': cityConfig },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const rynek = loadModule(readFileSync(join(__dirname, '../js/landmarks-rynek.js'), 'utf8'), {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './city-clock.js': require('../js/city-clock.js') },
+    globals: { Math, console }
+  });
+  const historic = new THREE.Group();
+  hist.buildHistoricLandmarks({ group: historic, colliders: [], M });
+  const rynekGroup = new THREE.Group();
+  rynek.buildRynekLandmarks({ group: rynekGroup, colliders: [], M, dynamic: new THREE.Group() });
+  return { historic, rynekGroup };
+}
+
+const batchA = buildBatchALandmarks();
+
+test('Ratusz: no visible same-facing coplanar faces; 26 hidden contacts and 534 back-to-back pairs are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.rynekGroup, 'Ratusz'));
+  assert.ok(r.tris > 2800, `Ratusz has its full triangle set (${r.tris})`);
+  // The 26 same-facing pairs left are all hidden: the crowning cornice's east end on the loggia back wall's top, under the
+  // roof eave (y = 16; the cornice stops 5 cm inside the wall), the tower
+  // shaft's top under its cornice (y = 36), the top-storey piers' tops under the attic screen (y = 16, covered by the
+  // cornice), the screen's bottom/top against the corner turrets, and the loggia floors' back edge against the back
+  // wall (x = 13.3). The ochre friezes end 5 cm under the lower piers' tops, so the open sills at y = 5.6 and 11 have
+  // no coplanar strip.
+  assert.equal(r.same.length, 26, `same-facing pairs ${r.same.length}`);
+  assert.equal(r.back.length, 534, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Kościół Bernardynów: no same-facing coplanar faces; 336 back-to-back contacts are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Kościół Bernardynów'));
+  assert.equal(r.tris, 3286, `Bernardynów triangles ${r.tris}`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  // Stacked boxes (nave on its band, west front's three lower boxes beside the towers and the upper tier on them,
+  // gable slab on the front box), band/pilaster contacts and double-sided gablet pairs
+  assert.equal(r.back.length, 336, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Kościół Najświętszego Zbawiciela: 10 hidden same-facing contacts and 121 back-to-back pairs are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Kościół Najświętszego Zbawiciela'));
+  assert.ok(r.tris > 2500, `Zbawiciel has its full triangle set (${r.tris})`);
+  // Hidden same-facing pairs: the tower shaft's top against the corner buttress tops under the four corner pinnacles
+  // (y = 34) and the clinker caps of the nave buttresses' tops under their pinnacles (y = 16.45). The central east
+  // gable slab sits 5 cm lower than the side slabs, so their bottoms no longer share a plane past the nave's east face.
+  assert.equal(r.same.length, 10, `same-facing pairs ${r.same.length}`);
+  assert.equal(r.back.length, 121, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Nowa Synagoga: 24 hidden same-facing contacts and 83 back-to-back pairs are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Nowa Synagoga'));
+  assert.ok(r.tris > 1300, `Nowa Synagoga has its full triangle set (${r.tris})`);
+  // Hidden same-facing pairs: the vestibule, its canopy and its door frame against the hall wall and the side aisles
+  // (z = ±7.35, covered by the aisle boxes), the stone soffits and the hall box on the crossing tower's west wall
+  // (x = -9.2, inside the tower), and the door leaves' bottoms on the granite steps (y = 0.45)
+  assert.equal(r.same.length, 24, `same-facing pairs ${r.same.length}`);
+  assert.equal(r.back.length, 83, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Biblioteka Raczyńskich: no same-facing coplanar faces; 215 back-to-back contacts are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Biblioteka Raczyńskich'));
+  assert.ok(r.tris > 2700, `Biblioteka Raczyńskich has its full triangle set (${r.tris})`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  // Stacked blocks (plinth, upper block, cornice slab, balustrade pedestals and rails), the window sills against the
+  // pilasters of the loggia wall and the attic parapets on the cornice
+  assert.equal(r.back.length, 215, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Kościół Najświętszej Marii Panny: no same-facing coplanar faces; 14 back-to-back pairs are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Kościół Najświętszej Marii Panny'));
+  assert.ok(r.tris > 800, `Kościół NMP has its full triangle set (${r.tris})`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  // The hall box under the west gable slab (y = 14.5), the gablets' deliberate double faces (seen from the far side
+  // over the roof) and the self-overlap of the west blendes' pointed outlines
+  assert.equal(r.back.length, 14, `back-to-back pairs ${r.back.length}`);
 });

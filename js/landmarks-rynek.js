@@ -190,7 +190,8 @@ function buildRatusz({ group, dynamic, colliders, M }) {
   }
   // Plinth and the crowning cornice; painted ochre bands between the storeys
   box(obj, 30.3, 0.9, 18.4, M.sandstone, -2.25, 0, 0);
-  box(obj, 30.5, 0.5, 18.6, M.plasterWhite, -2.25, wallTop - 0.5, 0);
+  // ends 5 cm inside the loggia back wall (x 12.7) so its top never shares an open plane with the wall's top
+  box(obj, 30.25, 0.5, 18.6, M.plasterWhite, -2.375, wallTop - 0.5, 0);
   for (const y of [5.4, 10.8]) box(obj, 30.1, 0.35, 18.2, M.plasterOchre, -2.25, y, 0);
   // Windows on the long sides (skipping the risalits) and the west end, three storeys
   const sideU = [-15, -11.8, -8.6, -0.7, 6.6, 9.6];
@@ -205,9 +206,11 @@ function buildRatusz({ group, dynamic, colliders, M }) {
 
   // --- East loggia: back wall with doors and windows, floors, three storeys of five arcades with balustrades
   const fh = R.frontHalf;
-  box(obj, 0.6, wallTop, 2 * fh, M.plasterCream, 13.0, 0, 0);
-  box(obj, R.front - 12.7, wallTop, 0.6, M.plasterCream, (R.front + 12.7) / 2, 0, -fh + 0.3);
-  box(obj, R.front - 12.7, wallTop, 0.6, M.plasterCream, (R.front + 12.7) / 2, 0, fh - 0.3);
+  // The back wall and the side walls stand 5 cm inside the pier slabs' end planes (w = ±fh), and the side walls stop
+  // on the slabs' back face (u = front - 0.5) and on the back wall, so no two faces are coplanar
+  box(obj, 0.6, wallTop, 2 * fh - 0.1, M.plasterCream, 13.0, 0, 0);
+  box(obj, R.front - 0.5 - 13.3, wallTop, 0.6, M.plasterCream, (R.front - 0.5 + 13.3) / 2, 0, -fh + 0.35);
+  box(obj, R.front - 0.5 - 13.3, wallTop, 0.6, M.plasterCream, (R.front - 0.5 + 13.3) / 2, 0, fh - 0.35);
   const bays = 5;
   const bw = (2 * fh) / bays;
   for (const [y0, y1] of R.levels) {
@@ -218,9 +221,10 @@ function buildRatusz({ group, dynamic, colliders, M }) {
       box(obj, 0.06, Math.min(2.6, y1 - y0 - 2.2), 1.3, M.glass, 13.32, y0 + 0.6, w); // door / window in the back wall
       if (y0 > 0) box(obj, 0.25, 1.0, bw - 0.8, M.plasterWhite, R.front - 0.3, y0, w); // balustrade
     }
-    if (y0 > 0) box(obj, R.front - 13.3, 0.3, 2 * fh - 1.2, M.stoneGrey, (R.front + 13.3) / 2, y0 - 0.3, 0); // floor
+    // floor: its top 5 cm above the pier-slab joint and its edge 5 cm behind the slabs' front plane
+    if (y0 > 0) box(obj, R.front - 0.05 - 13.3, 0.35, 2 * fh - 1.2, M.stoneGrey, (R.front - 0.05 + 13.3) / 2, y0 - 0.3, 0);
     // painted frieze (medallions on ochre) over each level
-    box(obj, 0.12, 0.6, 2 * fh, M.plasterOchre, R.front + 0.02, y1 - 0.6, 0);
+    box(obj, 0.12, 0.55, 2 * fh - 0.1, M.plasterOchre, R.front + 0.02, y1 - 0.6, 0); // ends 5 cm under the pier-slab joint
     for (let i = 0; i <= bays; i++) disc(obj, 0.26, 0.1, M.gold, R.front + 0.1, y1 - 0.3, -fh + bw * i, 'x', 10);
   }
   box(obj, 0.8, 0.5, 2 * fh + 0.4, M.plasterWhite, R.front - 0.2, wallTop - 0.1, 0); // cornice under the attic
@@ -228,27 +232,27 @@ function buildRatusz({ group, dynamic, colliders, M }) {
   // --- Attic: a tall decorated screen wall over the loggia hiding the roof, with blind niches (the painted kings),
   // the clock and the goats' doors on the axis, and three turrets (the middle one taller)
   const atticH = R.atticTop - wallTop;
-  box(obj, 0.6, atticH, 2 * fh, M.plasterWhite, R.front - 0.3, wallTop, 0);
-  box(obj, 5.2, atticH, 0.5, M.plasterWhite, R.front - 2.6, wallTop, -fh + 0.25); // short returns on the sides
-  box(obj, 5.2, atticH, 0.5, M.plasterWhite, R.front - 2.6, wallTop, fh - 0.25);
+  box(obj, 0.55, atticH, 2 * fh - 0.1, M.plasterWhite, R.front - 0.275, wallTop, 0); // inside the cornice's back face and the returns' ends
+  box(obj, 5.15, atticH, 0.5, M.plasterWhite, R.front - 2.625, wallTop, -fh + 0.25); // short returns on the sides, 5 cm behind the screen's front
+  box(obj, 5.15, atticH, 0.5, M.plasterWhite, R.front - 2.625, wallTop, fh - 0.25);
   for (const w of [-8.4, -6.2, -4.0, 4.0, 6.2, 8.4]) {
     // rows of blind round-headed niches with the painted Jagiellonians (ochre)
     profileSlab(obj, roundArchOutline(1.5, 4.2), 0.1, M.plasterOchre, R.front + 0.02, wallTop + 1.4, w, Math.PI / 2);
-    box(obj, 0.2, atticH - 0.4, 0.3, M.plasterCream, R.front + 0.05, wallTop + 0.2, w + 1.1); // pilasters
+    box(obj, 0.2, atticH - 0.55, 0.3, M.plasterCream, R.front + 0.05, wallTop + 0.2, w + 1.1); // pilasters, up to the coping's underside
   }
-  box(obj, 0.9, 0.4, 2 * fh + 0.4, M.plasterWhite, R.front - 0.3, R.atticTop - 0.4, 0); // coping
+  box(obj, 0.9, 0.4, 2 * fh + 0.4, M.plasterWhite, R.front - 0.3, R.atticTop - 0.35, 0); // coping, 5 cm over the screen's top
   // Clock on the axis, the goats' ledge and dark niche above it
   disc(obj, 1.25, 0.15, M.plasterWhite, R.front + 0.08, 19.6, 0, 'x', 20);
   disc(obj, 1.42, 0.1, M.gold, R.front + 0.04, 19.6, 0, 'x', 20);
   box(obj, 0.06, 0.65, 0.12, M.darkMetal, R.front + 0.17, 19.6, 0); // both hands at twelve
-  box(obj, 0.06, 0.9, 0.08, M.darkMetal, R.front + 0.17, 19.6, 0);
+  box(obj, 0.06, 0.9, 0.08, M.darkMetal, R.front + 0.23, 19.6, 0); // the minute hand in front of the hour hand
   box(obj, 1.05, 0.16, 3.8, M.plasterWhite, R.front + 0.52, 21.85, 0); // ledge
   box(obj, 0.04, 1.45, 2.7, M.darkMetal, R.front + 0.02, 22.0, 0); // the niche behind the doors
   // Turrets: corner ones 1.6 m square to 27.5 m, the middle one 2.6 m to 30 m, each with a slate helmet and a gold
   // finial
   for (const [w, s, h] of [[-fh + 0.8, 1.6, 3.0], [0, 2.6, 4.0], [fh - 0.8, 1.6, 3.0]]) {
     const y = R.atticTop;
-    box(obj, s, h, s, M.plasterWhite, R.front - s / 2, y, w);
+    box(obj, s, h - 0.05, s, M.plasterWhite, R.front - s / 2, y, w); // top 5 cm inside the cap
     box(obj, s + 0.3, 0.3, s + 0.3, M.plasterCream, R.front - s / 2, y + h - 0.3, w);
     const helmet = [[s * 0.62, 0], [s * 0.55, s * 0.5], [s * 0.25, s * 1.0], [0.08, s * 1.4], [0, s * 1.45]];
     lathe(obj, helmet, 8, M.slate, R.front - s / 2, y + h, w);
@@ -298,7 +302,7 @@ function buildRatusz({ group, dynamic, colliders, M }) {
   lathe(obj, [[0.05, 0], [0.32, 0.25], [0.38, 0.7], [0.3, 1.1], [0.14, 1.3]], 8, M.plasterWhite, tu, ey, 0);
   addMesh(obj, new THREE.SphereGeometry(0.2, 8, 6), M.plasterWhite, tu + 0.08, ey + 1.45, 0);
   for (const s of [-1, 1]) {
-    const wing = box(obj, 0.08, 0.7, 1.05, M.plasterWhite, tu, ey + 0.55, s * 0.55);
+    const wing = box(obj, 0.08, 0.7, 1.05, M.plasterWhite, tu + s * 0.03, ey + 0.55, s * 0.55); // staggered so the pair never share a face
     wing.rotation.x = -s * 0.5;
   }
   box(obj, 0.25, 0.35, 0.4, M.plasterWhite, tu - 0.15, ey - 0.15, 0); // tail
