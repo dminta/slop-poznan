@@ -583,7 +583,9 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
     const addFlatRoof = (x0, x1, z0, z1, yRoof, yParapet, parapetMat = M.concrete, t = 0.35) => {
       pushQuad(M.slate, [x0 + t, yRoof, z1 - t], [x1 - t, yRoof, z1 - t],
         [x1 - t, yRoof, z0 + t], [x0 + t, yRoof, z0 + t], 0, 1, 0);
-      const yBase = yRoof - 0.14;
+      // Every wall below stops at yRoof - 0.12, so the parapet starts exactly there (a lower start overlapped the wall
+      // tops' outer faces by 2 cm); the slate edge is still covered by the parapet's inner faces
+      const yBase = yRoof - 0.12;
       pushBox(parapetMat, x0, x1, yBase, yParapet, z0, z0 + t, 55);
       pushBox(parapetMat, x0, x1, yBase, yParapet, z1 - t, z1, 55);
       pushBox(parapetMat, x0, x0 + t, yBase, yParapet, z0 + t, z1 - t, 7); // +x, -x, +y
@@ -629,8 +631,8 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
       for (let f = 0; f < floors; f++) {
         const wy0 = yBase + f * floorH + 0.45;
         const wy1 = yBase + f * floorH + floorH - 0.95;
-        pushQuad(M.glassLit, [sw1, wy0, z0 - 0.02], [sw0, wy0, z0 - 0.02], [sw0, wy1, z0 - 0.02], [sw1, wy1, z0 - 0.02], 0, 0, -1, nextSeed(), 0.45);
-        pushQuad(M.glassLit, [sw0, wy0, z1 + 0.02], [sw1, wy0, z1 + 0.02], [sw1, wy1, z1 + 0.02], [sw0, wy1, z1 + 0.02], 0, 0, 1, nextSeed(), 0.45);
+        pushQuad(M.glassLit, [sw1, wy0, z0 - 0.05], [sw0, wy0, z0 - 0.05], [sw0, wy1, z0 - 0.05], [sw1, wy1, z0 - 0.05], 0, 0, -1, nextSeed(), 0.45);
+        pushQuad(M.glassLit, [sw0, wy0, z1 + 0.05], [sw1, wy0, z1 + 0.05], [sw1, wy1, z1 + 0.05], [sw0, wy1, z1 + 0.05], 0, 0, 1, nextSeed(), 0.45);
       }
       // Horizontal spandrel bands (only ±u faces + thin horizontal sills/soffits; ±z gables already solid)
       for (let f = 0; f < floors; f++) {
@@ -638,8 +640,9 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
         const sp1 = Math.min(yRoof - 0.12, yBase + (f + 1) * floorH + 0.15);
         pushBox(M.concrete, x0, x1, sp0, sp1, z0 + 0.35, z1 - 0.35, 15);
       }
-      // Upper attic fascia below parapet (stops at yRoof - 0.12 -> zero coplanar overlap with slate roof deck)
-      pushBox(M.concrete, x0, x1, yTop - 0.1, yRoof - 0.12, z0 + 0.35, z1 - 0.35, 3);
+      // Upper attic fascia below parapet (stops at yRoof - 0.12 -> zero coplanar overlap with slate roof deck); it
+      // starts where the top spandrel ends so their outer faces butt instead of overlapping
+      pushBox(M.concrete, x0, x1, Math.min(yRoof - 0.12, yTop + 0.15), yRoof - 0.12, z0 + 0.35, z1 - 0.35, 3);
       addFlatRoof(x0, x1, z0, z1, yRoof, yParapet, M.concrete, 0.35);
 
       // Horizontal window ribbons divided into bays by alternating modernist concrete mullions
@@ -675,10 +678,10 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
         }
         // Horizontal dark-metal transom bar across each ribbon as single outward quad
         const tm = (wy0 + wy1) * 0.5 + 0.2;
-        pushQuad(M.darkMetal, [x0 + 0.01, tm - 0.05, z0 + 0.35], [x0 + 0.01, tm - 0.05, z1 - 0.35],
-          [x0 + 0.01, tm + 0.05, z1 - 0.35], [x0 + 0.01, tm + 0.05, z0 + 0.35], -1, 0, 0);
-        pushQuad(M.darkMetal, [x1 - 0.01, tm - 0.05, z1 - 0.35], [x1 - 0.01, tm - 0.05, z0 + 0.35],
-          [x1 - 0.01, tm + 0.05, z0 + 0.35], [x1 - 0.01, tm + 0.05, z1 - 0.35], 1, 0, 0);
+        pushQuad(M.darkMetal, [x0 - 0.03, tm - 0.05, z0 + 0.35], [x0 - 0.03, tm - 0.05, z1 - 0.35],
+          [x0 - 0.03, tm + 0.05, z1 - 0.35], [x0 - 0.03, tm + 0.05, z0 + 0.35], -1, 0, 0);
+        pushQuad(M.darkMetal, [x1 + 0.03, tm - 0.05, z1 - 0.35], [x1 + 0.03, tm - 0.05, z0 + 0.35],
+          [x1 + 0.03, tm + 0.05, z0 + 0.35], [x1 + 0.03, tm + 0.05, z1 - 0.35], 1, 0, 0);
       }
     };
 
@@ -697,7 +700,7 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
     pushBox(M.stoneGrey, -18.2, -14.0, 24.45, 25.2, 0.7, 5.7, 55);
 
     // 3. Glazed Entrance Link / Hol Wejściowy connecting Blok B & Blok A: u -12.15..12.15, w -11.50..0.00, h 6.65 m
-    pushBox(M.stoneGrey, -12.15, 12.15, 0, 0.6, -11.5, 0.0, 48); // ±z sides only
+    pushBox(M.stoneGrey, -12.0, 12.0, 0, 0.6, -11.5, 0.0, 48); // ±z sides only, butting the Blok plinths
     pushBox(M.concrete, -12.15, 12.15, 0.6, 6.28, -11.2, -0.3, 48); // recessed core behind glazing, stops below 6.40 deck
     pushBox(M.concrete, -12.15, 12.15, 3.25, 3.85, -11.55, 0.05, 60); // mid slab band (±z, +y, -y)
     pushBox(M.concrete, -12.15, 12.15, 5.9, 6.28, -11.55, 0.05, 56); // fascia below parapet (±z, -y)
@@ -727,7 +730,7 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
       pushQuad(M.glassLit, [dx1, 0.3, -17.15], [dx0, 0.3, -17.15], [dx0, 3.4, -17.15], [dx1, 3.4, -17.15], 0, 0, -1, nextSeed(), 0.70);
       pushBox(M.darkMetal, dx0 - 0.08, dx0, 0.25, 3.55, -17.22, -17.0, 35);
     }
-    pushQuad(M.darkMetal, [2.0, 2.45, -17.22], [-5.1, 2.45, -17.22], [-5.1, 2.58, -17.22], [2.0, 2.58, -17.22], 0, 0, -1);
+    pushQuad(M.darkMetal, [2.0, 2.45, -17.27], [-5.1, 2.45, -17.27], [-5.1, 2.58, -17.27], [2.0, 2.58, -17.27], 0, 0, -1);
     // Projecting pale-concrete modernist entrance canopy (y = 3.55..3.93 below 4.05 slate roof deck; parapet 4.25 m)
     pushBox(M.plasterWhite, -5.85, 2.75, 3.55, 3.93, -17.75, -11.35, 59); // sides + visible -y soffit, no +y top
     addFlatRoof(-5.85, 2.75, -17.75, -11.35, 4.05, 4.25, M.plasterWhite, 0.3);
@@ -741,7 +744,8 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
     // Courtyard-facing ribbon windows along Blok C spine (-u face at u = 7.87)
     for (let z = 0.8; z + 2.8 < 54.4; z += 3.1) {
       pushQuad(M.glassLit, [7.87, 1.4, z], [7.87, 1.4, z + 2.75], [7.87, 4.3, z + 2.75], [7.87, 4.3, z], -1, 0, 0, nextSeed(), 0.35);
-      pushBox(M.plasterWhite, 7.82, 8.05, 1.35, 4.35, z - 0.14, z, 50);
+      // the mullions run 5 cm past the pane edge so none ends on the courtyard bridge's parapet plane (z = 41.1)
+      pushBox(M.plasterWhite, 7.82, 8.05, 1.35, 4.35, z - 0.14, z + 0.05, 50);
     }
     // Three projecting lecture halls along ul. Kościuszki (+u face)
     const LECTURE_HALLS = [
@@ -768,7 +772,7 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
 
     // 6. Low Courtyard Bridge: u -9.45..8.00, w 40.80..47.70, deck 4.35 m, parapet 4.6 m (leaves 2.55 m walkway to Blok B)
     pushBox(M.stoneGrey, -9.45, 8.0, 0, 1.1, 40.8, 47.7, 51);
-    pushBox(M.concrete, -9.45, 8.0, 1.1, 4.23, 41.0, 47.5, 51); // stops below 4.35 slate roof deck
+    pushBox(M.concrete, -9.45, 8.0, 1.1, 3.65, 41.0, 47.5, 51); // the fascia box below carries the wall up to 4.23
     pushBox(M.concrete, -9.45, 8.0, 3.65, 4.23, 40.8, 47.7, 58);
     addFlatRoof(-9.45, 8.0, 40.8, 47.7, 4.35, 4.6, M.concrete, 0.3);
     for (let x = -8.9; x + 2.4 < 7.5; x += 2.7) {
@@ -852,10 +856,11 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
     const pushBandCollider = (minX, maxX, minZ, maxZ, minY, maxY) => {
       colliders.push({ minX, maxX, minZ, maxZ, minY, maxY });
     };
-    const addFlatRoof = (x0, x1, z0, z1, yRoof, yParapet, parapetMat = M.concrete, t = 0.35) => {
+    // The parapet starts at `yBase` (default 0.14 m under the deck); walls that stop at yRoof - 0.12 pass 0.12 so the
+    // parapet's outer faces butt the wall tops instead of overlapping them by 2 cm.
+    const addFlatRoof = (x0, x1, z0, z1, yRoof, yParapet, parapetMat = M.concrete, t = 0.35, yBase = yRoof - 0.14) => {
       pushQuad(M.slate, [x0 + t, yRoof, z1 - t], [x1 - t, yRoof, z1 - t],
         [x1 - t, yRoof, z0 + t], [x0 + t, yRoof, z0 + t], 0, 1, 0);
-      const yBase = yRoof - 0.14;
       pushBox(parapetMat, x0, x1, yBase, yParapet, z0, z0 + t, 55);
       pushBox(parapetMat, x0, x1, yBase, yParapet, z1 - t, z1, 55);
       pushBox(parapetMat, x0, x0 + t, yBase, yParapet, z0 + t, z1 - t, 7);
@@ -967,7 +972,7 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
         }
         // Subtle vertical panel joints across the perforated screen
         for (let u = u0 + 3.2; u < u1 - 1.0; u += 3.2) {
-          pushBox(M.stoneGrey, u - 0.06, u + 0.06, yS0, yS1, wS - 0.08, wS + 0.01, 19);
+          pushBox(M.stoneGrey, u - 0.06, u + 0.06, yS0, yS1, wS - 0.08, wS + 0.05, 19);
         }
       } else {
         // 2nd-floor continuous commercial gallery glazing along ul. Święty Marcin (+w face)
@@ -985,8 +990,8 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
       for (let i = 0; i < nBays; i++) {
         const bx0 = u0 + i * bayW + 0.25;
         const bx1 = u0 + (i + 1) * bayW - 0.25;
-        pushQuad(M.glassLit, [bx1, ARCADE_H + 1.0, wN - 0.02], [bx0, ARCADE_H + 1.0, wN - 0.02],
-          [bx0, yRoof - 1.2, wN - 0.02], [bx1, yRoof - 1.2, wN - 0.02], 0, 0, -1, nextSeed(), 0.30);
+        pushQuad(M.glassLit, [bx1, ARCADE_H + 1.0, wN - 0.05], [bx0, ARCADE_H + 1.0, wN - 0.05],
+          [bx0, yRoof - 1.2, wN - 0.05], [bx1, yRoof - 1.2, wN - 0.05], 0, 0, -1, nextSeed(), 0.30);
       }
       // Podium colliders: ground-floor core (0..ARCADE_H) + elevated 2nd-floor deck & parapets
       pushBandCollider(u0, u1, wN, wArc, 0, ARCADE_H);
@@ -1091,22 +1096,22 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
           for (let i = 0; i < 3; i++) {
             const dx0 = hu0 + 0.45 + i * ((hu1 - hu0 - 0.90) / 3) + 0.06;
             const dx1 = hu0 + 0.45 + (i + 1) * ((hu1 - hu0 - 0.90) / 3) - 0.06;
-            pushQuad(M.glassLit, [dx0, 0.22, wLobbyS + 0.04], [dx1, 0.22, wLobbyS + 0.04],
-              [dx1, 3.55, wLobbyS + 0.04], [dx0, 3.55, wLobbyS + 0.04], 0, 0, 1, nextSeed(), 0.78);
+            pushQuad(M.glassLit, [dx0, 0.22, wLobbyS + 0.05], [dx1, 0.22, wLobbyS + 0.05],
+              [dx1, 3.55, wLobbyS + 0.05], [dx0, 3.55, wLobbyS + 0.05], 0, 0, 1, nextSeed(), 0.78);
           }
           // Projecting dark-metal & orange-trimmed hotel entrance canopy (minY = 3.65 m -> walkable underneath)
           pushBox(M.darkMetal, hu0 - 0.40, hu1 + 0.40, 3.65, 4.08, wLobbyS, w1 + 0.35, 59);
           pushBox(M.plasterOchre, hu0 - 0.42, hu1 + 0.42, 4.08, 4.24, w1 + 0.15, w1 + 0.38, 55);
-          pushQuad(M.warmLit, [hu0 + 0.4, 3.74, w1 + 0.37], [hu1 - 0.4, 3.74, w1 + 0.37],
-            [hu1 - 0.4, 4.02, w1 + 0.37], [hu0 + 0.4, 4.02, w1 + 0.37], 0, 0, 1);
+          pushQuad(M.warmLit, [hu0 + 0.4, 3.74, w1 + 0.40], [hu1 - 0.4, 3.74, w1 + 0.40],
+            [hu1 - 0.4, 4.02, w1 + 0.40], [hu0 + 0.4, 4.02, w1 + 0.40], 0, 0, 1);
           pushBandCollider(hu0 - 0.40, hu1 + 0.40, wLobbyS, w1 + 0.35, 3.65, 4.24);
         } else {
           // Towers 1 & 2: recessed glazed lobby entrance under the arcade overhang
           for (let i = 0; i < 4; i++) {
             const dx0 = u0 + 1.0 + i * ((u1 - u0 - 2.0) / 4) + 0.12;
             const dx1 = u0 + 1.0 + (i + 1) * ((u1 - u0 - 2.0) / 4) - 0.12;
-            pushQuad(M.glassLit, [dx0, 0.30, wLobbyS + 0.02], [dx1, 0.30, wLobbyS + 0.02],
-              [dx1, ARCADE_H - 0.35, wLobbyS + 0.02], [dx0, ARCADE_H - 0.35, wLobbyS + 0.02], 0, 0, 1, nextSeed(), 0.65);
+            pushQuad(M.glassLit, [dx0, 0.30, wLobbyS + 0.05], [dx1, 0.30, wLobbyS + 0.05],
+              [dx1, ARCADE_H - 0.35, wLobbyS + 0.05], [dx0, ARCADE_H - 0.35, wLobbyS + 0.05], 0, 0, 1, nextSeed(), 0.65);
           }
         }
       }
@@ -1126,7 +1131,7 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
       // On Hotel Altus, corner strips carry full-height orange trim (M.plasterOchre) cleanly split from white spandrels
       for (let f = 0; f <= floors; f++) {
         const sy0 = f === 0 ? yPod : yPod + f * floorH - 0.15;
-        const sy1 = f === floors ? yRoof - 0.12 : sy0 + spH;
+        const sy1 = f === floors ? yRoof - 0.12 : f === 0 ? sy0 + spH - 0.15 : sy0 + spH;
         if (sy1 <= sy0) continue;
         if (style === 'altus') {
           // Middle spandrel runs between corner strips (disjoint in u and w -> zero coplanar overlap)
@@ -1190,13 +1195,13 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
       }
 
       // Unique exposed slate roof deck + perimeter parapet
-      addFlatRoof(u0, u1, w0, w1, yRoof, yPar, parapetMat, 0.38);
+      addFlatRoof(u0, u1, w0, w1, yRoof, yPar, parapetMat, 0.38, yRoof - 0.12);
       addRoofColliders(u0, u1, w0, w1, ARCADE_H, yRoof, yPar, 0.38);
 
       // Rooftop elevator/stair penthouse (unique slate deck + low parapet)
       const pDeck = yPent - 0.22;
       pushBox(M.concrete, pU0, pU1, yRoof, pDeck - 0.12, pW0, pW1, 51);
-      addFlatRoof(pU0, pU1, pW0, pW1, pDeck, yPent, M.stoneGrey, 0.28);
+      addFlatRoof(pU0, pU1, pW0, pW1, pDeck, yPent, M.stoneGrey, 0.28, pDeck - 0.12);
       addRoofColliders(pU0, pU1, pW0, pW1, yRoof, pDeck, yPent, 0.28);
     };
 

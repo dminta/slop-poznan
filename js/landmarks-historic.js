@@ -349,7 +349,8 @@ function column(b, material, x, y, z, h, r, segs = 8, obj = null) {
   put(b, material, [r * 2.7, 0.15, r * 2.7, x, y + h - 0.15, z, SIDES | PY]);
 }
 // Rectangular frustum (mansard lower slopes, skirt roofs): the w0 × d0 rectangle at y up to w1 × d1 at y + h, capped
-function frustum(b, material, w0, d0, w1, d1, h, x, y, z) {
+// `top: false` leaves the cap open for a roof that sits on the same outline (its eaves close the hole)
+function frustum(b, material, w0, d0, w1, d1, h, x, y, z, top = true) {
   const c = (w, d, py) => [[x - w / 2, py, z - d / 2], [x + w / 2, py, z - d / 2], [x + w / 2, py, z + d / 2], [x - w / 2, py, z + d / 2]];
   const lo = c(w0, d0, y);
   const hi = c(w1, d1, y + h);
@@ -358,13 +359,13 @@ function frustum(b, material, w0, d0, w1, d1, h, x, y, z) {
     const j = (i + 1) % 4;
     put(b, material, { poly: [lo[i], lo[j], hi[j], hi[i]], n: outs[i] });
   }
-  put(b, material, { poly: hi, n: [0, 1, 0] });
+  if (top) put(b, material, { poly: hi, n: [0, 1, 0] });
 }
 // A dormer on a roof slope facing f: cheeks, a pane and a small gabled cap; its front stands `off` from the wall plane
 // (negative: set back up the slope), its sill at v
-function dormer(b, M, f, u, v, roofMat, { w = 1.3, h = 1.5, d = 1.4, off = 0, wall = M.plasterWhite, litShare = b.litShare ?? 0.45 } = {}) {
+function dormer(b, M, f, u, v, roofMat, { w = 1.3, h = 1.5, d = 1.4, off = 0, wall = M.plasterWhite, litShare = b.litShare ?? 0.45, glassOff = 0.02 } = {}) {
   put(b, wall, fbox(f, u, w, v, h, off - d / 2, d, SIDES | PY));
-  panel(b, M.glassLit, f, rectOutline(w - 0.5, h - 0.45), u, v + 0.22, off + 0.02, litShare);
+  panel(b, M.glassLit, f, rectOutline(w - 0.5, h - 0.45), u, v + 0.22, off + glassOff, litShare);
   const p = (du, dv, dd) => facePt(f, u + du, v + h + dv, off + dd);
   const hw = w / 2 + 0.12;
   const n = faceN(f);
@@ -690,7 +691,7 @@ function buildBazar(group, colliders, M) {
     for (const [u0, u1] of [[-35.15, -7.0], [7.0, 26.6]]) band(b, trim, fN, u0, u1, 17.6, 0.7, 0.6);
     const left = spread(-33.0, -9.6, 8), right = spread(10.6, 24.4, 5);
     for (const x of [...left, ...right]) {
-      win(b, M, fN, x, 0.5, 2.3, 3.4, { trim, sill: false, hood: true });
+      win(b, M, fN, x, 0.5, 2.3, 3.4, { trim, sill: false, hood: true, glassOff: 0.08 });
       win(b, M, fN, x, SILLS[0], 1.4, 2.5, { trim, hood: true });
       win(b, M, fN, x, SILLS[1], 1.3, 2.2, { trim });
       win(b, M, fN, x, SILLS[2], 1.2, 1.8, { trim });
@@ -699,12 +700,12 @@ function buildBazar(group, colliders, M) {
     put(b, wall, fbox(fN, 0, 14.0, 0, EAVE, 0.3, 0.6));
     const fP = face('z', -19.9, -1);
     for (const x of [-6.3, -2.1, 2.1, 6.3]) {
-      pilaster(b, trim, fP, x, 5.0, 12.0, 0.8, 0.3);
+      pilaster(b, trim, fP, x, 5.0, 11.6, 0.8, 0.3); // the capital block below the cornice carries the top
       put(b, trim, fbox(fP, x, 1.1, 16.6, 0.4, 0.2, 0.4));
     }
     band(b, trim, fP, -7.0, 7.0, 17.0, 0.8, 0.5);
     gableSlab(obj, [[-7.2, 0], [7.2, 0], [0, 1.7]], 0.8, trim, 0, EAVE + 0.02, -19.6, 'z');
-    panel(b, wall, face('z', -20.0, -1), [[-6.2, 0.25], [6.2, 0.25], [0, 1.4]], 0, EAVE + 0.02, 0.01);
+    panel(b, wall, face('z', -20.0, -1), [[-6.2, 0.25], [6.2, 0.25], [0, 1.4]], 0, EAVE + 0.02, 0.05);
     panel(b, M.wood, fP, archOutline(2.6, 4.0), 0, 0, 0.03);
     for (const x of [-4.2, 4.2]) win(b, M, fP, x, 0.8, 1.6, 3.0, { trim, shape: 'arch' });
     for (const x of [-4.2, 0, 4.2]) {
@@ -727,8 +728,8 @@ function buildBazar(group, colliders, M) {
     windowGrid(b, M, fC, spread(4, 24, 5), SILLS, 1.2, 2.0, { trim });
     windowGrid(b, M, face('x', 35.55, 1), [-7.8], [1.2, ...SILLS], 1.2, 2.0, { trim });
     // Slate mansard (lower slope with dormers, low top) up to the rotunda; a flat terrace behind it
-    frustum(b, M.slate, 63.1, 14.0, 60.7, 11.6, 2.3, -4.0, EAVE, -12.3);
-    for (const x of [...left, ...right].filter((_, i) => i % 2 === 0)) dormer(b, M, face('z', -19.3, -1), x, EAVE + 0.25, M.slate, { off: -0.45 });
+    frustum(b, M.slate, 63.1, 14.0, 60.7, 11.6, 2.3, -4.0, EAVE, -12.3, false);
+    for (const x of [...left, ...right].filter((_, i) => i % 2 === 0)) dormer(b, M, face('z', -19.3, -1), x, EAVE + 0.25, M.slate, { off: -0.45, glassOff: 0.05 });
     emit(obj, b);
     pitchedRoof(obj, 60.7, 11.6, 0.7, M.slate, -4.0, 20.6, -12.3, { hip: 0.5 });
   }
@@ -741,20 +742,22 @@ function buildBazar(group, colliders, M) {
     const bays = spread(-17.0, 17.0, 11);
     rusticate(b, trim, fW, -19.3, 18.3, 0, 5.0);
     band(b, trim, fW, -19.3, 18.3, 5.0, 0.35, 0.4);
-    band(b, trim, fW, -19.3, 18.3, 17.6, 0.7, 0.4);
+    // The cornice stops either side of the risalit, whose own band (same front plane) fills the span between
+    band(b, trim, fW, -19.3, -5.2, 17.6, 0.7, 0.4);
+    band(b, trim, fW, 5.2, 18.3, 17.6, 0.7, 0.4);
     // The central risalit (three bays) with pilasters, pedimented windows and a curved gable over the cornice
     put(b, wall, fbox(fW, 0, 10.8, 5.0, 12.6, 0.05, 0.1, 63 & ~NY));
     const fR = face('x', -35.25, -1);
     for (const z of [-5.2, -1.7, 1.7, 5.2]) pilaster(b, trim, fR, z, 5.35, 12.25, 0.55, 0.3);
     for (const z of bays) {
       const f = Math.abs(z) < 4 ? fR : fW;
-      win(b, M, f, z, 0.5, 2.2, 3.3, { trim, sill: false, hood: true });
+      win(b, M, f, z, 0.5, 2.2, 3.3, { trim, sill: false, hood: true, glassOff: 0.08 });
       win(b, M, f, z, SILLS[0], 1.3, 2.5, { trim, hood: 'pediment', jambs: Math.abs(z) < 4 });
       win(b, M, f, z, SILLS[1], 1.2, 2.2, { trim, hood: Math.abs(z) < 4 });
       win(b, M, f, z, SILLS[2], 1.1, 1.7, { trim });
     }
     gableSlab(obj, curvedGable(10.4, 4.4, 1.8, 3.0), 0.5, wall, -35.2, EAVE + 0.02, 0, 'x');
-    panel(b, M.glassLit, face('x', -35.45, -1), discOutline(0.6), 0, EAVE + 0.92, 0.01);
+    panel(b, M.glassLit, face('x', -35.45, -1), discOutline(0.6), 0, EAVE + 0.92, 0.05);
     band(b, trim, fR, -5.2, 5.2, 17.6, 0.7, 0.3);
     // South end (z 18.3) and courtyard side (x 0.45): plain windows over shop fronts
     const fS = face('z', 18.3, 1);
@@ -762,12 +765,12 @@ function buildBazar(group, colliders, M) {
     rusticate(b, trim, fS, -35.15, 0.45, 0, 5.0);
     band(b, trim, fS, -35.15, 0.45, 17.6, 0.7, 0.4);
     for (const x of sb) {
-      win(b, M, fS, x, 0.5, 2.0, 3.2, { trim, sill: false, hood: true });
+      win(b, M, fS, x, 0.5, 2.0, 3.2, { trim, sill: false, hood: true, glassOff: 0.08 });
       for (const v of SILLS) win(b, M, fS, x, v, 1.2, 2.1, { trim });
     }
     windowGrid(b, M, face('x', 0.45, 1), spread(-1.0, 15.0, 4), SILLS, 1.2, 2.0, { trim });
-    frustum(b, M.slate, 36.0, 24.0, 33.6, 21.6, 2.3, -17.55, EAVE, 6.7);
-    for (const z of spread(-1.5, 15.5, 5)) if (Math.abs(z) > 3) dormer(b, M, face('x', -35.55, -1), z, EAVE + 0.25, M.slate, { off: -0.45 });
+    frustum(b, M.slate, 36.0, 24.0, 33.6, 21.6, 2.3, -17.55, EAVE, 6.7, false);
+    for (const z of spread(-1.5, 15.5, 5)) if (Math.abs(z) > 3) dormer(b, M, face('x', -35.55, -1), z, EAVE + 0.25, M.slate, { off: -0.45, glassOff: 0.05 });
     emit(obj, b);
     // GUGiK orthophoto: the west mansard ridge follows Marcinkowskiego (local z), despite this cap's wider x span.
     pitchedRoof(obj, 33.6, 21.6, 0.7, M.slate, -17.55, 20.6, 6.7, { ridge: 'z', hip: 0.5 });
@@ -784,7 +787,7 @@ function buildBazar(group, colliders, M) {
     const as = spread(0.95, 3.75, 8);
     for (let i = 0; i < as.length; i++) {
       const f = rface(rotX, rotZ, rotR, as[i]);
-      win(b, M, f, 0, 0.6, 1.4, 3.2, { trim, shape: 'arch', sill: false });
+      win(b, M, f, 0, 0.6, 1.4, 3.2, { trim, shape: 'arch', sill: false, glassOff: 0.12 });
       win(b, M, f, 0, SILLS[0], 1.2, 2.5, { trim, hood: true });
       win(b, M, f, 0, SILLS[1], 1.1, 2.2, { trim });
       win(b, M, f, 0, SILLS[2], 1.0, 1.8, { trim });
@@ -1058,7 +1061,7 @@ function buildMaius(group, colliders, M) {
     band(b, trim, f, u0, u1, 5.5, 0.35, 0.3);
     band(b, trim, f, u0, u1, 15.9, 0.6, 0.3);
     for (const u of us) {
-      win(b, M, f, u, SILL[0], 1.4, 2.4, { trim: M.stoneGrey, sill: false });
+      win(b, M, f, u, SILL[0], 1.4, 2.4, { trim: M.stoneGrey, sill: false, glassOff: 0.08 });
       win(b, M, f, u, SILL[1], 1.5, 3.0, { trim, hood: rich ? 'pediment' : true, jambs: rich });
       win(b, M, f, u, SILL[2], 1.4, 2.6, { trim, hood: rich });
     }
@@ -1078,19 +1081,20 @@ function buildMaius(group, colliders, M) {
       for (const x of [38.2, 44.6]) pilaster(b, trim, fS, s * x, 5.85, 10.05, 0.7, 0.28);
       win(b, M, fS, s * 41.4, SILL[1], 1.6, 3.2, { trim, hood: 'pediment', jambs: true });
       win(b, M, fS, s * 41.4, SILL[2], 1.5, 2.6, { trim, hood: true });
-      win(b, M, fS, s * 41.4, SILL[0], 1.4, 2.4, { trim: M.stoneGrey });
+      win(b, M, fS, s * 41.4, SILL[0], 1.4, 2.4, { trim: M.stoneGrey, glassOff: 0.08 });
       gableSlab(obj, curvedGable(7.4, 3.0, 2.4, 5.0), 0.5, wall, s * 41.4, EAVE, 22.45, 'z');
-      panel(b, M.glassLit, face('z', 22.7, 1), discOutline(0.6), s * 41.4, EAVE + 2.2, 0.01);
+      panel(b, M.glassLit, face('z', 22.7, 1), discOutline(0.6), s * 41.4, EAVE + 2.2, 0.05);
       // Side wing outer fronts and their north ends
       const fx = face('x', s * 44.9, s);
       storeys(b, fx, -36.7, 22.7, spread(-33.5, 19.5, 8), false);
       storeys(b, face('z', -36.7, -1), s * 21.2, s * 44.9, spread(s * 25.0, s * 41.0, 3), false);
     }
-    for (const x of spread(-36, 36, 10)) if (Math.abs(x) > 16) dormer(b, M, face('z', 23, 1), x, EAVE + 0.4, M.tileRed, { off: -0.8, wall });
+    for (const x of spread(-36, 36, 10)) if (Math.abs(x) > 16) dormer(b, M, face('z', 23, 1), x, EAVE + 0.4, M.tileRed, { off: -0.8, wall, glassOff: 0.05 });
     emit(obj, b);
     for (const s of [-1, 1]) pitchedRoof(obj, 30.2, 26.0, 6.5, M.tileRed, s * 30.1, EAVE, 10.0, { hip: 0.3 });
     for (const s of [-1, 1]) {
-      box(obj, 23.7, EAVE, 45.7, wall, s * 33.05, 0, -13.85);
+      // z -36.7..-3: the south wing box already carries the wall's outer face from z -3 on, so the two never overlap
+      box(obj, 23.7, EAVE, 33.7, wall, s * 33.05, 0, -19.85);
       // GUGiK orthophoto: both side-wing ridges run front-to-back, perpendicular to Fredry (local z).
       pitchedRoof(obj, 24.0, 46.0, 6.5, M.tileRed, s * 33.2, EAVE, -14.0, { ridge: 'z', hip: 0.5 });
     }
@@ -1105,8 +1109,9 @@ function buildMaius(group, colliders, M) {
     emit(obj, b);
     // GUGiK ortho (~13 × 17 m) and GEOPOZ obliques: a narrow glazed gable above flat roofs, not the curved
     // interior ceiling. See the 2026-11-13 hall-roof record; the unmeasured 14 m eaves / 3.5 m rise stay as before.
-    // The deck overlaps the wall top and the slope feet by 5 cm to close joins without coplanar faces.
-    box(obj, 30, 0.1, 24, M.slate, 0, 13.95, -15);
+    // The deck overlaps the wall top and the slope feet by 5 cm and stands 5 cm in from the wall faces, so it shares no
+    // plane with them.
+    box(obj, 29.9, 0.1, 23.9, M.slate, 0, 13.95, -15);
     pitchedRoof(obj, 13, 17, 3.5, M.glass, 0, 14, -15, { ridge: 'z' });
   }
 
@@ -1114,7 +1119,7 @@ function buildMaius(group, colliders, M) {
   {
     const b = parts();
     const RZ = 15, RR = 8.5;
-    box(obj, 30, 21, 19, wall, 0, 0, 5.5);
+    box(obj, 30, 21, 18, wall, 0, 0, 6);
     const half = { a0: -Math.PI / 2, sweep: Math.PI };
     put(b, M.stoneGrey, { ring: [9.0, 9.0, 1.2, 16, 0, 0, RZ], ...half, cap: true });
     put(b, wall, { ring: [RR, RR, 21, 16, 0, 0, RZ], ...half });
@@ -1126,8 +1131,8 @@ function buildMaius(group, colliders, M) {
     const winA = [-1.44, ...colA.slice(1).map((a, i) => (a + colA[i]) / 2), 1.44];
     for (const a of winA) {
       const f = rface(0, RZ, RR, a);
-      if (Math.abs(a) < 0.01) panel(b, M.wood, f, archOutline(2.6, 3.6), 0, 1.2, 0.08);
-      else win(b, M, f, 0, 2.0, 1.4, 2.4, { trim: M.stoneGrey, shape: 'arch' });
+      if (Math.abs(a) < 0.01) panel(b, M.wood, f, archOutline(2.6, 3.6), 0, 1.2, 0.1);
+      else win(b, M, f, 0, 2.0, 1.4, 2.4, { trim: M.stoneGrey, shape: 'arch', glassOff: 0.12 });
       win(b, M, f, 0, 6.6, 1.7, 4.4, { trim, shape: 'arch' });
       win(b, M, f, 0, 13.0, 1.5, 2.4, { trim, hood: true });
     }
@@ -1137,12 +1142,12 @@ function buildMaius(group, colliders, M) {
       for (const x of [s * 11.0, s * 13.6]) {
         win(b, M, fS, x, SILL[1], 1.5, 3.0, { trim, hood: 'pediment', jambs: true });
         win(b, M, fS, x, SILL[2], 1.4, 2.6, { trim, hood: true });
-        win(b, M, fS, x, SILL[0], 1.4, 2.4, { trim: M.stoneGrey, sill: false });
+        win(b, M, fS, x, SILL[0], 1.4, 2.4, { trim: M.stoneGrey, sill: false, glassOff: 0.08 });
       }
       rusticate(b, M.stoneGrey, fS, s * 9, s * 15, 0, 5.5);
-      pilaster(b, trim, fS, s * 14.6, 0, 20.4, 0.8, 0.3);
+      pilaster(b, trim, fS, s * 14.6, 0, 20.4, 0.8, 0.35);
     }
-    band(b, trim, fS, -15, 15, 20.4, 0.6, 0.4);
+    band(b, trim, fS, -15, 15, 20.4, 0.55, 0.4); // 5 cm under the risalit cap's top (y = 21)
     // Octagonal drum (5.5 m) with a window on every face and pilasters at the corners
     const DZ = 10;
     put(b, wall, { ring: [8.4, 8.4, 5.5, 8, 0, 21, DZ] });

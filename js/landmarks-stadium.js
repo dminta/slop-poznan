@@ -61,12 +61,14 @@ function louvreRun(parent, a, b, material, gapAt) {
   const len = Math.hypot(dx, dz);
   const n = Math.max(1, Math.round(len / 3.6));
   const ry = -Math.atan2(dz, dx);
-  for (let i = 0; i <= n; i++) {
+  // Each run stops one louvre short: the next run starts on the shared corner, so the corner louvre is built once
+  for (let i = 0; i < n; i++) {
     const t = i / n;
     const x = a[0] + dx * t;
     const z = a[1] + dz * t;
     if (gapAt && gapAt(x, z)) continue;
-    box(parent, 0.35, 39.2, 1.3, material, x, 0, z, ry);
+    // 5 cm under the facade glazing's top (39.2), which the roof prism sits on
+    box(parent, 0.35, 39.15, 1.3, material, x, 0, z, ry);
   }
 }
 
@@ -141,11 +143,13 @@ function buildStadiumLandmarks({ group, colliders, M }) {
     box(obj, 0.12, 0.12, 7.32, M.plasterWhite, s * PITCH_X, TURF_TOP + 2.44, 0);
     // The net: a back and two side panels of thin steel-grey boxes, 2 m deep behind the line, with a rear top bar.
     const out = s * (PITCH_X + 1);
-    box(obj, 0.03, 2.0, 7.32, M.zinc, s * (PITCH_X + 2), TURF_TOP, 0);
-    box(obj, 2, 2.2, 0.03, M.zinc, out, TURF_TOP, -3.66);
-    box(obj, 2, 2.2, 0.03, M.zinc, out, TURF_TOP, 3.66);
-    box(obj, 0.1, 0.1, 7.32, M.plasterWhite, s * (PITCH_X + 2), TURF_TOP + 2.0, 0);
-    for (const z of [-3.66, 3.66]) box(obj, 2, 0.06, 0.06, M.plasterWhite, out, TURF_TOP + 2.44, z);
+    // The back panel and the top bar run 9 cm past the side panels, and the side panels 10 cm past the back panel, so
+    // no end face lies in a neighbour's plane
+    box(obj, 0.03, 2.0, 7.5, M.zinc, s * (PITCH_X + 2), TURF_TOP, 0);
+    box(obj, 2.1, 2.2, 0.03, M.zinc, out + s * 0.05, TURF_TOP, -3.66);
+    box(obj, 2.1, 2.2, 0.03, M.zinc, out + s * 0.05, TURF_TOP, 3.66);
+    box(obj, 0.1, 0.1, 7.5, M.plasterWhite, s * (PITCH_X + 2), TURF_TOP + 2.0, 0);
+    for (const z of [-3.66, 3.66]) box(obj, 2, 0.04, 0.06, M.plasterWhite, out, TURF_TOP + 2.48, z);
   }
   // Corner arcs (1 m) and corner flags: a 1.5 m pole with a small red pennant
   for (const sx of [-1, 1]) {
@@ -190,7 +194,9 @@ function buildStadiumLandmarks({ group, colliders, M }) {
       const hw1 = outerHalfX(z1);
       const y = i * TIER_H;
       prism(obj, [[-hw0, s * z0], [hw0, s * z0], [hw1, s * z1], [-hw1, s * z1]], TIER_H, M.concrete, 0, y, 0);
-      box(obj, 2 * hw0, 0.3, 0.5, M.plasterWhite, 0, y + TIER_H - 0.3, s * (z0 + 0.25));
+      // The white nosing stands 5 cm proud of the riser, of the tier's end faces and of the terrace (a flush strip
+      // z-fought with all three); the side stands' nosings stop 5 cm short of the first tier's, so none overlap
+      box(obj, 2 * hw0 + 0.1, 0.3, 0.55, M.plasterWhite, 0, y + TIER_H - 0.25, s * (z0 + 0.225));
     }
   }
   const sideStep = (OUTER_X - INNER_X) / TIERS;
@@ -199,7 +205,7 @@ function buildStadiumLandmarks({ group, colliders, M }) {
       const x0 = INNER_X + i * sideStep;
       const y = i * TIER_H;
       box(obj, sideStep + 0.1, TIER_H, 2 * INNER_Z, M.concrete, s * (x0 + sideStep / 2), y, 0);
-      box(obj, 0.5, 0.3, 2 * INNER_Z, M.plasterWhite, s * (x0 + 0.25), y + TIER_H - 0.3, 0);
+      box(obj, 0.6, 0.3, 2 * INNER_Z - 0.1, M.plasterWhite, s * (x0 + 0.2), y + TIER_H - 0.25, 0);
     }
   }
 
@@ -229,8 +235,10 @@ function buildStadiumLandmarks({ group, colliders, M }) {
       const cz = sz * (OUTER_Z - CHAMFER / 2);
       box(obj, chamferLen, 20, 0.7, M.glass, cx + sx * 0.1, 7, cz + sz * 0.1, ry);
       box(obj, chamferLen, 12.2, 0.8, M.glass, cx + sx * 0.1, 27, cz + sz * 0.1, ry);
-      box(obj, chamferLen, 0.5, 2.6, M.plasterWhite, cx + sx * 0.8, 6.3, cz + sz * 0.8, ry);
-      box(obj, 8, 17, 8, M.concrete, sx * PYLON_X, 27, sz * PYLON_Z);
+      // 5 cm slimmer top and bottom than the straight promenade slabs they meet at the octagon's corners
+      box(obj, chamferLen, 0.4, 2.6, M.plasterWhite, cx + sx * 0.8, 6.35, cz + sz * 0.8, ry);
+      // Starts 5 cm above the upper glazing's bottom, whose 5 cm ledges either side of the lower band are open below
+      box(obj, 8, 16.95, 8, M.concrete, sx * PYLON_X, 27.05, sz * PYLON_Z);
       box(obj, 9, 1.2, 9, M.steel, sx * PYLON_X, 44, sz * PYLON_Z);
       collider(colliders, sx * PYLON_X - 4, sx * PYLON_X + 4, sz * PYLON_Z - 4, sz * PYLON_Z + 4, 56);
     }
@@ -273,11 +281,14 @@ function buildStadiumLandmarks({ group, colliders, M }) {
     const dz = b[1] - a[1];
     const len = Math.hypot(dx, dz);
     const ry = -Math.atan2(dz, dx);
-    box(obj, len, 0.5, 1.2, M.zinc, (a[0] + b[0]) / 2, ROOF_Y - 0.1, (a[1] + b[1]) / 2, ry);
+    // The 45° runs and the pitch-side E/W fascia are 5 cm shallower top and bottom than the straight beams, so they
+    // overlap at the octagon's corners without sharing a plane, and every beam runs 5 cm past the glazing's ends
+    const diagonal = a[0] !== b[0] && a[1] !== b[1];
+    box(obj, len + 0.1, diagonal ? 0.4 : 0.5, 1.2, M.zinc, (a[0] + b[0]) / 2, ROOF_Y - (diagonal ? 0.05 : 0.1), (a[1] + b[1]) / 2, ry);
   }
   for (const s of [-1, 1]) {
     box(obj, 2 * INNER_X, 0.5, 0.7, M.zinc, 0, ROOF_Y - 0.1, s * INNER_Z);
-    box(obj, 0.7, 0.5, 2 * INNER_Z, M.zinc, s * INNER_X, ROOF_Y - 0.1, 0);
+    box(obj, 0.7, 0.4, 2 * INNER_Z, M.zinc, s * INNER_X, ROOF_Y - 0.05, 0); // under the pitch-side fascia's 5 cm lower
   }
   // Cantilever struts from the back of the stands up to the roof's inner edge.
   for (let x = -54; x <= 54; x += 18) {

@@ -330,13 +330,6 @@ share are not thinned; [central-density record](observations/central-density-202
      lake beach are reserved out of block 612, and the east and west slide basins are real pale-turquoise pool-water
      pools with visible floors and copings (not the city lake material)
      ([revision record](observations/termy-revision-2026-11-28.md)).
-     Doubled-face candidates: an all-landmark screen found same-facing coplanar pairs on Alfa, Collegium Novum,
-     Collegium Maius, Enea Stadion and Hotel Bazar; many may be hidden contacts. Check each in the browser for flicker
-     and fix the real ones with a doubled-face test; `landmarkDoubledFaces` in `tests/landmark-heights.test.cjs` is the
-     shared check ([screen](observations/landmark-zfight-2026-11-28.md)). Termy Maltańskie is fixed and now has a
-     zero-pair test ([revision record](observations/termy-revision-2026-11-28.md)); Ratusz, Kościół Bernardynów,
-     Zbawiciel, Nowa Synagoga, Biblioteka Raczyńskich and Kościół NMP are done, with their hidden contacts pinned
-     ([batch A record](observations/landmark-zfight-a-2026-11-30.md)).
   2. **Interior OSM buildings left blank:** 184 ha of real OSM footprint render as bare deck because the generator spends
      each block's OSM share on frontage first (Grobla 607, Przemysłowa 880, Główna 293, Śródka 399/503, Łazarz 831, Wilda
      1312). Place the interior footprints (garages, workshops, clinics) without touching the frontage targets

@@ -4183,6 +4183,35 @@ function kitTriangles(lm, world) {
         if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9) pts.push(p);
       }
       if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-9) pts.pop();
+      // `prism` bakes rotateX(-90°) into the geometry (shape (x, y) -> plan (x, -y), extrusion -> up); profileSlab only
+      // centres its depth on z. The baked vertices tell the two apart.
+      const v0 = g.vertices?.[0], v1 = g.vertices?.[1];
+      if (v0 && v1 && Math.abs(v0.y) < 1e-6 && Math.abs(v1.y - depth) < 1e-6 && Math.abs(v0.z + raw[0][1]) < 1e-6) {
+        const plan = pts.map((p) => [p[0], -p[1]]);
+        let areaXZ = 0;
+        for (let i = 0; i < plan.length; i++) { const q = plan[(i + 1) % plan.length]; areaXZ += plan[i][0] * q[1] - q[0] * plan[i][1]; }
+        const orient = (m, a, b, c, want) => {
+          const n = b.clone().sub(a).cross(c.clone().sub(a));
+          if (n.dot(want) < 0) addTri([a, c, b], m);
+          else addTri([a, b, c], m);
+        };
+        const up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
+        for (const [i0, i1, i2] of earClip(plan)) {
+          const at = (i, y) => new THREE.Vector3(plan[i][0], y, plan[i][1]);
+          orient(m, at(i0, 0), at(i1, 0), at(i2, 0), down);
+          orient(m, at(i0, depth), at(i1, depth), at(i2, depth), up);
+        }
+        for (let i = 0; i < plan.length; i++) {
+          const j = (i + 1) % plan.length;
+          const dx = plan[j][0] - plan[i][0], dz = plan[j][1] - plan[i][1];
+          const out = new THREE.Vector3(dz, 0, -dx).multiplyScalar(Math.sign(areaXZ));
+          const a = new THREE.Vector3(plan[i][0], 0, plan[i][1]), b = new THREE.Vector3(plan[j][0], 0, plan[j][1]);
+          const c = new THREE.Vector3(plan[j][0], depth, plan[j][1]), d2 = new THREE.Vector3(plan[i][0], depth, plan[i][1]);
+          orient(m, a, b, c, out);
+          orient(m, a, c, d2, out);
+        }
+        return;
+      }
       // three.js extrudes every outline counter-clockwise, whatever order it was authored in
       let outlineArea = 0;
       for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length]; outlineArea += pts[i][0] * q[1] - q[0] * pts[i][1]; }
@@ -4643,4 +4672,78 @@ test('Kościół Najświętszej Marii Panny: no same-facing coplanar faces; 14 b
   // The hall box under the west gable slab (y = 14.5), the gablets' deliberate double faces (seen from the far side
   // over the roof) and the self-overlap of the west blendes' pointed outlines
   assert.equal(r.back.length, 14, `back-to-back pairs ${r.back.length}`);
+});
+
+// -------------------------------------------------------------------------------------------------------------------
+// Doubled-face budgets, batch B (docs/observations/landmark-zfight-b-2026-11-30.md): Alfa, Collegium Novum (towers),
+// Collegium Maius, Hotel Bazar (historic) and Enea Stadion. Same method as batch A (`landmarkDoubledFaces`). The kit's
+// `prism` stands are modelled from their baked vertices (kitTriangles), which the stadium's tiers and roofs need.
+// -------------------------------------------------------------------------------------------------------------------
+function buildBatchBLandmarks() {
+  const towers = loadModule(readFileSync(join(__dirname, '../js/landmarks-towers.js'), 'utf8'), {
+    imports: { 'three/webgpu': THREE, './landmark-kit.js': kit, './baltyk-disco.js': baltykDiscoStub },
+    globals: { Math, console, Map, Set, Float32Array }
+  });
+  const stadium = loadModule(readFileSync(join(__dirname, '../js/landmarks-stadium.js'), 'utf8'), {
+    imports: {
+      'three/webgpu': THREE,
+      './landmark-kit.js': kit,
+      './tsl-materials.js': { ...tslStub, createPitchTurfMaterial: () => new THREE.MeshStandardNodeMaterial({ color: 0x2d6a30 }) }
+    },
+    globals: { Math, console }
+  });
+  const towersGroup = new THREE.Group();
+  towers.buildTowerLandmarks({ group: towersGroup, colliders: [], M });
+  const stadiumGroup = new THREE.Group();
+  stadium.buildStadiumLandmarks({ group: stadiumGroup, colliders: [], M });
+  return { towersGroup, stadiumGroup };
+}
+
+const batchB = buildBatchBLandmarks();
+
+test('Domy Towarowe Alfa: no same-facing coplanar faces; 634 back-to-back contacts are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchB.towersGroup, 'Alfa'));
+  assert.equal(r.tris, 15246, `Alfa triangles ${r.tris}`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  // Stacked podium and tower boxes, spandrels on the transition band, parapets on the wall tops and the arcade piers
+  // against the podium soffit
+  assert.equal(r.back.length, 634, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Collegium Novum: no same-facing coplanar faces; 11 back-to-back contacts are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchB.towersGroup, 'Collegium Novum'));
+  assert.equal(r.tris, 2984, `Collegium Novum triangles ${r.tris}`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  assert.equal(r.back.length, 11, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Collegium Maius: no same-facing coplanar faces; 84 back-to-back contacts are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Collegium Maius'));
+  assert.equal(r.tris, 3976, `Collegium Maius triangles ${r.tris}`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  // The wings' boxes against the avant-corps and the hall, and the hall's glazed roof deck on its walls
+  assert.equal(r.back.length, 84, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Hotel Bazar: no same-facing coplanar faces; 122 back-to-back contacts are pinned', () => {
+  const r = landmarkDoubledFaces(findBySite(batchA.historic, 'Hotel Bazar'));
+  assert.equal(r.tris, 3656, `Hotel Bazar triangles ${r.tris}`);
+  assert.equal(r.same.length, 0, `same-facing pairs ${r.same.length}`);
+  // Wing boxes meeting at the corner, the towers on the north wing, the cornices on the walls and the portico pilasters
+  assert.equal(r.back.length, 122, `back-to-back pairs ${r.back.length}`);
+});
+
+test('Enea Stadion: 238 same-facing pairs are pinned (82 identical pitch-line overlaps, 156 hidden contacts); 1016 back-to-back', () => {
+  const r = landmarkDoubledFaces(findBySite(batchB.stadiumGroup, 'Enea Stadion'));
+  assert.equal(r.tris, 5812, `Enea Stadion triangles ${r.tris}`);
+  // Seen from the air: the white pitch lines overlap where they cross and at the strip joints of the circles and arcs
+  // (82 pairs on the 0.305 m plane). Both faces are plasterWhite with the same normal and height, so the shaded pixel
+  // is identical whichever wins the depth test. Hidden (156): the line boxes' bottoms on the turf (82), the top
+  // tier's tops under the upper glazing band (22), glazing boxes meeting at the octagon corners (32), the
+  // roof prisms' ends against the pitch-side fascia (8), the dugout walls' bottoms and tops under the glass roof
+  // (8) and the net's corner pieces (4)
+  assert.equal(r.same.length, 238, `same-facing pairs ${r.same.length}`);
+  const visibleLines = r.same.filter((p) => Math.abs(p.n.y - 1) < 1e-3 && p.c.y > 0.29 && p.c.y < 0.32);
+  assert.equal(visibleLines.length, 82, `pitch-line top overlaps ${visibleLines.length}`);
+  assert.equal(r.back.length, 1016, `back-to-back pairs ${r.back.length}`);
 });
