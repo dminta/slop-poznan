@@ -1796,6 +1796,10 @@ function buildCityGrid(scene, opts = {}) {
   const curbGeos = [];
   const hedgeGeos = [];
   const SW_TOP = 0.22;
+  // Lawn laid over a sidewalk or a partial park's edge: its top (0.27) is 1 cm above the 0.26 park walks (PARK_Y) that it
+  // overlaps where a partial lawn ring runs over a neighbouring park block's paving. At 0.26 the two upward faces were
+  // exactly coplanar (docs/observations/visual-flicker-2026-12-01.md).
+  const SIDEWALK_LAWN_H = 0.07;
   const isParkBlock = (b) => b.park > 0.6 && !b.median && b.area > 250;
   for (const b of BLOCKS) {
     if (isParkBlock(b)) continue; // park blocks build their own paved perimeter (section 6)
@@ -2382,7 +2386,7 @@ function buildCityGrid(scene, opts = {}) {
           }
           const bounded = milczanska || tysiac ? intersectSimpleRings(lawn, b.poly) : [lawn];
           const pieces = segs.length ? bounded.flatMap((piece) => cutSlab(piece, segs, 0)) : bounded;
-          for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry);
+          for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry);
         }
       }
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -2430,18 +2434,18 @@ function buildCityGrid(scene, opts = {}) {
     const ring = [];
     for (let i = 0; i < surface.ring.length; i += 2) ring.push({ x: surface.ring[i], z: surface.ring[i + 1] });
     for (const piece of cutSlab(ring, campusCuts, 0)) {
-      parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry);
+      parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry);
     }
   }
 
   // 6b. KOŚCIÓŁ MATKI BOSKIEJ BOLESNEJ'S CHURCHYARD (city-config.js MB_BOLESNA_CHURCHYARD): the unnamed square round the
   //    church is paved by the plaza pass above, but the real yard is lawn under trees on three sides. A flat lawn slab
-  //    (0.2 m + 0.06 m like the part-park lawns, so its top is 2 cm over the 0.24 m plaza paving) is drawn on it with
+  //    (0.2 m + 0.07 m like the part-park lawns, so its top is 3 cm over the 0.24 m plaza paving) is drawn on it with
   //    the Grota Maryjna plaza as its hole, leaving the forecourt and the path round the walls as paving. A slab, not
   //    a granite-coped park bed: the bed pass insets 5 m inside a park block, and block 1137 (the church lot) is only
   //    3-10 m wider than the church. No footprint, route or collider is added (pedestrian routes follow the roadside
   //    sidewalks, not plazas); the trees get the usual trunk colliders and street-details.js's wall predicate.
-  parkLawnGeos.push(createExtrudedPolygonMesh(MB_BOLESNA_CHURCHYARD.lawnOuter, SW_TOP - 0.02, 0.06, lawnMat, true, false,
+  parkLawnGeos.push(createExtrudedPolygonMesh(MB_BOLESNA_CHURCHYARD.lawnOuter, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat, true, false,
     MB_BOLESNA_CHURCHYARD.lawnHoles).geometry);
   for (const t of MB_BOLESNA_CHURCHYARD.trees) {
     treeSites.push({ x: t.x, y: SW_TOP + 0.04, z: t.z, scale: t.scale, species: t.species });
@@ -2497,7 +2501,7 @@ function buildCityGrid(scene, opts = {}) {
     if (sitePathSegs.length) pieces = pieces.flatMap((piece) => cutSlab(piece, sitePathSegs, 0));
     for (const piece of pieces) {
       if (piece.length >= 3 && Math.abs(polygonCentroidArea(piece)) > 0.1) {
-        siteLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry);
+        siteLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry);
       }
     }
   }

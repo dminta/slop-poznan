@@ -141,8 +141,8 @@ export async function runParkAudit() {
   );
   // Capture partial-park lawns in Section 6B
   gridSrc = gridSrc.replace(
-    '          for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry);',
-    '          for (const piece of pieces) { capture({ type: "partParkLawn", blockId: b.id, piece }); parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry); }'
+    '          for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry);',
+    '          for (const piece of pieces) { capture({ type: "partParkLawn", blockId: b.id, piece }); parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry); }'
   );
 
   const capture = (ev) => {

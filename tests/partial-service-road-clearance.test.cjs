@@ -84,7 +84,7 @@ test('partial park lawns keep the six mapped service-road corridors clear', asyn
   const config = await import('../js/city-config.js');
   const { GEO } = await import('../js/geodata.js');
   const source = readFileSync(join(__dirname, '../js/city-grid.js'), 'utf8');
-  const marker = 'for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry);';
+  const marker = 'for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry);';
   assert.ok(source.includes(marker));
   const clipped = new Map();
   const ids = new Set([149, 209, 266, 326, 607, 887]);

@@ -59,7 +59,7 @@ test('the Teatr Polski lawns are drawn whole and the car park is furnished', asy
     globals: {
       console: { info() {}, warn() {}, log() {} },
       recordPolygon: (pts, bottom, height) => {
-        if (Math.abs(bottom - 0.2) < 1e-9 && Math.abs(height - 0.06) < 1e-9) lawns.push(pts);
+        if (Math.abs(bottom - 0.2) < 1e-9 && Math.abs(height - 0.07) < 1e-9) lawns.push(pts);
       },
       recordParking: (ring) => parking.push(ring),
       recordPath: (path) => paths.push(path)

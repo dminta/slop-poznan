@@ -1092,12 +1092,15 @@ function buildOverpass(group, spec, mats, colliders, panelGeo, options = {}) {
 }
 
 // One balustrade panel in its (along, up) plane, centred on x = 0, 0.25 m thick: a round-arched opening under a top
-// rail, so the street can see the tracks below
+// rail, so the street can see the tracks below. The opening's floor is a horizontal face over the sidewalk that runs
+// under the balustrade: at 0.22 m it was exactly coplanar with city-grid's sidewalk top (SW_TOP) and the two materials
+// flickered in every arch (docs/observations/visual-flicker-2026-12-01.md), so it sits 5 cm above it.
 const BALUSTRADE_PANEL = 2.4;
+const ARCH_SILL = 0.27;
 function createBalustradePanel() {
   const w = BALUSTRADE_PANEL * 0.5;
   const shape = new THREE.Shape([new THREE.Vector2(-w, 0), new THREE.Vector2(w, 0), new THREE.Vector2(w, 0.94), new THREE.Vector2(-w, 0.94)]);
-  shape.holes.push(roundArchPath(0, 0.22, 0.62, 0.3));
+  shape.holes.push(roundArchPath(0, ARCH_SILL, 0.62, 0.3));
   const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false, curveSegments: 1 });
   geo.translate(0, 0, -0.125);
   return geo;

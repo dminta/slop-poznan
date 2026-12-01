@@ -549,12 +549,12 @@ function churchyardWorld() {
   const onLawn = (x, z) => inRing(yard.lawnOuter, x, z) && !yard.lawnHoles.some((h) => inRing(h, x, z));
   const colliders = [...landmarks.colliders, ...cityBlocks.colliders];
   return { ...world, site, yard, church, inRing, ringDist, onLawn, colliders, lawnMeshes: recordedMeshes.filter((m) => (
-    Math.abs(m.bottomY - 0.2) < 1e-9 && Math.abs(m.height - 0.06) < 1e-9 && m.pts === yard.lawnOuter)) };
+    Math.abs(m.bottomY - 0.2) < 1e-9 && Math.abs(m.height - 0.07) < 1e-9 && m.pts === yard.lawnOuter)) };
 }
 
 test('Kościół MB Bolesnej churchyard: one lawn slab on the plaza, north, east and south of the church, none inside it', () => {
   const { config, site, yard, church, inRing, ringDist, onLawn, lawnMeshes } = churchyardWorld();
-  assert.equal(lawnMeshes.length, 1, 'the yard lawn is drawn once, as the 0.2 m + 0.06 m slab of the part-park lawns');
+  assert.equal(lawnMeshes.length, 1, 'the yard lawn is drawn once, as the 0.2 m + 0.07 m slab of the part-park lawns');
   assert.equal(lawnMeshes[0].holes.length, 1, 'with the Grota Maryjna plaza as its hole');
   // The square is the OSM plaza with the church outline as its hole; the lawn lies inside it, 0.6 m from its kerb.
   const plaza = config.PLAZAS[87];

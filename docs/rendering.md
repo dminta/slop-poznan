@@ -93,6 +93,13 @@
   `attribute.pbo` texture: updating only the buffer attribute leaves rendered poses frozen. This property is a
   three.js backend dependency; recheck both draw errors and movement after CDN updates.
 - **Reversed depth:** a custom `vertexNode` that has to sit on the far plane writes clip `z = 0`, not `z = w`. The SkyMesh patch in `LightingSystem` shows how.
+- **Layer gaps (measured 2026-12-01):** the scene depth buffer is reversed float32 on WebGPU and on the WebGL2 fallback (`EXT_clip_control`
+  present, `renderer.reversedDepthBuffer` true, 0.35 m near, 32 km far). Probe planes 300 m under the camera (and 1,500 m) with different triangulations
+  separated cleanly from 0.2 mm; 0.1 mm still showed rare stripes and 0.05 mm or less fought. So upward faces that are different materials only
+  fight when they are *exactly* coplanar: a gap of 1 cm (granite bed 0.40 / lawn 0.41) or 2 cm (plaza 0.24 / sidewalk 0.22) is safe on both backends, and the old "keep layers
+  3–5 cm apart" rule is stricter than the buffer needs. Recommend at least 1 cm between two visible upward faces of different materials and never put them at one
+  height; 3 mm is only the measured top-down minimum near the origin (probes looked straight down, 300 m and 1,500 m away), and grazing street-eye views or
+  outskirts vertices around 8 km (float32 step ~0.5 mm, e.g. the airport at x −6300…−8700) have less margin; `docs/observations/visual-flicker-2026-12-01.md` has the census recipe (up-facing triangles in the live scene paired by height) that found the cases fixed that day.
 - Leave `scene.background = null`. Setting a Color forces a clear inside `Background.update`, which wipes cascade 0 while cascade 1 renders. The sky is the `SkyMesh` dome, scaled to 200 km so the camera stays inside it anywhere over the outskirts.
 
 ## Time of day (lighting state)

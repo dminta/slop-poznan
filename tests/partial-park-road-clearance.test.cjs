@@ -33,7 +33,7 @@ test('partial park lawns leave Skromna and Zmartwychwstańców clear', async () 
   const { GEO } = await import('../js/geodata.js');
   const source = readFileSync(join(__dirname, '../js/city-grid.js'), 'utf8');
   const marker = 'const shape = createWorldXZShape(pts, holes);';
-  const piecesMarker = 'for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, 0.06, lawnMat).geometry);';
+  const piecesMarker = 'for (const piece of pieces) parkLawnGeos.push(createExtrudedPolygonMesh(piece, SW_TOP - 0.02, SIDEWALK_LAWN_H, lawnMat).geometry);';
   assert.ok(source.includes(marker));
   assert.ok(source.includes(piecesMarker));
   const lawns = [];
@@ -48,7 +48,7 @@ test('partial park lawns leave Skromna and Zmartwychwstańców clear', async () 
         clipped.set(block.id, { lawn, pieces });
       }
     }, recordPolygon: (pts, bottom, height) => {
-      if (Math.abs(bottom - 0.2) < 1e-9 && Math.abs(height - 0.06) < 1e-9) lawns.push(pts);
+      if (Math.abs(bottom - 0.2) < 1e-9 && Math.abs(height - 0.07) < 1e-9) lawns.push(pts);
     } }
   });
   grid.buildCityGrid(inert());

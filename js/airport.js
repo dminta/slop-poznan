@@ -15,7 +15,15 @@ import { createCurtainWallMaterial } from './tsl-materials.js';
 // and approach lights red/white.
 
 const SURFACE_Y = 0.035; // above the land deck at y = 0
+// Taxiway/apron/helipad tarmac sits 5 mm under the runway concrete: the taxiway rings overlap the runway ring over
+// ~10,500 m² (e.g. (-8710, -1801), (-7123, -1319)) and both were drawn at exactly SURFACE_Y, so concrete and tarmac
+// fought there. The runway wins at the junctions; the depth buffer separates 0.2 mm.
+const TARMAC_Y = SURFACE_Y - 0.005;
 const MARK_Y = 0.055; // paint above the tarmac
+// Yellow paint (taxiway centrelines, jet-bridge stop bars) crosses the white apron and runway marks, and both were drawn
+// at exactly MARK_Y: coplanar faces fight in the depth buffer (7 triangles at (-6350, -1093)). The depth buffer separates
+// 0.2 mm; 5 mm keeps the paint visually flat.
+const YELLOW_LIFT = 0.005;
 const LIGHT_Y = 0.38;
 const RUNWAY_EDGE_STEP = 60;
 const TAXIWAY_EDGE_STEP = 30;
@@ -337,16 +345,16 @@ function buildAirport(scene) {
       addPolygon(concrete, pts, SURFACE_Y);
       addRunwayMarkings(white, lights, f);
     } else if (a.kind === 'taxiway') {
-      addPolygon(tarmac, pts, SURFACE_Y);
+      addPolygon(tarmac, pts, TARMAC_Y);
       const line = a.line ? ringPts(a.line) : null;
       const len = line ? lineLength(line) : 0;
       const width = len > 0 ? Math.abs(ringArea(pts)) / len : f.width;
       addTaxiwayMarkings(yellow, lights, f, line, width);
     } else if (a.kind === 'apron') {
-      addPolygon(tarmac, pts, SURFACE_Y);
+      addPolygon(tarmac, pts, TARMAC_Y);
       addApronMarkings(yellow, f);
     } else if (a.kind === 'helipad') {
-      addPolygon(tarmac, pts, SURFACE_Y);
+      addPolygon(tarmac, pts, TARMAC_Y);
       addHelipadMarkings(white, f);
     } else if (a.kind === 'terminal') {
       const h = a.h || 8;
@@ -394,6 +402,7 @@ function buildAirport(scene) {
   addMesh(concrete, surfaceMat, 'AirportRunway');
   addMesh(tarmac, tarmacMat, 'AirportTarmac');
   addMesh(white, whiteMat, 'AirportMarkingsWhite');
+  for (let i = 1; i < yellow.pos.length; i += 3) yellow.pos[i] += YELLOW_LIFT;
   addMesh(yellow, yellowMat, 'AirportMarkingsYellow');
   addMesh(walls, glassMat, 'AirportTerminalWalls', true);
   addMesh(roofs, roofMat, 'AirportTerminalRoofs', true);

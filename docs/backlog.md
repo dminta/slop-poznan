@@ -380,8 +380,15 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   dated refurbishment record becomes available. Its narrow gabled exterior above curved interior glazing is now
   resolved from GUGiK/GEOPOZ imagery (13 × 17 m approximation); 14 m eaves / 3.5 m rise remain model assumptions.
   [Hall-roof evidence, 2026-11-13](observations/kit-roofs-2026-11-13.md#hall-weather-roof-review-2026-11-13).
-- Continue landmark-placement and scenic-camera checks, panel-material shimmer, balcony LOD transitions and
-  platform/slab flicker where surfaces are only 1 cm apart.
+- Flicker, shimmer and pop-in (2026-12-01 pass, [record](observations/visual-flicker-2026-12-01.md)): four exactly-coplanar
+  pairs fixed (the runway concrete / taxiway tarmac tie among them; a big-triangle area pass found no other visible exact tie). Open: (a) landmark interior floors that share a height with another landmark's slab, found by the census at
+  y 9.76 m (1042, 471) 38 triangles, y 6.5 m (-1695, 566) 16, y 11.36 m (945, 640) 8, y 6.65 m (-69, 21) 6 and y 9.0–11.8 m along
+  x 6–10, z 20–66 (the Rynek block): they are probably inside buildings, so confirm they are visible before moving any; (b) the
+  0.22 m park curb under a non-park block's sidewalk at (-7777…-7757, 485…601), only its 10 cm rim can show; (c) the vertical
+  (facade / sign / glass) scan was not done, only the landmark doubled-face method of the earlier records; (d)
+  instanced meshes (street furniture, balcony stacks) were skipped by the census; (e) balcony LOD pop-in and panel-material shimmer
+  were code analysis only, not measured in the browser; scenic cameras were swept on WebGL2 low only, not WebGPU high, and the
+  Bałtyk scenic tile has a dark band down its left edge (about 1/8 of the frame) that needs a look.
 
 ### Signals, traffic and audio
 
