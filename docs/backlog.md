@@ -385,11 +385,12 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- **Bus–pedestrian near-contact west of Dworzec (found 2026-11-30, needs a decision).** On the 12.3 m crossing of node `4751`
-  at (−1589, 561) an 18 m bus (`held = 'pedestrian'`, 9.2–9.4 m/s, barely slowing) passed a walking pedestrian with the walker's
-  centre 0.04 m outside its hull's front corner; the same bus and crossing gave a walker inside the hull inflated by 0.2 m in an
-  earlier load. Traffic/pedestrian behaviour (yield decision), so left unchanged; judge any fix with `accept-traffic`.
-  [Record](observations/browser-checks-2026-11-30.md#5-defects-and-findings-nothing-fixed-here).
+- **Bus–pedestrian near-contact west of Dworzec (fixed 2026-12-01).** A vehicle longer than (or too fast for) the short link
+  before a give-way zebra only tested that zebra with its nose at the line; `zebraBeyond` now decides at the previous junction's
+  line and brakes inside its connector. Walker passes < 0.5 m of cars and buses: 587 → 450 over 20 seeds (CI of the per-seed
+  difference [−9.65, −4]), overlaps 233 → 134 ([−6.45, −3.4]); 134 overlaps remain from other causes (not diagnosed). The info
+  metric km/h Wilda read worse (−1.03, CI [−1.72, −0.39]) while the gated overall speed stayed within noise.
+  [Record](observations/bus-yield-2026-12-01.md).
 - Rendered demand crossings: 9 of the browser's 26 nodes on WebGPU high and 3 on WebGL2 low checked 2026-11-30 (request →
   amber → red → WALK → flashing → road green at the plan offsets, heads equal to the logic) in
   [that record](observations/browser-checks-2026-11-30.md); the other 17 run the same plan code and are unsampled.

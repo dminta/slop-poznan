@@ -93,6 +93,18 @@ const TOOLS = {
       byDistrict
     };
   },
+  // Walker clearance (tools/audit-walker-clearance.mjs): moving road vehicles and trams passing people on a crosswalk
+  walker: async (dir, seed) => {
+    // A baseline ref older than the audit has no such tool; the walker metrics are then left out of the table.
+    if (!existsSync(join(dir, 'tools/audit-walker-clearance.mjs'))) return null;
+    const out = await run(dir, 'audit-walker-clearance.mjs', ['--seed', String(seed), '--minutes', String(MINUTES), '--fps', String(FPS), '--json']);
+    const r = JSON.parse(out.trim().split('\n').pop());
+    const road = (k) => r.total.car[k] + r.total.bus12[k] + r.total.bus18[k];
+    return {
+      near: road('near'), overlap: road('overlap'), pairs: road('pairs'), bus18Near: r.total.bus18.near, bus12Near: r.total.bus12.near,
+      carNear: r.total.car.near, tramNear: r.total.tram.near, tramOverlap: r.total.tram.overlap
+    };
+  },
   ped: async (dir, seed, tmp) => {
     const file = join(tmp, `ped-${seed}.json`);
     await run(dir, 'audit-ped-overlaps.mjs', ['--seeds', String(seed), '--fps', String(FPS), '--json', file]);
@@ -126,7 +138,7 @@ async function pool(tasks, limit) {
 }
 
 async function main() {
-  const kinds = ['bench', 'tram', ...(WITH_PED ? ['ped'] : []), ...(WITH_DEMAND ? ['demand'] : [])];
+  const kinds = ['bench', 'tram', 'walker', ...(WITH_PED ? ['ped'] : []), ...(WITH_DEMAND ? ['demand'] : [])];
   const tmp = mkdtempSync(join(tmpdir(), 'accept-traffic-'));
   let baseDir = null;
   let workDir = null;
@@ -203,6 +215,15 @@ async function main() {
       metric('km/h all', 'higher', true, (d) => d.bench.kmhAll),
       ...DISTRICT_KEYS.map((k) => metric(`km/h ${k}`, 'higher', false, (d) => d.bench.kmh[k]))
     ];
+    if (['base', 'work'].every((side) => SEEDS.every((s) => data[side][s].walker != null))) {
+      comparisons.unshift(
+        metric('walker passes < 0.5 m (cars, buses)', 'lower', true, (d) => d.walker.near),
+        metric('walker overlaps (cars, buses)', 'lower', true, (d) => d.walker.overlap),
+        metric('walker passes < 0.5 m, 18 m buses', 'lower', false, (d) => d.walker.bus18Near),
+        metric('walker passes < 0.5 m, cars', 'lower', false, (d) => d.walker.carNear),
+        metric('walker passes < 0.5 m, trams', 'lower', false, (d) => d.walker.tramNear)
+      );
+    }
     if (WITH_PED) {
       comparisons.push(metric('ped clusters', 'lower', true, (d) => d.ped.clusters));
       comparisons.push(metric('ped overlap pairs/s', 'lower', false, (d) => d.ped.pairsPerSecond));
@@ -215,7 +236,7 @@ async function main() {
     const patterns = (side) => Object.fromEntries(SEEDS.map((s) => [s, data[side][s].bench.deadlockPatterns]));
     const newPatterns = newDeadlockPatterns(patterns('base'), patterns('work'));
     if (['base', 'work'].every((side) => SEEDS.every((s) => data[side][s].tram?.tolerantPairs != null))) {
-      comparisons.splice(1, 0, metric('car–tram pairs (5 cm tolerant)', 'lower', false, (d) => d.tram.tolerantPairs));
+      comparisons.splice(comparisons.findIndex((c) => c.name === 'holds > 120 s'), 0, metric('car–tram pairs (5 cm tolerant)', 'lower', false, (d) => d.tram.tolerantPairs));
     }
     const failed = failures(comparisons, newPatterns);
 
@@ -224,7 +245,7 @@ async function main() {
       '95 % CI is a paired bootstrap of the mean diff per seed.\n');
     console.log(summaryTable(comparisons));
     console.log('\nPer-seed paired values (baseline → working (diff)):\n');
-    console.log(perSeedTable(comparisons.slice(0, 3)));
+    console.log(perSeedTable(comparisons.filter((c) => ['walker passes < 0.5 m (cars, buses)', 'walker overlaps (cars, buses)', 'car–tram pairs', 'holds > 120 s', 'deadlocks'].includes(c.name))));
     console.log(`\nNew deadlock patterns (in ≥ 3 working seeds, none of the baseline's): ${newPatterns.length ? newPatterns.map((p) => `${p.signature} [${p.seeds.join(' ')}]`).join('; ') : 'none'}`);
     console.log(failed.length ? `\nREGRESSION: ${failed.join('; ')}` : '\nNo statistically clear regression.');
     if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ base: BASE, seeds: SEEDS, shift: SHIFT, hashes, comparisons, newPatterns, failed, data }, null, 2));

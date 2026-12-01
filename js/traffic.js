@@ -1084,6 +1084,18 @@ function createTrafficSystem(
     return false;
   }
 
+  // Is anyone on the zebra at the end of f, the link v is about to enter, while v, its front bumper dEnd metres before
+  // that link's stop line, passes it? Only for a vehicle that could not yet stop for it once its centre is out of the
+  // intersection (a bus longer than a 10 m link between a signal and a zebra: Poznań Główny node 4751, an 18 m bus at
+  // 9 m/s with its nose at the line the moment it became the link's vehicle, while mayEnter's own test, made only then,
+  // saw the walkers it had been refused for: they stepped off because it could still stop 15 m earlier). People on
+  // the zebra count, those waiting at its curb do not: they step off by the same canStopBefore test.
+  function zebraBeyond(v, f, j, dEnd) {
+    const n = f.to;
+    if (!n || n.walkers.length === 0 || canStopBefore(v, f.len - v.half)) return false;
+    return pedestrianOn(n, f.inSide, laneCoord(f, j, f.inArm), 0, timeTo(v, dEnd + (f.crosswalkEnd ?? f.setbackTo + CROSSWALK) + 2 * v.half), true);
+  }
+
   // How far before the end of a connector into f its crosswalk starts, with 0.5 m to spare (road-network.js: the stop
   // line f starts at is setbackFrom beyond the CROSSWALK band)
   const shortOfZebra = (f) => f.setbackFrom + CROSSWALK + 0.5;
@@ -1379,6 +1391,7 @@ function createTrafficSystem(
     const turn = v.pedWait > PED_COURTESY && !n.signal;
     if (pedestrianOn(n, e.inSide, laneCoord(e, v.lane, e.inArm), 0, timeTo(v, d + (e.crosswalkEnd ?? e.setbackTo + CROSSWALK) + 2 * v.half), turn)) return refuse(v, 'pedestrian');
     if (wait < 0 && pedestrianOn(n, f.outSide, laneCoord(f, j, f.outArm), timeTo(v, d + c.len - shortOfZebra(f)), timeTo(v, d + c.len - f.setbackFrom + 2 * v.half), turn)) return refuse(v, 'pedestrian');
+    if (zebraBeyond(v, f, j, d + c.len + f.len)) return refuse(v, 'pedestrian');
     const vs = v.s - e.len - c.len; // where on f it would be now
     if (!room(f, j, v, !stoppable)) return refuse(v, 'room');
     if (alongside(f, j, v, vs, m.turn !== 'S') || mergingAhead(v, f, j)) return refuse(v, 'merge');
@@ -1604,6 +1617,7 @@ function createTrafficSystem(
       worst = Math.min(follow(v, f.occ[v.out], vs), follow(v, e.occ[v.lane], e.len + v.cs));
       if (worst < 0) why = 'car';
       if ((t = signalAhead(v, f, f.len - vs - v.half)) < worst) { worst = t; why = 'signal'; }
+      if (zebraBeyond(v, f, v.out, f.len - vs - v.half) && (t = stopAt(v, f.len - vs - v.half)) < worst) { worst = t; why = 'pedestrian'; }
       // someone crossing the way out: wait for them inside the intersection, short of the crosswalk
       const d = v.conn.len - shortOfZebra(f) - v.cs - v.half;
       const peds = pedsOut(v, d);

@@ -23,7 +23,7 @@ function intersectionHarness() {
   const car = { edge, move: { to: exit, out: [0], turn: 'S' }, lane: 0, s: 80, speed: 4,
     driver: { b: 3 }, half: 2.25, wait: 0, commit: null, isPolice: false };
   const state = { phase: 'red', occupied: false, pedestrians: false, space: true, conflict: false, tram: false,
-    nextTram: false, shortLink: false, stoppable: true };
+    nextTram: false, shortLink: false, stoppable: true, zebra: false };
   const context = {
     clock: 0,
     LOOKAHEAD: 70,
@@ -47,6 +47,7 @@ function intersectionHarness() {
     shortLinkTramBlocked: () => state.shortLink,
     reservationRefused: () => false,
     tramRefusedClose: () => state.nextTram,
+    zebraBeyond: () => state.zebra,
     refuse: (v, why) => { v.held = why; return false; },
     PED_COURTESY: 5, SHORT_SIGNAL_LINK: 12, BOX_WAIT_EXIT: 17.5
   };
@@ -567,6 +568,55 @@ test('entry checks pedestrians for the whole incoming compound crossing span', (
   h.context.pedestrianOn = (...args) => { calls.push(args); return false; };
   assert.equal(h.mayEnter(h.car, 18), true);
   assert.equal(calls[0][4], 18 + 25 + 2 * h.car.half, 'a peer walker arriving after the nominal zebra still conflicts');
+});
+
+// Poznań Główny node 4751 (seed 4242, 71 s): an 18 m bus left the signal at (-1580, 532) at 9 m/s onto the 10 m link whose
+// end is the zebra of the give-way junction 4751. Its centre became the link's vehicle only with its nose at that line,
+// too late to stop, while the walkers on the zebra had stepped off because the bus could still stop 15 m before.
+test('a vehicle longer than the link yields to the zebra at its end before it enters the link', () => {
+  const next = { walkers: [{}], signal: false };
+  const link = { to: next, len: 10, inSide: 0, setbackTo: 0, inArm: 0 };
+  const calls = [];
+  const context = {
+    CROSSWALK: 4.3, laneCoord: () => 7, timeTo: (v, d) => d,
+    // the stopping test of the real canStopBefore: needs v^2 / (2 b) metres
+    canStopBefore: (v, d) => d > (v.speed * v.speed) / (2 * v.driver.b),
+    pedestrianOn: (...args) => { calls.push(args); return true; }
+  };
+  const zebraBeyond = trafficFunction('zebraBeyond', context);
+  const bus = { half: 9, speed: 9, driver: { b: 1.5 } };
+  assert.equal(zebraBeyond(bus, link, 0, 40), true, 'an 18 m bus on a 10 m link cannot stop for the zebra later');
+  assert.equal(calls[0][0], next);
+  assert.equal(calls[0][1], 0);
+  assert.equal(calls[0][2], 7);
+  assert.equal(calls[0][3], 0);
+  assert.equal(calls[0][4], 40 + 4.3 + 18, 'until its tail has left the crossing');
+  assert.equal(calls[0][5], true, 'people waiting at the curb do not hold it');
+  const car = { half: 2.2, speed: 9, driver: { b: 3 } };
+  link.len = 40;
+  assert.equal(zebraBeyond(car, link, 0, 70), false, 'a car on a long link stops for the zebra when it gets there');
+  link.len = 10;
+  assert.equal(zebraBeyond({ ...car, speed: 3 }, link, 0, 40), false, 'a slow car can stop short of the zebra after the link starts');
+  assert.equal(zebraBeyond(car, link, 0, 40), true, 'a fast car on the same 10 m link cannot');
+  next.walkers.length = 0;
+  assert.equal(zebraBeyond(car, link, 0, 40), false, 'nobody on the crosswalks of the next junction');
+});
+
+test('entry refuses a bus for walkers on the zebra at the end of a link shorter than its body', () => {
+  const h = intersectionHarness();
+  h.state.phase = 'green';
+  h.car.half = 9;
+  h.context.pedestrianOn = (n) => n === h.car.move.to.to;
+  // it can stop at the line of the signal, but not for the zebra beyond the 10 m link
+  h.context.zebraBeyond = trafficFunction('zebraBeyond', { ...h.context, canStopBefore: () => false });
+  h.car.move.to.to = { walkers: [{}], signal: false };
+  h.car.move.to.len = 10;
+  h.car.move.to.inSide = 0;
+  h.car.move.to.setbackTo = 0;
+  assert.equal(h.mayEnter(h.car, 18), false);
+  assert.equal(h.car.held, 'pedestrian');
+  h.car.move.to.to.walkers.length = 0;
+  assert.equal(h.mayEnter(h.car, 18), true, 'a clear zebra beyond lets it in');
 });
 
 test('police pass red and amber signals while ordinary cars stop', () => {
@@ -1194,7 +1244,7 @@ test('a driver kept waiting at an unsignalised zebra gets its turn: people still
     stopAt: () => -3, boxBusy: () => false, ahead: () => null, connector: () => ({ len: 20 }), yieldToCrossTraffic: () => false,
     pedestrianOn: (n, side, coord, t0, t1, onIt) => (calls.push(onIt), !onIt), laneCoord: () => 0, timeTo: () => 1, room: () => true,
     alongside: () => false, mergingAhead: () => null, tramBlocks: () => false, shortLinkTramBlocked: () => false, reservationRefused: () => false,
-    refuse: (v, why) => ((v.held = why), false)
+    zebraBeyond: () => false, refuse: (v, why) => ((v.held = why), false)
   });
   car.speed = 0;
   car.pedWait = 3;

@@ -440,7 +440,9 @@ node tools/accept-traffic.mjs --base HEAD            # uncommitted edits against
 node tools/accept-traffic.mjs --base poznan --ped --demand --jobs 6
 ```
 
-- **What runs:** per seed and tree, `bench-traffic.mjs` (7 districts, 5 min, 15 fps) and `audit-tram-overlaps.mjs`;
+- **What runs:** per seed and tree, `bench-traffic.mjs` (7 districts, 5 min, 15 fps), `audit-tram-overlaps.mjs` and
+  `audit-walker-clearance.mjs` (the same 7 districts plus Poznań Główny: moving cars and buses within 0.5 m of, or over, a walker
+  on a crosswalk, by length class; `--log x,z` traces one place frame by frame; trams are reported but not gated);
   `--ped` adds `audit-ped-overlaps.mjs` (3 min, 8 focus points), `--demand` adds `audit-demand-crossings.mjs`. The baseline
   is `git worktree add --detach` in a temp dir (removed afterwards, also on Ctrl-C); each tree runs its own `tools/`.
   `--work REF` replaces the working tree with another ref (to re-measure an old commit pair); `--base worktree`
@@ -454,7 +456,7 @@ node tools/accept-traffic.mjs --base poznan --ped --demand --jobs 6
   default. `BENCH_RUNTIME_HEADS=0` skips it (the pre-shift world), `=noshift` runs it without the shift (a control: the call alone
   changes trajectories), `BENCH_STOP_MIN_LINK=12|0` overrides the shipped 17.5 m minimum link length. `accept-traffic` keys its cache
   by both variables, on both sides.
-- **Cost:** about 3 CPU-minutes per seed and tree for bench + tram; the default 20 seeds × 2 trees ≈ 2 CPU-hours, so
+- **Cost:** about 3 CPU-minutes per seed and tree for bench + tram, and the walker audit (8 districts) adds about 50 % on top; the default 20 seeds × 2 trees ≈ 2 CPU-hours, so
   roughly 25–30 min at `--jobs 6`. Results are cached per (tree content hash, tool, seed, minutes, fps) in the
   gitignored `.accept-cache/`: the hash covers `js/` and `tools/` as they are on disk, so a rerun with the same code, and
   the baseline side of every later comparison against the same ref, cost nothing. `--no-cache` forces a rerun. Identical
@@ -462,15 +464,15 @@ node tools/accept-traffic.mjs --base poznan --ped --demand --jobs 6
 - **Reading it:** the table lists, per metric, the baseline and working totals over the seeds, the mean paired
   difference per seed (working − baseline) and its 95 % paired-bootstrap CI (10 000 resamples over seeds, fixed
   PRNG). Verdict `better` / `worse` only when the whole interval lies on one side of zero; touching zero is
-  `within noise`. Gates (their `worse` fails the run): car–tram pairs, holds > 120 s, deadlocks, max wait, overall
+  `within noise`. Gates (their `worse` fails the run): walker passes < 0.5 m and walker overlaps (cars, buses; `tools/audit-walker-clearance.mjs`), car–tram pairs, holds > 120 s, deadlocks, max wait, overall
   km/h, and with the options ped clusters and the demand audit's road-green counts. Per-district km/h, ped pairs/s,
   starved requests and `car–tram pairs (5 cm tolerant)` are `(info)`. The tolerant car–tram count and the tram audits'
   `overlapPairsTolerant` use the depth metric from `tools/rect-penetration.mjs` (see the audits above); the raw count
   stays the gate, so a body-rectangle tangency cannot fail a run on its own. A baseline ref older than the tolerance
-  flag reports no tolerant count, and the metric is then left out of the table. A new deadlock pattern also fails: the same
+  flag reports no tolerant count, and the metric is then left out of the table; a baseline ref without `tools/audit-walker-clearance.mjs` likewise drops the walker rows. A new deadlock pattern also fails: the same
   district and junction set in ≥ 3 working seeds and in none of the baseline's. Exit status 0 is "no statistically clear
   regression"; 1 is a gate failure; 2 is a crash.
-- **Limits:** each gate has about a 5 % false-alarm rate (more across the ten gated metrics), and 20 seeds only resolve
+- **Limits:** each gate has about a 5 % false-alarm rate (more across the twelve gated metrics), and 20 seeds only resolve
   shifts above the floor in [observations/traffic-noise-2026-11-15.md](observations/traffic-noise-2026-11-15.md).
   `within noise` means "not shown", not "equal"; a suspected small regression needs more seeds (`--seeds`, the cache keeps
   the earlier ones). Counts with mostly zeros (deadlocks) are only flagged when the pattern repeats. The same
