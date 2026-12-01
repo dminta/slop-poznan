@@ -1,6 +1,6 @@
 # Poznań backlog
 
-Updated 2026-11-15. Only remaining work, open decisions and outstanding browser checks are listed below.
+Updated 2026-12-01. Only remaining work, open decisions and outstanding browser checks are listed below.
 Implementation details and completed measurements live in the [topic docs](../AGENTS.md#docs) and
 [observation records](observations/). Original phase references refer to the [archived port plan](archive/poznan-plan.md).
 
@@ -324,14 +324,9 @@ share are not thinned; [central-density record](observations/central-density-202
      Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
      demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
      ([record](observations/palmiarnia-2026-11-27.md)).
-     Termy Maltańskie follow-ups: done 2026-11-28 — the entrance forecourt's paved approach now meets the ul. Termalna
-     loop pavement flush on the block 612 lawn-bed edge, the four generic villas on the surveyed entrance parking and
-     lake beach are reserved out of block 612, and the east and west slide basins are real pale-turquoise pool-water
-     pools with visible floors and copings (not the city lake material)
-     ([revision record](observations/termy-revision-2026-11-28.md)).
-  2. **Landuse for unmapped land:** done 2026-11-30 for the classes OSM tags (allotments, garages, construction,
-     meadow/greenfield, farmland; [record](observations/landuse-2026-11-30.md)). Still bare: brownfield (14.7 ha blank),
-     quarry, plant nurseries, and the 2,660 ha of blank land (442 ha of it outside every lot) that has no landuse tag.
+  2. **Blank land without a usable landuse class:** brownfield (14.7 ha blank), quarry, plant nurseries, and the
+     2,660 ha of blank land (442 ha of it outside every lot) with no landuse tag
+     ([landuse record](observations/landuse-2026-11-30.md)).
 - Road levels and richer road-priority classification; revisit only with a runtime consumer.
 - **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building
   height source for Poznań — 946 public `.b3dm` tiles with `measuredHeight` and ground/highest/lowest roof elevations,
@@ -380,36 +375,21 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   dated refurbishment record becomes available. Its narrow gabled exterior above curved interior glazing is now
   resolved from GUGiK/GEOPOZ imagery (13 × 17 m approximation); 14 m eaves / 3.5 m rise remain model assumptions.
   [Hall-roof evidence, 2026-11-13](observations/kit-roofs-2026-11-13.md#hall-weather-roof-review-2026-11-13).
-- Flicker, shimmer and pop-in (2026-12-01, records [round 1](observations/visual-flicker-2026-12-01.md) and
-  [round 2](observations/visual-flicker-2-2026-12-01.md)): round 1 fixed four exact ties in the ground layers; round 2 fixed gable ends
-  vs walls (29,792 triangle pairs, browser-checked), cornices vs walls (browser-checked), coplanar facade boxes (browser-confirmed at (2475, −2244): 33k–92k → 1.1k–3.3k px flip per 4 mm nudge) and the
-  Bałtyk scenic camera (WebGPU high checked). Balcony LOD and panel shimmer were measured in the browser and need nothing; landmark
-  slab ties are covered from above. Open: (b) the 0.22 m park curb rim in the west outskirts; horizontal ties of `StreetDetails` /
-  tram instances (not scanned); roof × roof gable ends at party walls (small); overlapping generic lots (one building inside another, ~23 outskirts sites, e.g. box
-  20064 inside 20078): `separateCoplanarWalls` hides their walls, but 67 same-height flat tops (16,426 m²) still tie, probably invisible
-  (shared roof material with world-position noise); root cause in the lot generator.
+- Flicker, shimmer and pop-in (records [round 1](observations/visual-flicker-2026-12-01.md),
+  [round 2](observations/visual-flicker-2-2026-12-01.md)). Open: the 0.22 m park curb rim in the west outskirts; horizontal
+  ties of `StreetDetails` / tram instances (not scanned); roof × roof gable ends at party walls (small); overlapping generic
+  lots (one building inside another, ~23 outskirts sites, e.g. box 20064 inside 20078): `separateCoplanarWalls` hides their
+  walls, but 67 same-height flat tops (16,426 m²) still tie, probably invisible (shared roof material with world-position
+  noise); the root cause is in the lot generator.
 
 ### Signals, traffic and audio
 
-- **Bus–pedestrian near-contact west of Dworzec (fixed 2026-12-01).** A vehicle longer than (or too fast for) the short link
-  before a give-way zebra only tested that zebra with its nose at the line; `zebraBeyond` now decides at the previous junction's
-  line and brakes inside its connector. Walker passes < 0.5 m of cars and buses: 587 → 450 over 20 seeds (CI of the per-seed
-  difference [−9.65, −4]), overlaps 233 → 134 ([−6.45, −3.4]); 134 overlaps remain from other causes (not diagnosed). The info
-  metric km/h Wilda read worse (−1.03, CI [−1.72, −0.39]) while the gated overall speed stayed within noise.
-  [Record](observations/bus-yield-2026-12-01.md).
-- Rendered demand crossings: 9 of the browser's 26 nodes on WebGPU high and 3 on WebGL2 low checked 2026-11-30 (request →
-  amber → red → WALK → flashing → road green at the plan offsets, heads equal to the logic) in
-  [that record](observations/browser-checks-2026-11-30.md); the other 17 run the same plan code and are unsampled.
-  `tools/audit-demand-crossings.mjs` covers 23 headless nodes, the browser has 26 (four ids with no audit counterpart).
-- Św. Marcin green wave and crossing ticks are checked (same record): the corridor is two plans (`160`, `248`), eastbound
-  platoons pass both on green, westbound meets 248's red 8.4 s because of the `+12 s` shift (documented trade, revisit only if a
-  westbound wave is wanted); ticks match the heads at 1490 of 1490 emissions, 84 ms reaction. Not heard in a real browser.
-- Dworzec on WebGL2 low and WebGPU high with natural buses is recorded (same record): the refuge route, signals, left-turn holds,
-  waiting walkers and rear clearance behave; the one finding is the near-contact above. An 18 m articulated trailer's sweep is
-  the rigid hull of `traffic.js`, not the rendered body.
-  [Earlier Dworzec checks](observations/dworzec-2026-10-30.md), [bus population check](observations/bus-population-2026-10-30.md),
-  [previous signal coverage and limits](observations/signals-2026-10-30.md).
-- **Stop lines versus Table 7.2 (done, awaiting visual approval and merge).** Overhead heads now hang 10.7–15 m past the
+- Walker overlaps on crosswalks: 134 per 20 seeds remain after the long-bus fix (cause not diagnosed); Wilda's mean speed
+  cost of that fix is accepted ([record](observations/bus-yield-2026-12-01.md)).
+- Rendered demand crossings: 9 of the browser's 26 nodes checked 2026-11-30 (3 also on WebGL2 low); the other 17 run
+  the same plan code and are unsampled. `tools/audit-demand-crossings.mjs` covers 23 headless nodes, four browser ids
+  have no audit counterpart ([record](observations/browser-checks-2026-11-30.md)).
+- **Stop lines versus Table 7.2 (variant L17.5 is in the code; open items below).** Overhead heads now hang 10.7–15 m past the
   line; side-head stop lines move upstream on links of 17.5 m or more (**variant L17.5**, `SIDE_HEAD_MIN_LINK`; 216 of 954 approaches in the
   audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Open items:
   (1) every approach has a head (the earlier class-C pair was an audit artifact, fixed); (2) **329 side-head approaches keep a stop line
@@ -418,37 +398,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   against feff6af, all within noise: holds > 120 s 32 → 37, deadlocks 2 → 3; the base already deadlocks at Rataje@1026,1671 (seed 211)
   and Jeżyce@−2069,−470 (seed 197, kept). **Open deadlock sites under L17.5:** Wilda@−108,1867;−123,1864;−123,1931;−138,1927 (seed 103)
   and Kaponiera@−1136,127 (seed 263), both new; (4) rear-queue and WebGL2 low checks of the new head positions.
-- **Balcony clearance around signal spans and raised signal elements (fixed 2026-11-18).**
-  `tools/audit-balcony-spans.mjs` tests all 189 runtime heads (30 spans, 84 cantilevers, 74 ground, 1 bridge) and
-  4,926 live static boot-time poles/heads against all 19,426 balcony stacks (59,938 slab+railing volumes) in the
-  full-collider fixture. **Spans, cantilevers, ground heads and the bridge head are clear at 0.3 m** (nearest span mast
-  1.01 m, cantilever mast 3.18 m, ground pole 3.16 m). **One static side pole and its S-1 head at Głogowska
-  (junction 3045) clipped a first-floor balcony at block 936, Łazarz** (head gap 0.044 m, pole gap 0.096 m, y overlap
-  3.76–3.98 / 3.76–4.30; the real oriented wall is 1.196 m from the pole and the balcony projects 1.0 m). The user
-  chose to drop the balcony, not move the signal: `main.js` now calls `streetDetails.pruneBalconies(allBlocks)` after
-  the runtime heads exist and before balconies stream. It trims clashing bottom landings and drops a stack for a
-  middle clash; citywide it removed **one landing, no stack**, cost **23.1 ms** in the headless boot (3 interleaved
-  pairs), and the audit reports **0 rows** at 0.3 m. [Record](observations/balcony-spans-2026-11-18.md).
-- Span boot cost: caching per-target anchor clearance reduced median `signalHeads` 2285 → 2162 ms (−5.4%,
-  five interleaved pairs) with identical benchmark and runtime-head/anchor hashes. The older +362 ms measurement
-  used different runs, so the remaining gap is not directly established. [Performance record](observations/perf-span-boot-2026-11-18.md),
-  [signal span audit and browser check](observations/signal-spans-2026-11-17.md).
-- Overhead-head checks (done 2026-11-30): all 115 overhead heads of the browser build (the furnished-grid audit counts
-  113; the two heads that differ were not identified) were captured from the lead car and a 20 m rear-queue eye on
-  WebGPU, with a support view each, and 20 of them again on WebGL2 low; all are visible, no stay or arm touches a
-  building, wire or portal. One defect (head 94: its own mast, then the old 4.2 m static pole, hid the head) was fixed
-  by `mastOnSightline` and `poleOnSightline` in `findOverhead`; head 94 is now a span head at the 10.7 m minimum.
-  Still open: 22 span heads hang 1.5-3.5 m off their lane centre (design tolerance of the span search); head 58's
-  span is two close 10 m masts (gallows-like, visible and connected); balconies and leaf-off/wind frames are not
-  modelled in the triage.
-  [Record](observations/browser-checks-overhead-heads-2026-11-30.md), earlier
-  [signal checks](observations/browser-checks-signals-2026-11-17.md),
-  [visual coverage](observations/browser-checks-2026-11-16.md) and
-  [geometric clearance audit](observations/signal-tram-clearance-2026-11-14.md).
-- Overpass balustrade between two crossing streets that lies on a sidewalk refuge island is now dropped when shorter than 12 m
-  (parapet-roads pass); the 36 members still inside a `LANE_GUIDE` roadway are classified legit
-  ([record](observations/parapet-roads-2026-11-30.md)); structure-end pieces under 12 m went in the parapet-ends pass
-  ([record](observations/parapet-ends-2026-11-30.md)).
+- Overhead heads (all 115 checked 2026-11-30): 22 span heads hang 1.5–3.5 m off their lane centre (design tolerance of
+  the span search); heads 58 and 94 are spans on two close 10 m masts (gallows-like, visible and connected); balconies and
+  leaf-off/wind frames are not modelled in the triage ([record](observations/browser-checks-overhead-heads-2026-11-30.md)).
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.
@@ -477,7 +429,7 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   source ring by 133 m², cutting 12.3 m of track 376) were reviewed on 2026-11-19 and **accepted** as flat-world /
   rectangle approximations — a real fix needs elevated platform decks or polygon canopies, not a placement tweak.
   [Follow-up](observations/canopy-clearance-2026-11-17.md#follow-up-2026-11-19-18-elevated-track-and-19-rectangle-overbuild).
-- Listen to sirens, bells, tram motors/squeal and the noon show; verify local timing and audible range.
+- Listen to sirens, bells, tram motors/squeal, crossing ticks and the noon show; verify local timing and audible range.
 
 For each fix, record measurements and regression checks in the topic docs or observation records, and state which
 browser checks were actually performed. Remove completed tasks from this backlog; retain only unresolved work.
