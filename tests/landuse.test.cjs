@@ -109,11 +109,17 @@ async function build() {
   return world;
 }
 
-test('GEO.landuse carries the five furnished classes as flat rings with a plot angle', async () => {
+test('GEO.landuse carries the furnished classes as flat rings with a plot angle', async () => {
   const { GEO } = await build();
-  assert.deepEqual(Object.keys(GEO.landuse), ['allotments', 'garages', 'construction', 'meadow', 'farmland']);
+  assert.deepEqual(Object.keys(GEO.landuse), [
+    'allotments', 'garages', 'construction', 'meadow', 'farmland',
+    'brownfield', 'quarry', 'plant_nursery', 'village_green', 'orchard', 'farmyard'
+  ]);
   const counts = Object.fromEntries(Object.entries(GEO.landuse).map(([k, v]) => [k, v.length]));
-  assert.deepEqual(counts, { allotments: 114, garages: 22, construction: 83, meadow: 165, farmland: 9 });
+  assert.deepEqual(counts, {
+    allotments: 114, garages: 22, construction: 83, meadow: 165, farmland: 9,
+    brownfield: 13, quarry: 2, plant_nursery: 2, village_green: 8, orchard: 1, farmyard: 2
+  });
   for (const patches of Object.values(GEO.landuse)) {
     for (const [ang, ring, ...holes] of patches) {
       assert.ok(Math.abs(ang) <= Math.PI / 4 + 1e-6, 'the plot angle is folded into a quarter turn');
@@ -203,13 +209,18 @@ test('furniture avoids footprints, colliders, landmark sites and rails and is co
   const { config, GEO, blocks, railDist, isClearOfWalls, gridTrees, gridProps, first } = await build();
   const { stats, propColliders } = first;
   const treeSites = first.treeSites.slice(gridTrees.length); // what landuse planted; the grid's own come first
-  assert.deepEqual(JSON.parse(JSON.stringify(stats)), { patches: 393, haGround: 721.6, plots: 4604, sheds: 4604, garages: 980, containers: 138,
-    fencePanels: 3047, hedges: 10135, trees: 2616, colliders: 7903 });
+  assert.deepEqual(JSON.parse(JSON.stringify(stats)), {
+    patches: 421, haGround: 745.6, plots: 4604, sheds: 4604, garages: 980, containers: 138,
+    fencePanels: 3142, hedges: 10135, slabs: 39, scrub: 22, spoil: 62, polytunnels: 5, nurseryRows: 144, farmProps: 6,
+    boxes: 24866, trees: 2641, colliders: 8092
+  });
   assert.equal(propColliders.length, gridProps.length + stats.colliders + stats.trees);
-  // the merged box mesh (2 boxes per shed and garage, 12 triangles each) must stay under scene-culling's
+  assert.equal(stats.boxes, stats.sheds * 2 + stats.garages * 2 + stats.containers + stats.fencePanels + stats.hedges +
+    stats.slabs + stats.scrub + stats.spoil + stats.polytunnels * 2 + stats.nurseryRows + stats.farmProps);
+  // the merged box mesh (12 triangles per box) must stay under scene-culling's
   // PROP_PROXY_MAX_TRIS, or it stops baking into the prop shadow cells and becomes a direct caster on high
   const cap = Number(/PROP_PROXY_MAX_TRIS = (\d+)/.exec(source('scene-culling'))[1]);
-  const boxTris = (stats.sheds * 2 + stats.garages * 2 + stats.containers + stats.fencePanels + stats.hedges) * 12;
+  const boxTris = stats.boxes * 12;
   assert.ok(boxTris < cap, `${boxTris} landuse box triangles vs the ${cap} proxy cap`);
   const boxes = propColliders.slice(gridProps.length).filter((c) => c.obb);
   const aabbs = [];
@@ -300,8 +311,25 @@ test('furniture avoids footprints, colliders, landmark sites and rails and is co
   }
   assert.ok(fruit > 400);
   assert.equal(dense, 0);
-  assert.equal(treeSites.length, 2616);
+  assert.equal(treeSites.length, 2641);
   assert.deepEqual({ near, walls, rails, trunk, tiers }, { near: 0, walls: 0, rails: 0, trunk: 0, tiers: 0 });
+});
+
+test('new landuse classes (brownfield, quarry, plant_nursery, orchard, farmyard, village_green) emit props and ground cleanly', async () => {
+  const { GEO, first } = await build();
+  const { stats, propColliders, treeSites } = first;
+  assert.ok(stats.slabs > 0 && stats.scrub > 0, 'brownfield slabs and scrub placed');
+  assert.ok(stats.spoil > 0, 'quarry spoil mounds and boulders placed');
+  assert.ok(stats.polytunnels > 0 && stats.nurseryRows > 0, 'plant_nursery polytunnels and greenery rows placed');
+  assert.ok(stats.farmProps > 0, 'farmyard barn and hay props placed');
+  // Every new class patch has valid non-degenerate coordinates and every collider placed there has a finite bounding box
+  for (const key of ['brownfield', 'quarry', 'plant_nursery', 'village_green', 'orchard', 'farmyard']) {
+    for (const [ang, ring] of GEO.landuse[key]) {
+      assert.ok(Number.isFinite(ang) && ring.length >= 6);
+    }
+  }
+  assert.ok(propColliders.every((c) => Number.isFinite(c.minX) && Number.isFinite(c.maxX) && Number.isFinite(c.minZ) && Number.isFinite(c.maxZ)));
+  assert.ok(treeSites.every((t) => Number.isFinite(t.x) && Number.isFinite(t.z) && t.scale > 0));
 });
 
 test('no patch lies on mapped water (ponds inside a block are not on the block raster)', async () => {

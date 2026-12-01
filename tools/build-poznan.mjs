@@ -161,9 +161,10 @@ const GEO = {
   // { name: { x, z, w, d, h, area, ring, ang } }: w and d along the turned axes (ang, radians)
   landmarks,
   piotrowo,
-  // { allotments, garages, construction, meadow, farmland }: patches [ang, ring, hole, ...] (flat [x, z, ...] rings) of
-  // blank block land with that OSM landuse, clear of the kerb band, parks and plazas (poz-landuse.mjs). js/landuse.js
-  // lays their ground and props; ang is the plot grid's direction.
+  // { allotments, garages, construction, meadow, farmland, brownfield, quarry, plant_nursery, village_green, orchard,
+  // farmyard }: patches [ang, ring, hole, ...] (flat [x, z, ...] rings) of blank block land with that OSM landuse, clear
+  // of the kerb band, parks and plazas (poz-landuse.mjs). js/landuse.js lays their ground and props; ang is the plot
+  // grid's direction.
   landuse
 };
 

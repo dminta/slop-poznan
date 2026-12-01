@@ -324,9 +324,10 @@ share are not thinned; [central-density record](observations/central-density-202
      Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
      demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
      ([record](observations/palmiarnia-2026-11-27.md)).
-  2. **Blank land without a usable landuse class:** brownfield (14.7 ha blank), quarry, plant nurseries, and the
-     2,660 ha of blank land (442 ha of it outside every lot) with no landuse tag
-     ([landuse record](observations/landuse-2026-11-30.md)).
+  2. **Blank land without a usable landuse class:** the 2,660 ha of blank land (442 ha of it outside every lot) with no
+     landuse tag (`landfill` 0.1 ha and `vineyard` 0.0 ha omitted; `flowerbed` yields 0 patches >= 400 m² past the
+     kerb inset). `brownfield`, `quarry`, `plant_nursery`, `village_green`, `orchard` and `farmyard` are furnished
+     ([initial record](observations/landuse-2026-11-30.md), [remaining classes](observations/landuse-remaining-2026-12-01.md)).
 - Road levels and richer road-priority classification; revisit only with a runtime consumer.
 - **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building
   height source for Poznań — 946 public `.b3dm` tiles with `measuredHeight` and ground/highest/lowest roof elevations,

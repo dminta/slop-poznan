@@ -12,10 +12,11 @@
 // construction site inside a meadow keeps its own class. Greenfield (land cleared for building: grass) joins meadow.
 // Raster 2 m, opened by 2 m so slivers vanish, components of at least MIN_CELLS cells, outlines simplified at 1 m.
 //
-// Exports: landuse as { allotments, garages, construction, meadow, farmland }: each a list of patches
+// Exports: landuse as { allotments, garages, construction, meadow, farmland, brownfield, quarry, plant_nursery,
+// village_green, orchard, farmyard }: each a list of patches
 // [ang, ring, hole, ...], rings flat [x, z, ...] (outer in raster winding), ang the outline's dominant direction in
 // radians (-π/4..π/4 from +x towards +z, from the length-weighted edge angles mod 90°) that the runtime lays its plot
-// grid along. Classes left alone and their blank areas are listed in docs/observations/landuse-2026-11-30.md.
+// grid along. Classes left alone and their blank areas are listed in docs/observations/landuse-remaining-2026-12-01.md.
 import { DETAIL_BOX, load, log, toWorld } from './poz-base.mjs';
 import { Raster, elemRings, pointInRing, rdpRing, traceComponents } from './geo-util.mjs';
 import { blockLabels, blockRaster, SIDEWALK } from './poz-blocks.mjs';
@@ -29,10 +30,19 @@ const MIN_CELLS = 100; // 400 m²
 const MIN_HOLE_CELLS = 25; // 100 m²
 // Later entries win where polygons overlap. `out` is the GEO.landuse key.
 const CLASSES = [
+  { tag: 'village_green', out: 'village_green' },
+  { tag: 'orchard', out: 'orchard' },
+  { tag: 'farmyard', out: 'farmyard' },
+  { tag: 'plant_nursery', out: 'plant_nursery' },
+  { tag: 'quarry', out: 'quarry' },
+  { tag: 'brownfield', out: 'brownfield' },
   { tag: 'farmland', out: 'farmland' }, { tag: 'meadow', out: 'meadow' }, { tag: 'greenfield', out: 'meadow' },
   { tag: 'construction', out: 'construction' }, { tag: 'allotments', out: 'allotments' }, { tag: 'garages', out: 'garages' }
 ];
-const OUT_KEYS = ['allotments', 'garages', 'construction', 'meadow', 'farmland'];
+const OUT_KEYS = [
+  'allotments', 'garages', 'construction', 'meadow', 'farmland',
+  'brownfield', 'quarry', 'plant_nursery', 'village_green', 'orchard', 'farmyard'
+];
 const [BX0, BX1, BZ0, BZ1] = DETAIL_BOX;
 const q = (v) => Math.round(v * 10) / 10;
 

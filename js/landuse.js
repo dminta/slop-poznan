@@ -1,9 +1,12 @@
 // js/landuse.js
 // Furnishes blank block land from OSM landuse (GEO.landuse, tools/poz-landuse.mjs): allotment gardens with hedged plots,
-// sheds and fruit trees, garage courts on asphalt, construction sites behind a hoarding with site containers, and meadow
-// or field ground (sparse trees on meadows only). Everything is build-time: flat ground meshes merged per 512 m cell,
-// one instanced unit-box mesh (sheds, garages, hoarding, hedges) and tree sites appended to city-grid's park tree list,
-// so no per-frame work is added and the street frontage, generated footprints and lot layouts stay untouched.
+// sheds and fruit trees, garage courts on asphalt, construction sites behind a hoarding with site containers, meadow
+// or field ground, brownfields (rubble/slabs, low remnant fencing, scrub and pioneer trees), quarries (stepped pale
+// gravel/sand pit benches, spoil mounds and boulders), plant nurseries (ordered mulch beds, shrub rows and
+// polytunnels), village greens, orchards and farmyards. Everything is build-time: flat ground meshes merged per 512 m
+// cell, one instanced unit-box mesh (sheds, garages, hoarding, hedges, slabs, spoil, polytunnels, nursery rows) and
+// tree sites appended to city-grid's park tree list, so no per-frame work is added and the street frontage, generated
+// footprints and lot layouts stay untouched.
 //
 // The patches lie on curb islands at least 4 m from the kerb, outside parks, plazas and water (geodata). This module adds
 // the runtime rules: nothing stands within `FOOT_KEEP` of a generated footprint, a building collider, a landmark site, a
@@ -39,7 +42,17 @@ const DOOR_COLORS = [0x6b4a3a, 0x3f5a46, 0x4c5d73, 0x7a7d80, 0x8a3a2e];
 // Construction sites
 const FENCE_H = 2.0, FENCE_PANEL = 5, FENCE_COLOR = 0x8f969b;
 const CONTAINER_COLORS = [0x3a5f8f, 0x8f3a32, 0x4b7a5a, 0xb3b0a6, 0xc79a3a];
-const GROUND_COLORS = { soil: 0x7d6c55, asphalt: 0x3b3d40, gravel: 0xb3a98f, field: [0x8a8548, 0x6b6a3a, 0x9b8a58] };
+const GROUND_COLORS = {
+  soil: 0x7d6c55, asphalt: 0x3b3d40, gravel: 0xb3a98f, field: [0x8a8548, 0x6b6a3a, 0x9b8a58],
+  brownfield: 0x6f6759, brownfieldPad: [0x8c8980, 0x7c7971], brownfieldRubble: [0x5e574d, 0x877b67],
+  quarryRim: 0xa89b7e, quarryBench: 0xc3b799, quarryPit: 0xd8ceb2,
+  nurserySoil: 0x594a3a, nurseryBed: 0x3b2f23, farmyard: 0x87775f
+};
+const SCRUB_COLORS = [0x4a5938, 0x56623e, 0x3e4d2f];
+const NURSERY_GREENS = [0x3c6b34, 0x4b7a3d, 0x2f572b, 0x588243];
+const SLAB_COLORS = [0x8a877e, 0x75726a, 0x7d766b];
+const SPOIL_COLORS = [0xc9bda0, 0xb5a88b, 0x9e9585];
+const BOULDER_COLORS = [0x8c877d, 0x9e978b, 0x7d786f];
 
 const prand = (x, z, k = 0) => {
   const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453;
@@ -214,12 +227,12 @@ function tint(geo, hex) {
   return geo;
 }
 
-// A flat ground quad (an oriented rectangle) for the allotment paths
-function quadGeometry(cx, cz, hx, hz, rotY, hex) {
+// A flat ground quad (an oriented rectangle) for paths, pads, pit benches and nursery beds
+function quadGeometry(cx, cz, hx, hz, rotY, hex, lift = 0.004) {
   const geo = new THREE.PlaneGeometry(hx * 2, hz * 2);
   geo.rotateX(-Math.PI / 2);
   geo.rotateY(rotY);
-  geo.translate(cx, GROUND_Y + 0.004, cz);
+  geo.translate(cx, GROUND_Y + lift, cz);
   return tint(geo, hex);
 }
 
@@ -231,8 +244,10 @@ function buildLandUse(opts = {}) {
   const group = new THREE.Group();
   group.name = 'LandUse';
   const data = GEO.landuse;
-  const stats = { patches: 0, haGround: 0, plots: 0, sheds: 0, garages: 0, containers: 0, fencePanels: 0, hedges: 0,
-    trees: 0, colliders: 0 };
+  const stats = {
+    patches: 0, haGround: 0, plots: 0, sheds: 0, garages: 0, containers: 0, fencePanels: 0, hedges: 0,
+    slabs: 0, scrub: 0, spoil: 0, polytunnels: 0, nurseryRows: 0, farmProps: 0, boxes: 0, trees: 0, colliders: 0
+  };
   if (!data) return { group, stats };
 
   const obbBlocked = createBlockedIndex(footprints, colliders, propColliders, treeSites);
@@ -435,19 +450,78 @@ function buildLandUse(opts = {}) {
     }
   }
 
-  // ---- meadow and farmland ------------------------------------------------------------------------------------------
+  const rectClear = (p, f, cu, cv, hx, hz, keep = 0.8, railKeep = 1.5) => {
+    const [cx, cz] = f.at(cu, cv);
+    if (!inPatch(p, cx, cz)) return null;
+    for (const [du, dv] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]) {
+      const [qx, qz] = f.at(cu + du, cv + dv);
+      if (!inPatch(p, qx, qz)) return null;
+    }
+    if (obbBlocked(cx, cz, hx, hz, f.rotY, keep) || !railRectClear(cx, cz, hx, hz, f.rotY, railKeep)) return null;
+    return [cx, cz];
+  };
+  const clearOfPlaced = (placed, x, z, minD) => !placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < minD);
+  const placeLowFence = (p, panelLen, height, thick, colorHex, keepProb, seed) => {
+    const sign = p.ccw ? 1 : -1;
+    const r = p.ring;
+    for (let i = 0; i < r.length; i += 2) {
+      const j = (i + 2) % r.length;
+      const ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 3) continue;
+      const tx = (bx - ax) / len, tz = (bz - az) / len;
+      const nx = -tz * sign, nz = tx * sign;
+      const n = Math.max(1, Math.round(len / panelLen)), plen = Math.min(panelLen, len / n);
+      const step = len / n;
+      const rotY = -Math.atan2(tz, tx);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) * step;
+        const mx = ax + tx * t + nx * 0.6, mz = az + tz * t + nz * 0.6;
+        if (prand(mx, mz, seed) >= keepProb) continue;
+        const hx = plen / 2 - 0.1;
+        if (!inPatch(p, mx, mz) || !inPatch(p, mx - tx * hx, mz - tz * hx) || !inPatch(p, mx + tx * hx, mz + tz * hx)) continue;
+        if (obbBlocked(mx, mz, plen / 2, thick, rotY, 0.5) || !railRectClear(mx, mz, plen / 2, thick, rotY, 1.5)) continue;
+        boxes.push({ x: mx, y: GROUND_Y, z: mz, w: plen, h: height, d: thick, rotY, color: colorHex });
+        addCollider(mx, mz, plen / 2, thick, rotY, GROUND_Y + height);
+        stats.fencePanels++;
+      }
+    }
+  };
+  const plantSparseTrees = (p, sp, keepProb, inset, minScale, scaleSpan, localPlaced) => {
+    for (let gx = p.x0 + sp / 2; gx < p.x1; gx += sp) {
+      for (let gz = p.z0 + sp / 2; gz < p.z1; gz += sp) {
+        const tx = gx + (prand(gx, gz) - 0.5) * sp * 0.7, tz = gz + (prand(gz, gx, 1) - 0.5) * sp * 0.7;
+        if (prand(tx, tz, 9) >= keepProb) continue;
+        if (localPlaced && !clearOfPlaced(localPlaced, tx, tz, 3.8)) continue;
+        const r = prand(tx, tz, 2);
+        plantTree(p, tx, tz, minScale + prand(tx, tz, 3) * scaleSpan, r < 0.55 ? 0 : (r < 0.75 ? 1 : 2), inset, 1);
+      }
+    }
+  };
+
+  // ---- meadow, village_green, orchard and farmland ------------------------------------------------------------------
   for (const rec of data.meadow || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
     addGround(lawnGeos, patchGeometry(p, null), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
-    // sparse trees: a 36 m grid, jittered, 30 % kept, 6 m clear of the outline
-    const SP = 36;
-    for (let gx = p.x0 + SP / 2; gx < p.x1; gx += SP) {
-      for (let gz = p.z0 + SP / 2; gz < p.z1; gz += SP) {
-        const tx = gx + (prand(gx, gz) - 0.5) * SP * 0.7, tz = gz + (prand(gz, gx, 1) - 0.5) * SP * 0.7;
-        if (prand(tx, tz, 9) < 0.7) continue;
-        const r = prand(tx, tz, 2);
-        plantTree(p, tx, tz, 0.9 + prand(tx, tz, 3) * 0.4, r < 0.55 ? 0 : (r < 0.75 ? 1 : 2), 6, 1);
+    plantSparseTrees(p, 36, 0.3, 6, 0.9, 0.4, null);
+  }
+  for (const rec of data.village_green || []) {
+    const p = preparePatch(rec);
+    stats.patches++; stats.haGround += p.area / 1e4;
+    addGround(lawnGeos, patchGeometry(p, null), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    plantSparseTrees(p, 20, 0.45, 4, 0.85, 0.35, null);
+  }
+  for (const rec of data.orchard || []) {
+    const p = preparePatch(rec);
+    stats.patches++; stats.haGround += p.area / 1e4;
+    addGround(lawnGeos, patchGeometry(p, null), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    const f = frame(p);
+    const SP = 7.5;
+    for (let u = f.u0 + SP / 2; u < f.u1; u += SP) {
+      for (let v = f.v0 + SP / 2; v < f.v1; v += SP) {
+        const [tx, tz] = f.at(u + (prand(u, v, 1) - 0.5) * 0.8, v + (prand(v, u, 2) - 0.5) * 0.8);
+        plantTree(p, tx, tz, 0.44 + prand(tx, tz, 3) * 0.12, 1, 2.5, 2, true);
       }
     }
   }
@@ -456,6 +530,174 @@ function buildLandUse(opts = {}) {
     stats.patches++; stats.haGround += p.area / 1e4;
     const hex = GROUND_COLORS.field[Math.floor(prand(p.x0, p.z0, 4) * GROUND_COLORS.field.length)];
     addGround(flatGeos, patchGeometry(p, hex), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+  }
+
+  // ---- brownfield ---------------------------------------------------------------------------------------------------
+  // Weathered demolition earth, cracked concrete foundation pads, rubble blocks, partial low fencing, scrub and pioneer trees.
+  for (const rec of data.brownfield || []) {
+    const p = preparePatch(rec);
+    stats.patches++; stats.haGround += p.area / 1e4;
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.brownfield), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    placeLowFence(p, 4.5, 0.95, 0.09, 0x7d7a72, 0.08, 13);
+    const f = frame(p);
+    const placed = [];
+    const CELL_B = 16;
+    for (let u = f.u0 + CELL_B / 2; u < f.u1; u += CELL_B) {
+      for (let v = f.v0 + CELL_B / 2; v < f.v1; v += CELL_B) {
+        const cu = u + (prand(u, v, 1) - 0.5) * 3, cv = v + (prand(v, u, 2) - 0.5) * 3;
+        const padW = 4.5 + prand(cu, cv, 3) * 4.5, padD = 3.8 + prand(cu, cv, 4) * 3.5;
+        const c = rectClear(p, f, cu, cv, padW / 2, padD / 2, 0.6, 1.2);
+        if (!c) continue;
+        const [cx, cz] = c;
+        const roll = prand(cx, cz, 5);
+        if (roll < 0.28) {
+          const hex = GROUND_COLORS.brownfieldPad[Math.floor(prand(cx, cz, 6) * 2)];
+          addGround(flatGeos, quadGeometry(cx, cz, padW / 2, padD / 2, f.rotY, hex), cx, cz);
+          if (prand(cx, cz, 7) < 0.55) {
+            const rw = 2.4 + prand(cx, cz, 8) * 2.0, rd = 1.4 + prand(cx, cz, 9) * 1.4, rh = 0.45 + prand(cx, cz, 10) * 0.65;
+            if (!obbBlocked(cx, cz, rw / 2, rd / 2, f.rotY, 0.8) && railRectClear(cx, cz, rw / 2, rd / 2, f.rotY, 1.5)) {
+              boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: rw, h: rh, d: rd, rotY: f.rotY,
+                color: SLAB_COLORS[Math.floor(prand(cx, cz, 11) * SLAB_COLORS.length)] });
+              addCollider(cx, cz, rw / 2, rd / 2, f.rotY, GROUND_Y + rh);
+              placed.push([cx, cz]);
+              stats.slabs++;
+            }
+          }
+        } else if (roll < 0.52) {
+          const hex = GROUND_COLORS.brownfieldRubble[Math.floor(prand(cx, cz, 6) * 2)];
+          addGround(flatGeos, quadGeometry(cx, cz, padW / 2, padD / 2, f.rotY, hex), cx, cz);
+          if (prand(cx, cz, 12) < 0.42) {
+            const bw = 1.6 + prand(cx, cz, 13) * 1.1, bd = 1.4 + prand(cx, cz, 14) * 0.9, bh = 0.65 + prand(cx, cz, 15) * 0.45;
+            if (!obbBlocked(cx, cz, bw / 2, bd / 2, f.rotY, 0.8) && railRectClear(cx, cz, bw / 2, bd / 2, f.rotY, 1.5)) {
+              boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY,
+                color: SCRUB_COLORS[Math.floor(prand(cx, cz, 16) * SCRUB_COLORS.length)] });
+              placed.push([cx, cz]);
+              stats.scrub++;
+            }
+          }
+        }
+      }
+    }
+    plantSparseTrees(p, 28, 0.28, 4, 0.65, 0.4, placed);
+  }
+
+  // ---- quarry -------------------------------------------------------------------------------------------------------
+  // Excavated pale gravel/sand/stone pit benches with spoil mounds, stone boulders, rim barrier posts and outer trees.
+  for (const rec of data.quarry || []) {
+    const p = preparePatch(rec);
+    stats.patches++; stats.haGround += p.area / 1e4;
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.quarryRim), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    placeLowFence(p, 5.0, 0.85, 0.08, 0x998042, 0.16, 17);
+    const f = frame(p);
+    const CELL_Q = 4;
+    const placed = [];
+    for (let u = f.u0 + CELL_Q / 2; u < f.u1; u += CELL_Q) {
+      for (let v = f.v0 + CELL_Q / 2; v < f.v1; v += CELL_Q) {
+        const [cx, cz] = f.at(u, v);
+        if (obbBlocked(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, 0.2) || !railRectClear(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, 0.8)) continue;
+        const jit = (prand(cx, cz, 19) - 0.5) * 3.0;
+        if (inPatchInset(p, cx, cz, 18 + jit)) {
+          addGround(flatGeos, quadGeometry(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, GROUND_COLORS.quarryPit), cx, cz);
+        } else if (inPatchInset(p, cx, cz, 8.5 + jit)) {
+          addGround(flatGeos, quadGeometry(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, GROUND_COLORS.quarryBench), cx, cz);
+        } else continue;
+        // Scattered spoil mounds and stone boulders inside the excavated floor/bench
+        const r = prand(cx, cz, 21);
+        if (r < 0.015 && inPatchInset(p, cx, cz, 12) && clearOfPlaced(placed, cx, cz, 6) && !obbBlocked(cx, cz, 2.6, 2.0, f.rotY, 0.8) && railRectClear(cx, cz, 2.6, 2.0, f.rotY, 1.5)) {
+          const bw = 3.8 + prand(cx, cz, 22) * 1.4, bd = 2.8 + prand(cx, cz, 23) * 1.0, bh = 0.75 + prand(cx, cz, 24) * 0.4;
+          const col = SPOIL_COLORS[Math.floor(prand(cx, cz, 25) * SPOIL_COLORS.length)];
+          boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY, color: col });
+          boxes.push({ x: cx, y: GROUND_Y + 0.004 + bh, z: cz, w: bw * 0.58, h: bh * 0.75, d: bd * 0.58, rotY: f.rotY, color: col });
+          addCollider(cx, cz, bw / 2, bd / 2, f.rotY, GROUND_Y + bh * 1.75);
+          placed.push([cx, cz]);
+          stats.spoil += 2;
+        } else if (r >= 0.015 && r < 0.036 && inPatchInset(p, cx, cz, 10) && clearOfPlaced(placed, cx, cz, 4) && !obbBlocked(cx, cz, 1.2, 1.0, f.rotY, 0.8) && railRectClear(cx, cz, 1.2, 1.0, f.rotY, 1.5)) {
+          const bw = 1.4 + prand(cx, cz, 26) * 1.0, bd = 1.2 + prand(cx, cz, 27) * 0.8, bh = 0.7 + prand(cx, cz, 28) * 0.7;
+          boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY + prand(cx, cz, 29) * 0.6,
+            color: BOULDER_COLORS[Math.floor(prand(cx, cz, 30) * BOULDER_COLORS.length)] });
+          addCollider(cx, cz, bw / 2, bd / 2, f.rotY, GROUND_Y + bh);
+          placed.push([cx, cz]);
+          stats.spoil++;
+        }
+      }
+    }
+    // Outer rim trees only (keep the excavated pit floor bare)
+    const SP_Q = 22;
+    for (let gx = p.x0 + SP_Q / 2; gx < p.x1; gx += SP_Q) {
+      for (let gz = p.z0 + SP_Q / 2; gz < p.z1; gz += SP_Q) {
+        const tx = gx + (prand(gx, gz) - 0.5) * 10, tz = gz + (prand(gz, gx, 1) - 0.5) * 10;
+        if (inPatchInset(p, tx, tz, 9) || prand(tx, tz, 9) < 0.65 || !clearOfPlaced(placed, tx, tz, 4)) continue;
+        const r = prand(tx, tz, 2);
+        plantTree(p, tx, tz, 0.75 + prand(tx, tz, 3) * 0.35, r < 0.5 ? 0 : (r < 0.8 ? 1 : 2), 2.5, 1);
+      }
+    }
+  }
+
+  // ---- plant_nursery ------------------------------------------------------------------------------------------------
+  // Ordered rows of dark mulch beds with low nursery greenery strips and polytunnel greenhouses.
+  for (const rec of data.plant_nursery || []) {
+    const p = preparePatch(rec);
+    stats.patches++; stats.haGround += p.area / 1e4;
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.nurserySoil), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    const f = frame(p);
+    const SEG_U = 4.2, PITCH_V = 4.4, BED_W = 3.6, BED_D = 2.4;
+    const nu = Math.ceil((f.u1 - f.u0) / SEG_U), nv = Math.ceil((f.v1 - f.v0) / PITCH_V);
+    const placed = [];
+    for (let iv = 0; iv < nv; iv++) {
+      const cv = f.v0 + (iv + 0.5) * PITCH_V;
+      const isTunnelRow = iv === 1 && p.area > 1500;
+      for (let iu = 0; iu < nu; iu++) {
+        const cu = f.u0 + (iu + 0.5) * SEG_U;
+        const c = rectClear(p, f, cu, cv, BED_W / 2, BED_D / 2, 0.8, 1.5);
+        if (!c) continue;
+        const [cx, cz] = c;
+        if (isTunnelRow) {
+          boxes.push({ x: cx, y: GROUND_Y, z: cz, w: BED_W, h: 1.4, d: BED_D, rotY: f.rotY, color: 0xd8ded6 });
+          boxes.push({ x: cx, y: GROUND_Y + 1.4, z: cz, w: BED_W - 0.1, h: 0.45, d: BED_D * 0.68, rotY: f.rotY, color: 0xe7ece5 });
+          addCollider(cx, cz, BED_W / 2, BED_D / 2, f.rotY, GROUND_Y + 1.85);
+          placed.push([cx, cz]);
+          stats.polytunnels++;
+        } else {
+          addGround(flatGeos, quadGeometry(cx, cz, BED_W / 2, BED_D / 2, f.rotY, GROUND_COLORS.nurseryBed), cx, cz);
+          const sh = 0.5 + prand(cx, cz, 31) * 0.35;
+          const col = NURSERY_GREENS[Math.floor(prand(cx, cz, 32) * NURSERY_GREENS.length)];
+          boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: BED_W - 0.25, h: sh, d: 1.25, rotY: f.rotY, color: col });
+          placed.push([cx, cz]);
+          stats.nurseryRows++;
+        }
+      }
+    }
+    plantSparseTrees(p, 16, 0.35, 2.5, 0.55, 0.25, placed);
+  }
+
+  // ---- farmyard -----------------------------------------------------------------------------------------------------
+  // Compacted yard dirt, rustic timber barn/shed, hay stack, partial wooden fence and shade trees.
+  for (const rec of data.farmyard || []) {
+    const p = preparePatch(rec);
+    stats.patches++; stats.haGround += p.area / 1e4;
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.farmyard), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    placeLowFence(p, 4.5, 1.1, 0.10, 0x6e5339, 0.3, 41);
+    const f = frame(p);
+    const placed = [];
+    const cu = (f.u0 + f.u1) / 2, cv = (f.v0 + f.v1) / 2;
+    const barn = rectClear(p, f, cu, cv, 2.2, 1.5, 1.0, 1.5);
+    if (barn) {
+      const [bx, bz] = barn;
+      boxes.push({ x: bx, y: GROUND_Y, z: bz, w: 4.4, h: 2.5, d: 3.0, rotY: f.rotY, color: 0x8b5a3c });
+      boxes.push({ x: bx, y: GROUND_Y + 2.5, z: bz, w: 4.7, h: 0.35, d: 3.3, rotY: f.rotY, color: 0x4d362a });
+      addCollider(bx, bz, 2.2, 1.5, f.rotY, GROUND_Y + 2.85);
+      placed.push([bx, bz]);
+      stats.farmProps += 2;
+      const hay = rectClear(p, f, cu + 4.8, cv, 1.2, 0.9, 1.0, 1.5);
+      if (hay) {
+        const [hx, hz] = hay;
+        boxes.push({ x: hx, y: GROUND_Y, z: hz, w: 2.4, h: 1.25, d: 1.8, rotY: f.rotY, color: 0xb89a56 });
+        addCollider(hx, hz, 1.2, 0.9, f.rotY, GROUND_Y + 1.25);
+        placed.push([hx, hz]);
+        stats.farmProps++;
+      }
+    }
+    plantSparseTrees(p, 16, 0.4, 2.5, 0.85, 0.3, placed);
   }
 
   // ---- meshes -------------------------------------------------------------------------------------------------------
@@ -497,6 +739,7 @@ function buildLandUse(opts = {}) {
     group.add(inst);
     return inst;
   };
+  stats.boxes = boxes.length;
   emitBoxes(boxes, 'LandUseProps', castShadows);
   stats.haGround = Math.round(stats.haGround * 10) / 10;
   return { group, stats };
