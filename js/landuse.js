@@ -24,6 +24,7 @@ import { createParkLawnMaterial } from './tsl-materials.js';
 
 const GROUND_Y = 0.262; // 4 cm over the 0.22 m sidewalk slab and 1 cm over the 0.25 m yard lawns of buildings.js
 const FARMLAND_Y = 0.257; // 5 mm below meadow/allotments so overlapping rural polygons never fight
+const RURAL_GROUND_Y = 0.268; // 6 mm above meadow/allotments for brownfield, quarry, nursery and farmyard bases
 const GARAGE_Y = 0.270; // 8 mm above meadow/allotments
 const CONSTRUCTION_Y = 0.272; // 1 cm above meadow/allotments and 2 mm above garage courts
 const CELL = 512; // ground mesh chunk
@@ -231,11 +232,11 @@ function tint(geo, hex) {
 }
 
 // A flat ground quad (an oriented rectangle) for paths, pads, pit benches and nursery beds
-function quadGeometry(cx, cz, hx, hz, rotY, hex, lift = 0.004) {
+function quadGeometry(cx, cz, hx, hz, rotY, hex, lift = 0.004, baseY = GROUND_Y) {
   const geo = new THREE.PlaneGeometry(hx * 2, hz * 2);
   geo.rotateX(-Math.PI / 2);
   geo.rotateY(rotY);
-  geo.translate(cx, GROUND_Y + lift, cz);
+  geo.translate(cx, baseY + lift, cz);
   return tint(geo, hex);
 }
 
@@ -484,8 +485,8 @@ function buildLandUse(opts = {}) {
         const hx = plen / 2 - 0.1;
         if (!inPatch(p, mx, mz) || !inPatch(p, mx - tx * hx, mz - tz * hx) || !inPatch(p, mx + tx * hx, mz + tz * hx)) continue;
         if (obbBlocked(mx, mz, plen / 2, thick, rotY, 0.5) || !railRectClear(mx, mz, plen / 2, thick, rotY, 1.5)) continue;
-        boxes.push({ x: mx, y: GROUND_Y, z: mz, w: plen, h: height, d: thick, rotY, color: colorHex });
-        addCollider(mx, mz, plen / 2, thick, rotY, GROUND_Y + height);
+        boxes.push({ x: mx, y: RURAL_GROUND_Y, z: mz, w: plen, h: height, d: thick, rotY, color: colorHex });
+        addCollider(mx, mz, plen / 2, thick, rotY, RURAL_GROUND_Y + height);
         stats.fencePanels++;
       }
     }
@@ -540,7 +541,7 @@ function buildLandUse(opts = {}) {
   for (const rec of data.brownfield || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
-    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.brownfield), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.brownfield, RURAL_GROUND_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
     placeLowFence(p, 4.5, 0.95, 0.09, 0x7d7a72, 0.08, 13);
     const f = frame(p);
     const placed = [];
@@ -555,24 +556,24 @@ function buildLandUse(opts = {}) {
         const roll = prand(cx, cz, 5);
         if (roll < 0.28) {
           const hex = GROUND_COLORS.brownfieldPad[Math.floor(prand(cx, cz, 6) * 2)];
-          addGround(flatGeos, quadGeometry(cx, cz, padW / 2, padD / 2, f.rotY, hex), cx, cz);
+          addGround(flatGeos, quadGeometry(cx, cz, padW / 2, padD / 2, f.rotY, hex, 0.004, RURAL_GROUND_Y), cx, cz);
           if (prand(cx, cz, 7) < 0.55) {
             const rw = 2.4 + prand(cx, cz, 8) * 2.0, rd = 1.4 + prand(cx, cz, 9) * 1.4, rh = 0.45 + prand(cx, cz, 10) * 0.65;
             if (!obbBlocked(cx, cz, rw / 2, rd / 2, f.rotY, 0.8) && railRectClear(cx, cz, rw / 2, rd / 2, f.rotY, 1.5)) {
-              boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: rw, h: rh, d: rd, rotY: f.rotY,
+              boxes.push({ x: cx, y: RURAL_GROUND_Y + 0.004, z: cz, w: rw, h: rh, d: rd, rotY: f.rotY,
                 color: SLAB_COLORS[Math.floor(prand(cx, cz, 11) * SLAB_COLORS.length)] });
-              addCollider(cx, cz, rw / 2, rd / 2, f.rotY, GROUND_Y + rh);
+              addCollider(cx, cz, rw / 2, rd / 2, f.rotY, RURAL_GROUND_Y + rh);
               placed.push([cx, cz]);
               stats.slabs++;
             }
           }
         } else if (roll < 0.52) {
           const hex = GROUND_COLORS.brownfieldRubble[Math.floor(prand(cx, cz, 6) * 2)];
-          addGround(flatGeos, quadGeometry(cx, cz, padW / 2, padD / 2, f.rotY, hex), cx, cz);
+          addGround(flatGeos, quadGeometry(cx, cz, padW / 2, padD / 2, f.rotY, hex, 0.004, RURAL_GROUND_Y), cx, cz);
           if (prand(cx, cz, 12) < 0.42) {
             const bw = 1.6 + prand(cx, cz, 13) * 1.1, bd = 1.4 + prand(cx, cz, 14) * 0.9, bh = 0.65 + prand(cx, cz, 15) * 0.45;
             if (!obbBlocked(cx, cz, bw / 2, bd / 2, f.rotY, 0.8) && railRectClear(cx, cz, bw / 2, bd / 2, f.rotY, 1.5)) {
-              boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY,
+              boxes.push({ x: cx, y: RURAL_GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY,
                 color: SCRUB_COLORS[Math.floor(prand(cx, cz, 16) * SCRUB_COLORS.length)] });
               placed.push([cx, cz]);
               stats.scrub++;
@@ -589,7 +590,7 @@ function buildLandUse(opts = {}) {
   for (const rec of data.quarry || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
-    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.quarryRim), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.quarryRim, RURAL_GROUND_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
     placeLowFence(p, 5.0, 0.85, 0.08, 0x998042, 0.16, 17);
     const f = frame(p);
     const CELL_Q = 4;
@@ -600,25 +601,25 @@ function buildLandUse(opts = {}) {
         if (obbBlocked(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, 0.2) || !railRectClear(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, 0.8)) continue;
         const jit = (prand(cx, cz, 19) - 0.5) * 3.0;
         if (inPatchInset(p, cx, cz, 18 + jit)) {
-          addGround(flatGeos, quadGeometry(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, GROUND_COLORS.quarryPit), cx, cz);
+          addGround(flatGeos, quadGeometry(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, GROUND_COLORS.quarryPit, 0.004, RURAL_GROUND_Y), cx, cz);
         } else if (inPatchInset(p, cx, cz, 8.5 + jit)) {
-          addGround(flatGeos, quadGeometry(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, GROUND_COLORS.quarryBench), cx, cz);
+          addGround(flatGeos, quadGeometry(cx, cz, CELL_Q / 2, CELL_Q / 2, f.rotY, GROUND_COLORS.quarryBench, 0.004, RURAL_GROUND_Y), cx, cz);
         } else continue;
         // Scattered spoil mounds and stone boulders inside the excavated floor/bench
         const r = prand(cx, cz, 21);
         if (r < 0.015 && inPatchInset(p, cx, cz, 12) && clearOfPlaced(placed, cx, cz, 6) && !obbBlocked(cx, cz, 2.6, 2.0, f.rotY, 0.8) && railRectClear(cx, cz, 2.6, 2.0, f.rotY, 1.5)) {
           const bw = 3.8 + prand(cx, cz, 22) * 1.4, bd = 2.8 + prand(cx, cz, 23) * 1.0, bh = 0.75 + prand(cx, cz, 24) * 0.4;
           const col = SPOIL_COLORS[Math.floor(prand(cx, cz, 25) * SPOIL_COLORS.length)];
-          boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY, color: col });
-          boxes.push({ x: cx, y: GROUND_Y + 0.004 + bh, z: cz, w: bw * 0.58, h: bh * 0.75, d: bd * 0.58, rotY: f.rotY, color: col });
-          addCollider(cx, cz, bw / 2, bd / 2, f.rotY, GROUND_Y + bh * 1.75);
+          boxes.push({ x: cx, y: RURAL_GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY, color: col });
+          boxes.push({ x: cx, y: RURAL_GROUND_Y + 0.004 + bh, z: cz, w: bw * 0.58, h: bh * 0.75, d: bd * 0.58, rotY: f.rotY, color: col });
+          addCollider(cx, cz, bw / 2, bd / 2, f.rotY, RURAL_GROUND_Y + bh * 1.75);
           placed.push([cx, cz]);
           stats.spoil += 2;
         } else if (r >= 0.015 && r < 0.036 && inPatchInset(p, cx, cz, 10) && clearOfPlaced(placed, cx, cz, 4) && !obbBlocked(cx, cz, 1.2, 1.0, f.rotY, 0.8) && railRectClear(cx, cz, 1.2, 1.0, f.rotY, 1.5)) {
           const bw = 1.4 + prand(cx, cz, 26) * 1.0, bd = 1.2 + prand(cx, cz, 27) * 0.8, bh = 0.7 + prand(cx, cz, 28) * 0.7;
-          boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY + prand(cx, cz, 29) * 0.6,
+          boxes.push({ x: cx, y: RURAL_GROUND_Y + 0.004, z: cz, w: bw, h: bh, d: bd, rotY: f.rotY + prand(cx, cz, 29) * 0.6,
             color: BOULDER_COLORS[Math.floor(prand(cx, cz, 30) * BOULDER_COLORS.length)] });
-          addCollider(cx, cz, bw / 2, bd / 2, f.rotY, GROUND_Y + bh);
+          addCollider(cx, cz, bw / 2, bd / 2, f.rotY, RURAL_GROUND_Y + bh);
           placed.push([cx, cz]);
           stats.spoil++;
         }
@@ -641,7 +642,7 @@ function buildLandUse(opts = {}) {
   for (const rec of data.plant_nursery || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
-    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.nurserySoil), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.nurserySoil, RURAL_GROUND_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
     const f = frame(p);
     const SEG_U = 4.2, PITCH_V = 4.4, BED_W = 3.6, BED_D = 2.4;
     const nu = Math.ceil((f.u1 - f.u0) / SEG_U), nv = Math.ceil((f.v1 - f.v0) / PITCH_V);
@@ -655,16 +656,16 @@ function buildLandUse(opts = {}) {
         if (!c) continue;
         const [cx, cz] = c;
         if (isTunnelRow) {
-          boxes.push({ x: cx, y: GROUND_Y, z: cz, w: BED_W, h: 1.4, d: BED_D, rotY: f.rotY, color: 0xd8ded6 });
-          boxes.push({ x: cx, y: GROUND_Y + 1.4, z: cz, w: BED_W - 0.1, h: 0.45, d: BED_D * 0.68, rotY: f.rotY, color: 0xe7ece5 });
-          addCollider(cx, cz, BED_W / 2, BED_D / 2, f.rotY, GROUND_Y + 1.85);
+          boxes.push({ x: cx, y: RURAL_GROUND_Y, z: cz, w: BED_W, h: 1.4, d: BED_D, rotY: f.rotY, color: 0xd8ded6 });
+          boxes.push({ x: cx, y: RURAL_GROUND_Y + 1.4, z: cz, w: BED_W - 0.1, h: 0.45, d: BED_D * 0.68, rotY: f.rotY, color: 0xe7ece5 });
+          addCollider(cx, cz, BED_W / 2, BED_D / 2, f.rotY, RURAL_GROUND_Y + 1.85);
           placed.push([cx, cz]);
           stats.polytunnels++;
         } else {
-          addGround(flatGeos, quadGeometry(cx, cz, BED_W / 2, BED_D / 2, f.rotY, GROUND_COLORS.nurseryBed), cx, cz);
+          addGround(flatGeos, quadGeometry(cx, cz, BED_W / 2, BED_D / 2, f.rotY, GROUND_COLORS.nurseryBed, 0.004, RURAL_GROUND_Y), cx, cz);
           const sh = 0.5 + prand(cx, cz, 31) * 0.35;
           const col = NURSERY_GREENS[Math.floor(prand(cx, cz, 32) * NURSERY_GREENS.length)];
-          boxes.push({ x: cx, y: GROUND_Y + 0.004, z: cz, w: BED_W - 0.25, h: sh, d: 1.25, rotY: f.rotY, color: col });
+          boxes.push({ x: cx, y: RURAL_GROUND_Y + 0.004, z: cz, w: BED_W - 0.25, h: sh, d: 1.25, rotY: f.rotY, color: col });
           placed.push([cx, cz]);
           stats.nurseryRows++;
         }
@@ -678,7 +679,7 @@ function buildLandUse(opts = {}) {
   for (const rec of data.farmyard || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
-    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.farmyard), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.farmyard, RURAL_GROUND_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
     placeLowFence(p, 4.5, 1.1, 0.10, 0x6e5339, 0.3, 41);
     const f = frame(p);
     const placed = [];
@@ -686,16 +687,16 @@ function buildLandUse(opts = {}) {
     const barn = rectClear(p, f, cu, cv, 2.2, 1.5, 1.0, 1.5);
     if (barn) {
       const [bx, bz] = barn;
-      boxes.push({ x: bx, y: GROUND_Y, z: bz, w: 4.4, h: 2.5, d: 3.0, rotY: f.rotY, color: 0x8b5a3c });
-      boxes.push({ x: bx, y: GROUND_Y + 2.5, z: bz, w: 4.7, h: 0.35, d: 3.3, rotY: f.rotY, color: 0x4d362a });
-      addCollider(bx, bz, 2.2, 1.5, f.rotY, GROUND_Y + 2.85);
+      boxes.push({ x: bx, y: RURAL_GROUND_Y, z: bz, w: 4.4, h: 2.5, d: 3.0, rotY: f.rotY, color: 0x8b5a3c });
+      boxes.push({ x: bx, y: RURAL_GROUND_Y + 2.5, z: bz, w: 4.7, h: 0.35, d: 3.3, rotY: f.rotY, color: 0x4d362a });
+      addCollider(bx, bz, 2.2, 1.5, f.rotY, RURAL_GROUND_Y + 2.85);
       placed.push([bx, bz]);
       stats.farmProps += 2;
       const hay = rectClear(p, f, cu + 4.8, cv, 1.2, 0.9, 1.0, 1.5);
       if (hay) {
         const [hx, hz] = hay;
-        boxes.push({ x: hx, y: GROUND_Y, z: hz, w: 2.4, h: 1.25, d: 1.8, rotY: f.rotY, color: 0xb89a56 });
-        addCollider(hx, hz, 1.2, 0.9, f.rotY, GROUND_Y + 1.25);
+        boxes.push({ x: hx, y: RURAL_GROUND_Y, z: hz, w: 2.4, h: 1.25, d: 1.8, rotY: f.rotY, color: 0xb89a56 });
+        addCollider(hx, hz, 1.2, 0.9, f.rotY, RURAL_GROUND_Y + 1.25);
         placed.push([hx, hz]);
         stats.farmProps++;
       }
