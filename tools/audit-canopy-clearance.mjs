@@ -165,14 +165,32 @@ const tramLayout = details.tramLayout || tramMod.layoutTramInfrastructure(networ
 const railLayout = tramMod.layoutRailInfrastructure(network);
 details.addRuntimeSignalHeads(network, pedRoutes, [...tramLayout.poles, ...railLayout.masts]);
 
-// Point/circle against the actual rotated canopy deck. The radius includes the prop's ground footprint.
+// Point/circle against the actual rendered canopy deck (polygon if present, else rotated rectangle).
 function circleHits(c, x, z, r) {
+  if (c.pts?.length) {
+    if (pointInPolyPts(x, z, c.pts)) return true;
+    const r2 = r * r;
+    for (let i = 0, n = c.pts.length, j = n - 2; i < n; j = i, i += 2) {
+      const ax = c.pts[j], az = c.pts[j + 1], dx = c.pts[i] - ax, dz = c.pts[i + 1] - az, L2 = dx * dx + dz * dz;
+      const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
+      const ex = x - ax - t * dx, ez = z - az - t * dz;
+      if (ex * ex + ez * ez < r2) return true;
+    }
+    return false;
+  }
   const dx = x - c.cx, dz = z - c.cz, cs = Math.cos(c.ang), sn = Math.sin(c.ang);
   const u = dx * cs + dz * sn, v = -dx * sn + dz * cs;
   return Math.hypot(Math.max(0, Math.abs(u) - c.w / 2), Math.max(0, Math.abs(v) - c.d / 2)) < r;
 }
-// Exact line/rectangle intersection in canopy coordinates, for horizontal support arms and spans.
+// Exact line/deck intersection in canopy coordinates, for horizontal support arms and spans.
 function segmentHits(c, s) {
+  if (c.pts?.length) {
+    if (pointInPolyPts(s.ax, s.az, c.pts) || pointInPolyPts(s.bx, s.bz, c.pts)) return true;
+    for (let i = 0, n = c.pts.length, j = n - 2; i < n; j = i, i += 2) {
+      if (segmentsIntersect(s.ax, s.az, s.bx, s.bz, c.pts[j], c.pts[j + 1], c.pts[i], c.pts[i + 1])) return true;
+    }
+    return false;
+  }
   const cs = Math.cos(c.ang), sn = Math.sin(c.ang);
   const local = (x, z) => [(x - c.cx) * cs + (z - c.cz) * sn, -(x - c.cx) * sn + (z - c.cz) * cs];
   const a = local(s.ax, s.az), b = local(s.bx, s.bz);
@@ -186,6 +204,26 @@ function segmentHits(c, s) {
     if (lo > hi) return false;
   }
   return true;
+}
+function pointInPolyPts(x, z, pts) {
+  let inside = false;
+  for (let i = 0, n = pts.length, j = n - 2; i < n; j = i, i += 2) {
+    const ax = pts[i], az = pts[i + 1], bx = pts[j], bz = pts[j + 1];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
+}
+function segmentsIntersect(ax, az, bx, bz, cx, cz, dx, dz) {
+  const ccw = (px, pz, qx, qz, rx, rz) => (rz - pz) * (qx - px) - (qz - pz) * (rx - px);
+  const d1 = ccw(cx, cz, dx, dz, ax, az), d2 = ccw(cx, cz, dx, dz, bx, bz);
+  const d3 = ccw(ax, az, bx, bz, cx, cz), d4 = ccw(ax, az, bx, bz, dx, dz);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+  const onSeg = (px, pz, qx, qz, rx, rz) => qx >= Math.min(px, rx) - 1e-9 && qx <= Math.max(px, rx) + 1e-9 &&
+    qz >= Math.min(pz, rz) - 1e-9 && qz <= Math.max(pz, rz) + 1e-9;
+  return (Math.abs(d1) < 1e-9 && onSeg(cx, cz, ax, az, dx, dz)) ||
+    (Math.abs(d2) < 1e-9 && onSeg(cx, cz, bx, bz, dx, dz)) ||
+    (Math.abs(d3) < 1e-9 && onSeg(ax, az, cx, cz, bx, bz)) ||
+    (Math.abs(d4) < 1e-9 && onSeg(ax, az, dx, dz, bx, bz));
 }
 // Match the generator's source roof rings by rounded area and the bounds in the stored rectangle frame. Ambiguous
 // matches are treated as unavailable; the conservative fallback requires a track-free rectangle and 2.5 m clearance.

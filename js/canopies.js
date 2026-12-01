@@ -31,6 +31,40 @@ function canopyColumns(canopy) {
   return canopy.columns || [];
 }
 
+function pointInPolyPts(x, z, pts) {
+  let inside = false;
+  for (let i = 0, n = pts.length, j = n - 2; i < n; j = i, i += 2) {
+    const ax = pts[i], az = pts[i + 1], bx = pts[j], bz = pts[j + 1];
+    if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
+}
+
+// Inset every long polygon edge by 0.7 m so under-deck beams stay beneath tapered or skewed roof decks.
+function polyBeams(pts) {
+  const out = [];
+  for (let i = 0, n = pts.length, j = n - 2; i < n; j = i, i += 2) {
+    const ax = pts[j], az = pts[j + 1], bx = pts[i], bz = pts[i + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 4) continue;
+    const dx = (bx - ax) / len, dz = (bz - az) / len;
+    const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+    let nx = -dz, nz = dx;
+    if (!pointInPolyPts(mx + nx * 0.1, mz + nz * 0.1, pts)) {
+      nx = -nx;
+      nz = -nz;
+      if (!pointInPolyPts(mx + nx * 0.1, mz + nz * 0.1, pts)) continue;
+    }
+    const p0x = ax + dx * 0.7 + nx * 0.7, p0z = az + dz * 0.7 + nz * 0.7;
+    const p1x = bx - dx * 0.7 + nx * 0.7, p1z = bz - dz * 0.7 + nz * 0.7;
+    if (pointInPolyPts(p0x, p0z, pts) && pointInPolyPts(p1x, p1z, pts) &&
+        pointInPolyPts((p0x + p1x) * 0.5, (p0z + p1z) * 0.5, pts)) {
+      out.push({ ax: p0x, az: p0z, bx: p1x, bz: p1z });
+    }
+  }
+  return out;
+}
+
 function canopyFixtureSites(list) {
   const sites = [];
   for (const c of list) {
@@ -98,17 +132,28 @@ function buildCanopies(scene) {
 
   let concreteCount = 0;
   let steelCount = 0;
-  for (const c of list) {
+  let rectCount = 0;
+  const polyBeamsByIdx = new Map();
+  let beamCount = 0;
+  list.forEach((c, i) => {
     const n = canopyColumns(c).length / 2;
     if (c.kind === 'platform') concreteCount += n;
     else steelCount += n;
-  }
+    if (c.pts?.length) {
+      const b = polyBeams(c.pts);
+      polyBeamsByIdx.set(i, b);
+      beamCount += b.length;
+    } else {
+      rectCount++;
+      beamCount += 2;
+    }
+  });
 
-  const roofs = new THREE.InstancedMesh(unitBox, roofMaterial, list.length);
+  const roofs = rectCount ? new THREE.InstancedMesh(unitBox, roofMaterial, rectCount) : null;
   const concrete = concreteCount ? new THREE.InstancedMesh(unitBox, concreteMaterial, concreteCount) : null;
   const steel = steelCount ? new THREE.InstancedMesh(unitBox, steelMaterial, steelCount) : null;
   // Two edge beams per canopy make the deck read as a supported slab rather than a floating plate.
-  const beams = new THREE.InstancedMesh(unitBox, steelMaterial, list.length * 2);
+  const beams = beamCount ? new THREE.InstancedMesh(unitBox, steelMaterial, beamCount) : null;
   const fixtureMaterial = new THREE.MeshStandardNodeMaterial({ color: 0xc6c8c3, roughness: 0.7 });
   fixtureMaterial.emissiveNode = color(0xffe8c2).mul(smoothstep(0.4, 1.1, cityUniforms.uInteriorGlow)).mul(1.6);
   const fixtures = fixtureSites.length ? new THREE.InstancedMesh(unitBox, fixtureMaterial, fixtureSites.length) : null;
@@ -117,10 +162,10 @@ function buildCanopies(scene) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }
-  roofs.name = 'CanopyRoofs';
+  if (roofs) roofs.name = 'CanopyRoofs';
   if (concrete) concrete.name = 'CanopyColumnsConcrete';
   if (steel) steel.name = 'CanopyColumnsSteel';
-  beams.name = 'CanopyBeams';
+  if (beams) beams.name = 'CanopyBeams';
   if (fixtures) {
     fixtures.name = 'CanopyFixtures';
     fixtureSites.forEach((s, i) => {
@@ -131,19 +176,44 @@ function buildCanopies(scene) {
     fixtures.instanceMatrix.needsUpdate = true;
   }
 
-  let ci = 0, si = 0, bi = 0;
+  const polyMaterials = new Map();
+  let ri = 0, ci = 0, si = 0, bi = 0;
   list.forEach((c, i) => {
     const rotation = -c.ang;
     const cs = Math.cos(c.ang), sn = Math.sin(c.ang);
     quaternion.setFromAxisAngle(UP, rotation);
     const thickness = Math.max(0.3, c.h - c.clearance);
-    matrix.compose(
-      position.set(c.cx, c.clearance + thickness * 0.5, c.cz),
-      quaternion,
-      scale.set(c.w, thickness, c.d)
-    );
-    roofs.setMatrixAt(i, matrix);
-    roofs.setColorAt(i, colour.setHex(ROOF_TINT[c.kind] ?? ROOF_TINT.roof));
+    if (c.pts?.length) {
+      const shape = new THREE.Shape();
+      shape.moveTo(c.pts[0] - c.cx, -(c.pts[1] - c.cz));
+      for (let k = 2; k + 1 < c.pts.length; k += 2) shape.lineTo(c.pts[k] - c.cx, -(c.pts[k + 1] - c.cz));
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const kind = c.kind ?? 'roof';
+      let polyMat = polyMaterials.get(kind);
+      if (!polyMat) {
+        polyMat = new THREE.MeshStandardNodeMaterial({ color: ROOF_TINT[kind] ?? ROOF_TINT.roof });
+        polyMat.roughnessNode = roofMaterial.roughnessNode;
+        polyMat.metalnessNode = roofMaterial.metalnessNode;
+        polyMaterials.set(kind, polyMat);
+      }
+      const mesh = new THREE.Mesh(geo, polyMat);
+      mesh.name = 'CanopyRoofPolygon';
+      mesh.position.set(c.cx, c.clearance, c.cz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    } else {
+      matrix.compose(
+        position.set(c.cx, c.clearance + thickness * 0.5, c.cz),
+        quaternion,
+        scale.set(c.w, thickness, c.d)
+      );
+      roofs.setMatrixAt(ri, matrix);
+      roofs.setColorAt(ri, colour.setHex(ROOF_TINT[c.kind] ?? ROOF_TINT.roof));
+      ri++;
+    }
 
     const cols = canopyColumns(c);
     for (let k = 0; k + 1 < cols.length; k += 2) {
@@ -160,17 +230,30 @@ function buildCanopies(scene) {
       });
     }
 
-    // The two long-edge beams sit just under the deck, at the column rows' line.
-    const off = Math.max(0.35, c.d * 0.5 - 0.7);
-    for (const v of [-off, off]) {
-      const x = c.cx - v * sn;
-      const z = c.cz + v * cs;
-      matrix.compose(
-        position.set(x, c.clearance - 0.14, z),
-        quaternion,
-        scale.set(c.w - 0.8, 0.28, 0.22)
-      );
-      beams.setMatrixAt(bi++, matrix);
+    if (c.pts?.length) {
+      for (const b of polyBeamsByIdx.get(i) || []) {
+        const dx = b.bx - b.ax, dz = b.bz - b.az;
+        quaternion.setFromAxisAngle(UP, -Math.atan2(dz, dx));
+        matrix.compose(
+          position.set((b.ax + b.bx) * 0.5, c.clearance - 0.14, (b.az + b.bz) * 0.5),
+          quaternion,
+          scale.set(Math.hypot(dx, dz), 0.28, 0.22)
+        );
+        beams.setMatrixAt(bi++, matrix);
+      }
+    } else {
+      // The two long-edge beams sit just under the deck, at the column rows' line.
+      const off = Math.max(0.35, c.d * 0.5 - 0.7);
+      for (const v of [-off, off]) {
+        const x = c.cx - v * sn;
+        const z = c.cz + v * cs;
+        matrix.compose(
+          position.set(x, c.clearance - 0.14, z),
+          quaternion,
+          scale.set(c.w - 0.8, 0.28, 0.22)
+        );
+        beams.setMatrixAt(bi++, matrix);
+      }
     }
 
     // Roof as one world box: it starts above a train/tram body and a walking player, so it is not an obstacle for
@@ -181,13 +264,15 @@ function buildCanopies(scene) {
     });
   });
 
-  roofs.instanceMatrix.needsUpdate = true;
-  if (roofs.instanceColor) roofs.instanceColor.needsUpdate = true;
+  if (roofs) {
+    roofs.instanceMatrix.needsUpdate = true;
+    if (roofs.instanceColor) roofs.instanceColor.needsUpdate = true;
+    group.add(roofs);
+  }
   for (const mesh of [concrete, steel, beams]) if (mesh) mesh.instanceMatrix.needsUpdate = true;
-  group.add(roofs);
   if (concrete) group.add(concrete);
   if (steel) group.add(steel);
-  group.add(beams);
+  if (beams) group.add(beams);
   if (fixtures) group.add(fixtures);
   scene.add(group);
   return { group, colliders, count: list.length, fixtureSites };

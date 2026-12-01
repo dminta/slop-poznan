@@ -185,6 +185,10 @@ test('Poznań geodata builds offline with default paths in a checkout containing
       assert.ok(canopyKinds.has(c.kind), `canopy kind ${c.kind}`);
       assert.ok(Array.isArray(c.columns) && c.columns.length >= 4 && c.columns.length % 2 === 0, 'columns');
       assert.ok(c.columns.every(Number.isFinite));
+      if (c.pts !== undefined) {
+        assert.ok(Array.isArray(c.pts) && c.pts.length >= 6 && c.pts.length % 2 === 0, 'polygon pts');
+        assert.ok(c.pts.every(Number.isFinite));
+      }
       const cx = c.cx, cz = c.cz;
       assert.ok(cx >= x0 && cx <= x1 && cz >= z0 && cz <= z1, 'canopy centre inside the detail box');
     }

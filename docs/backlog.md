@@ -418,12 +418,12 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   Correcting the mapped track spacing at the parallel-track pinches also remains an option, though a driving rule that
   holds one tram back from an adjacent track would add holds for no gain.
   [Braking investigation and re-judgement](observations/tram-braking-2026-11-18.md).
-- **Canopy follow-up (low priority):** Railway mast openings in mapped platform roofs are accepted; two #1 masts
-  outside the source roof ring remain audit hits. #18 (its stored rectangle matches the source ring; track 194 runs
-  elevated under a ground-based soffit 2.0–3.1 m above its ballast) and #19 (the minimum rectangle overhangs the skew
-  source ring by 133 m², cutting 12.3 m of track 376) were reviewed on 2026-11-19 and **accepted** as flat-world /
-  rectangle approximations — a real fix needs elevated platform decks or polygon canopies, not a placement tweak.
-  [Follow-up](observations/canopy-clearance-2026-11-17.md#follow-up-2026-11-19-18-elevated-track-and-19-rectangle-overbuild).
+- **Canopy follow-up (low priority):** Railway mast openings in mapped platform roofs are accepted (36 openings,
+  0 clearance audit hits after polygon decks for overbuilt column-safe canopies including #1 and #19 and edge-graze
+  clearance in `js/tram-infra.js`). #18 (its stored rectangle matches the source ring; track 194 runs elevated under a
+  ground-based soffit 2.0–3.1 m above its ballast) was reviewed on 2026-11-19 and **accepted** as a flat-world
+  approximation — a real fix needs elevated platform decks, not a placement tweak.
+  [Follow-up](observations/canopy-clearance-2026-11-17.md#follow-up-2026-12-01-1-overbuild-and-railway-mast-clearance).
 - Listen to sirens, bells, tram motors/squeal, crossing ticks and the noon show; verify local timing and audible range.
 
 For each fix, record measurements and regression checks in the topic docs or observation records, and state which

@@ -22,10 +22,12 @@ test('tram decks clear tall furniture and support contact wires', () => {
   assert.deepEqual(data.missingSignalSupports, []);
   assert.equal(data.acceptedRoofOpeningCount, 36);
   assert.equal(data.acceptedRoofOpenings.length, 36);
-  assert.ok([18, 19].every((index) => data.acceptedRoofOpenings.some((h) => h.index === index)));
+  assert.ok([1, 6, 12, 18, 19, 29, 49, 81].every((index) =>
+    data.acceptedRoofOpenings.some((h) => h.index === index)));
+  assert.equal(data.acceptedRoofOpenings.filter((h) => h.index === 1).length, 11);
+  assert.deepEqual(data.hits, []);
   const remainingRail = data.hits.filter((h) => h.kind === 'rail-mast');
-  assert.equal(remainingRail.length, 2);
-  assert.ok(remainingRail.every((h) => h.index === 1));
+  assert.deepEqual(remainingRail, []);
   const nearby = (p) => Math.hypot(p.x + 380, p.z - 229) < 5;
   const poles = data.tramPoles.filter(nearby);
   assert.equal(poles.length, 1, 'the low roof keeps one nearby traction pole');
@@ -49,6 +51,29 @@ test('overlapping decks choose the highest qualifying underside regardless of or
     assert.equal(k.at(0, 0, 0.001, 5).source, low);
     assert.equal(k.at(20, 20), null);
   }
+  const tapered = { cx: 0, cz: 0, w: 20, d: 10, ang: 0, clearance: 5,
+    pts: [-10, -5, 10, -2, 10, 5, -10, 5] };
+  const kt = create([tapered]);
+  // At x = 8, the sloped edge sits at z = -2.30 (normal offset factor ~0.989).
+  assert.equal(kt.at(8, -3, 0.001, 8.2), null, 'outside the tapered polygon inside the bounding rect');
+  assert.equal(kt.isClear(8, -2.55, 0.2, 8.2), true, '0.25 m outside the sloped edge clears a 0.2 m mast');
+  assert.equal(kt.isClear(8, -2.45, 0.2, 8.2), false, 'within 0.2 m of the sloped edge is caught');
+  assert.equal(kt.at(8, 0, 0.001, 8.2).source, tapered, 'interior opening stays inside the polygon');
+});
+
+test('polygon deck audit checks pts instead of the overbuilt bounding rectangle', () => {
+  const { readFileSync } = require('node:fs');
+  const vm = require('node:vm');
+  const source = readFileSync(join(__dirname, '../tools/audit-canopy-clearance.mjs'), 'utf8');
+  const geom = source.slice(source.indexOf('function circleHits('), source.indexOf('// Match the generator'));
+  const ctx = { Math };
+  vm.runInNewContext(geom, ctx);
+  const tapered = { cx: 0, cz: 0, w: 20, d: 10, ang: 0, pts: [-10, -5, 10, -2, 10, 5, -10, 5] };
+  assert.equal(ctx.circleHits(tapered, 8, -3.5, 0.2), false, 'outside the tapered deck edge');
+  assert.equal(ctx.circleHits(tapered, 8, -2.55, 0.2), false, '0.25 m outside the sloped edge clears r=0.2');
+  assert.equal(ctx.circleHits(tapered, 8, -2.45, 0.2), true, 'grazing within r=0.2 hits');
+  assert.equal(ctx.segmentHits(tapered, { ax: 5, az: -4, bx: 10, bz: -4 }), false, 'arm outside tapered deck');
+  assert.equal(ctx.segmentHits(tapered, { ax: 5, az: -4, bx: 5, bz: 0 }), true, 'arm crossing tapered deck');
 });
 
 test('railway opening acceptance respects source rings and the track-free fallback', () => {

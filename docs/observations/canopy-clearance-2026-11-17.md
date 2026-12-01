@@ -322,3 +322,52 @@ edge and the wires above the slab; an #19 frame would show the slab's corner abo
 hanging 0.9-1.8 m above the ballast of track 376. Neither was checked rendered, lit or from the player's eye height.
 The quick loop `node --test tests/*.cjs` passes 663/663 (73 s), including the canopy clearance test, which still pins
 the 36 accepted openings and the two #1 hits. No files other than this record changed.
+
+## Follow-up 2026-12-01: #1 overbuild and railway mast clearance
+
+Inspection of canopy `#1` (OSM way `423454695`, centre `(-1580.5, 800.3)`, `364.1 × 9.9 m`, `ang = -1.3715`) showed
+why the two remaining railway masts at `(-1550.4, 632.9)` and `(-1556.8, 663.4)` fell inside the stored rectangle
+while outside the source ring:
+
+- Way `423454695` is a 4-vertex tapered quadrilateral (`v` from `-4.93` to `+4.95` at the south end `u = -182.05`,
+  narrowing along its `-v` edge to `v = -3.43..+4.94` at the north end `u = +182.00`). Fitting a single `minRect`
+  extended the `-v` edge along `v = -4.95` past the source ring by up to `1.52 m` (`3604.6` vs `3322 m²`).
+- `(-1556.8, 663.4)` (`u = 138.89, v = -3.90`, track `415` at `s = 84.11`) stands `0.2944 m` outside the source ring
+  (`v_edge = -3.61`), `1.05 m` inside the overbuilt rectangle. Track `267`, track `253` and tram `1012`/`1034` block
+  the `-v` side and portals (`spanClear`), and moving past `u = 182` (`s < 41`) would widen track `415`'s support gap
+  beyond `99 m`.
+- `(-1550.4, 632.9)` (`u = 170.06, v = -3.62`, track `267` end support at `s = 17.32`, `6.85 m` cantilever reaching
+  across track `415`) stands `0.1430 m` outside the source ring (`v_edge = -3.48`), which still grazes the roof edge
+  within the `0.20 m` mast footprint radius (`0.30 × 0.30 m` shaft) because track `415`'s `RAIL_KEEP = 2.60 m` leaves
+  only `0.17 m` to the source edge (`v = -3.65` vs `-3.48`).
+
+### Fix
+
+1. **Polygon canopies for overbuilt column-safe outlines** (`tools/poz-canopies.mjs`, `tools/build-poznan.mjs`,
+   `js/geodata.js`, `js/canopies.js`, `js/tram-infra.js`, `tools/audit-canopy-clearance.mjs`): when `minRect` overbuilds
+   the source ring by more than `POLY_OVERBUILD` (`1.05`) and all surviving columns lie inside the ring, the canopy
+   carries an unclosed `pts` polygon (`5` canopies city-wide: `#1`, `#19`, `#64`, `#122`, `#131`). `canopies.js` renders
+   those decks with `ExtrudeGeometry` (reusing the matte underside roughness/metalness nodes) and places `CanopyBeams`
+   along inset edges inside `pts`, while `createCanopyKeepout` and `audit-canopy-clearance.mjs` test against `pts`.
+   This also resolves `#19`'s `133 m²` rectangle overbuild over track `376` without dropping columns or fixtures (`458`).
+2. **Mast edge-graze clearance** (`js/tram-infra.js`): `layoutRailInfrastructure` checks `createCanopyKeepout(GEO.canopies)`
+   in `clear(x, z)` so a mast whose centre stands *outside* a canopy must clear the deck edge by its `0.2 m` footprint
+   (`!!canopyKeepout.at(x, z, 0.001, 8.2) || canopyKeepout.isClear(x, z, 0.2, 8.2)`), leaving all interior roof openings
+   untouched.
+
+### Verification
+
+- **Audit (`node tools/audit-canopy-clearance.mjs --json`)**: `206` canopies, **`0` hits** (`2 -> 0`, `counts: {}`),
+  **`36` accepted roof openings** (unchanged, `11` on `#1`), `31` tram deck hangers, `0` missing signal supports, and
+  `0` park lamps under transit decks.
+- **Supports and gaps**: `railLayout` masts `1648 -> 1647`, arms `1411 -> 1410`, portals `148 -> 148` (only
+  `(-1550.38, 632.89)` removed); track `267` max inter-support gap drops `64.74 -> 54.71 m`, track `415` stays `66.87 m`,
+  and the city-wide tram max support gap remains `90.81 m` (track `1097`).
+- **Tests**: `node --test tests/` passed **`772/772`** (`0` failed, `0` skipped), including updated polygon keepout,
+  polygon audit, `buildCanopies` and zero-hit canopy clearance tests.
+- **Headless Chrome**: `1280 × 720`, DPR `1`, midday, HTTP `8735`, CDP `9935` (WebGPU high) and `9936` (WebGL2 low,
+  `?quality=low&backend=webgl`), before and after; `0` console errors/warnings and `0` page exceptions in all runs.
+  Aerial `(-1582, 22, 612)` and close elevated `(-1561, 9.5, 612)` frames confirm `#1`'s north-west edge pulls clear of
+  track `415`'s viaduct wall and neither mast pierces or grazes the deck (an additional `under` camera at
+  `(-1553, 3.2, 625)` fell inside the viaduct wall). Temporary `.agent-task/` scripts and captures were removed before
+  commit.

@@ -286,6 +286,27 @@ function obbCircleOverlap(a, cx, cz, r) {
   return rx * rx + rz * rz < r * r;
 }
 
+function pointInPolyPts(x, z, pts) {
+  let inside = false;
+  for (let i = 0, n = pts.length, j = n - 2; i < n; j = i, i += 2) {
+    const ax = pts[i], az = pts[i + 1], bx = pts[j], bz = pts[j + 1];
+    if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
+}
+
+function polyCircleOverlap(pts, cx, cz, r) {
+  if (pointInPolyPts(cx, cz, pts)) return true;
+  const r2 = r * r;
+  for (let i = 0, n = pts.length, j = n - 2; i < n; j = i, i += 2) {
+    const ax = pts[j], az = pts[j + 1], dx = pts[i] - ax, dz = pts[i + 1] - az, L2 = dx * dx + dz * dz;
+    const t = L2 ? Math.max(0, Math.min(1, ((cx - ax) * dx + (cz - az) * dz) / L2)) : 0;
+    const ex = cx - ax - t * dx, ez = cz - az - t * dz;
+    if (ex * ex + ez * ez < r2) return true;
+  }
+  return false;
+}
+
 function shelterZones(rect) {
   return {
     footMargin: { ...rect, hx: rect.hx + SHELTER_MARGIN, hz: rect.hz + SHELTER_MARGIN },
@@ -375,7 +396,7 @@ function createShelterKeepout(stops) {
 // All decks protect tall furniture; a track station qualifies for a hanger only where it lies under a deck.
 function createCanopyKeepout(canopies) {
   const entries = (canopies || []).map((c) => ({
-    source: c, rect: makeObb(c.cx, c.cz, c.w / 2, c.d / 2, -c.ang), clearance: c.clearance
+    source: c, pts: c.pts, rect: makeObb(c.cx, c.cz, c.w / 2, c.d / 2, -c.ang), clearance: c.clearance
   }));
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   const cells = new Map();
@@ -400,7 +421,7 @@ function createCanopyKeepout(canopies) {
       for (let iz = Math.floor((z - r) / 64); iz <= Math.floor((z + r) / 64); iz++) {
         for (const c of cells.get(key(ix, iz)) || []) {
           if (top > c.clearance && (!best || c.clearance > best.clearance) &&
-              obbCircleOverlap(c.rect, x, z, r)) best = c;
+              (c.pts?.length ? polyCircleOverlap(c.pts, x, z, r) : obbCircleOverlap(c.rect, x, z, r))) best = c;
         }
       }
     }
@@ -1829,6 +1850,7 @@ function layoutRailInfrastructure(network) {
   for (const tr of tracks) {
     for (let k = 0; k + 1 < tr.n; k++) railGrid.add(tr.p[2 * k], tr.p[2 * k + 1], tr.p[2 * k + 2], tr.p[2 * k + 3], tr);
   }
+  const canopyKeepout = createCanopyKeepout(GEO.canopies);
   const tramGrid = segmentGrid(24, true);
   for (const tr of loadTracks('tram')) {
     for (let k = 0; k + 1 < tr.n; k++) tramGrid.add(tr.p[2 * k], tr.p[2 * k + 1], tr.p[2 * k + 2], tr.p[2 * k + 3], tr);
@@ -2245,8 +2267,10 @@ function layoutRailInfrastructure(network) {
     const a = (k * Math.PI) / 4;
     return !blockAt(x + Math.cos(a) * 3.5, z + Math.sin(a) * 3.5);
   });
+  // A mast outside a canopy deck must clear the roof edge by its 0.2 m footprint; interior roof openings remain valid.
   const clear = (x, z) => isLand(x, z) && !underDeck(x, z) && !roadWithin(x, z, RAIL_MAST_ROAD) && !tramWithin(x, z, RAIL_MAST_TRAM) &&
-    !railWithin(x, z, RAIL_KEEP) && !fenceGrid.within(x, z, 0.4) && offLots(x, z);
+    !railWithin(x, z, RAIL_KEEP) && !fenceGrid.within(x, z, 0.4) && offLots(x, z) &&
+    (!!canopyKeepout.at(x, z, 0.001, 8.2) || canopyKeepout.isClear(x, z, 0.2, 8.2));
   // A support line a-b must not reach over a roadway or a tram track
   const spanClear = (ax, az, bx, bz) => {
     if (tramGrid.crossing(ax, az, bx, bz).length) return false;

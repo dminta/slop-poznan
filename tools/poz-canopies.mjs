@@ -19,10 +19,11 @@
 //   RAIL_COLUMN_KEEP 2.6 m of a track centreline is skipped; a canopy that loses every candidate is dropped rather
 //   than left floating.
 //
-// Exports: canopies as [{ x0, x1, z0, z1, h, clearance, kind, cx, cz, w, d, ang, area, columns: [x, z, ...] }];
+// Exports: canopies as [{ x0, x1, z0, z1, h, clearance, kind, cx, cz, w, d, ang, area, columns: [x, z, ...], pts?: [x, z, ...] }];
 // x0..z1 is the axis-aligned bounds, cx/cz/w/d/ang the oriented rectangle (ang: long side east from +x towards +z,
 // radians; turn a local +x to world (cos ang, sin ang); the runtime uses rotation.y = -ang), area the OSM ring area,
-// and columns a flat world [x, z, ...] list (0.4 m square posts).
+// columns a flat world [x, z, ...] list (0.4 m square posts), and pts an optional unclosed world [x, z, ...] polygon
+// for overbuilt non-rectangular outlines whose surviving columns all stand inside the source ring.
 import { DETAIL_BOX, load, log, toWorld } from './poz-base.mjs';
 import { elemRings, ringArea } from './geo-util.mjs';
 import { rail, pieces as roadPieces, tramStops } from './poz-roads.mjs';
@@ -287,6 +288,17 @@ function classify(tags, rect, ring) {
   return 'roof';
 }
 
+const POLY_OVERBUILD = 1.05; // emit the OSM outline when minRect overbuilds by more than this and columns stay inside
+
+function pointInRing(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
 // --- Build ---------------------------------------------------------------------------------------------------------
 const osm = load('poz_buildings.json');
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -327,14 +339,27 @@ for (const e of osm.elements) {
       const v = i < 2 ? -hd : hd;
       return rect.cz + u * sn + v * cs;
     });
-    canopies.push({
+    const roundedCols = columns.map(r1);
+    const ringPts = ring.length > 3 &&
+      Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < 1e-6
+      ? ring.slice(0, -1)
+      : ring;
+    let allInside = rect.area > area * POLY_OVERBUILD && ringPts.length >= 3;
+    if (allInside) {
+      for (let i = 0; i + 1 < roundedCols.length; i += 2) {
+        if (!pointInRing(roundedCols[i], roundedCols[i + 1], ring)) { allInside = false; break; }
+      }
+    }
+    const entry = {
       x0: r1(Math.min(...xs)), x1: r1(Math.max(...xs)),
       z0: r1(Math.min(...zs)), z1: r1(Math.max(...zs)),
       h: r1(height), clearance: r1(clearance), kind,
       cx: r1(rect.cx), cz: r1(rect.cz), w: r1(rect.w), d: r1(rect.d), ang: Math.round(rect.ang * 1e4) / 1e4,
       area: Math.round(area),
-      columns: columns.map(r1)
-    });
+      columns: roundedCols
+    };
+    if (allInside) entry.pts = ringPts.flatMap(([x, z]) => [r1(x), r1(z)]);
+    canopies.push(entry);
   }
 }
 canopies.sort((a, b) => b.area - a.area);

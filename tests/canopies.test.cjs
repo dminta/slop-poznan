@@ -108,6 +108,21 @@ test('buildCanopies emits one roof instance per record and only collides the pos
     assert.ok(c.maxY > c.minY, 'deck has thickness');
   }
   assert.ok(postBoxes.every((c) => c.maxY >= 4.5 && c.maxX - c.minX <= 0.5), 'posts are thin and full height');
+  assert.ok(Array.isArray(GEO.canopies[1].pts) && GEO.canopies[1].pts.length === 8,
+    'canopy #1 carries its 4-vertex tapered polygon');
+  const polyCanopies = GEO.canopies.filter((c) => c.pts?.length);
+  assert.ok(polyCanopies.length >= 1);
+  for (const c of polyCanopies) {
+    for (let k = 0; k + 1 < c.columns.length; k += 2) {
+      const x = c.columns[k], z = c.columns[k + 1];
+      let inside = false;
+      for (let i = 0, n = c.pts.length, j = n - 2; i < n; j = i, i += 2) {
+        const ax = c.pts[i], az = c.pts[i + 1], bx = c.pts[j], bz = c.pts[j + 1];
+        if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+      }
+      assert.ok(inside, `column (${x}, ${z}) stays inside polygon canopy`);
+    }
+  }
 });
 
 test('fixtures stay beneath selected decks and cover the affected roofs', async () => {

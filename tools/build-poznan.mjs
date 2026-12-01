@@ -141,12 +141,14 @@ const GEO = {
   // structures and power/substation sites from poz_industry.json inside the detail box. Cooling towers and chimneys
   // are drawn as real tower geometry; the other kinds classify their block and keep the towers company.
   industry: industry.map((s) => ({ ...s, x: q(s.x), z: q(s.z), w: q(s.w), d: q(s.d), h: q(s.h), area: Math.round(s.area) })),
-  // [{ x0, x1, z0, z1, h, clearance, kind, cx, cz, w, d, ang, area, columns: [x, z, ...] }]: open canopies from the
-  // building=roof outlines (platforms, tram stops, fuel-station forecourts, market halls and ordinary open roofs) of at
-  // least 60 m². x0..z1 is the world bounding box; cx/cz/w/d/ang the oriented rectangle (ang: the long side's angle
-  // east from +x towards +z; the runtime turns it by rotation.y = -ang); h the roof top and clearance its underside
-  // (4.5-5.6 m, above a train/tram body and a pedestrian); columns the 0.4 m posts, kept 2.6 m clear of every rail
-  // centreline (poz-canopies.mjs). No canopy has walls, so vehicles and pedestrians pass underneath.
+  // [{ x0, x1, z0, z1, h, clearance, kind, cx, cz, w, d, ang, area, columns: [x, z, ...], pts?: [x, z, ...] }]: open
+  // canopies from the building=roof outlines (platforms, tram stops, fuel-station forecourts, market halls and ordinary
+  // open roofs) of at least 60 m². x0..z1 is the world bounding box; cx/cz/w/d/ang the oriented rectangle (ang: the
+  // long side's angle east from +x towards +z; the runtime turns it by rotation.y = -ang); h the roof top and clearance
+  // its underside (4.5-5.6 m, above a train/tram body and a pedestrian); columns the 0.4 m posts, kept 2.6 m clear of
+  // every rail centreline (poz-canopies.mjs); pts an optional unclosed [x, z, ...] polygon when the rectangle
+  // overbuilds its source ring and all columns stand inside it. No canopy has walls, so vehicles and pedestrians pass
+  // underneath.
   canopies,
   // [{ kind: 'runway'|'taxiway'|'apron'|'terminal'|'helipad', ring, h? }]: Ławica aerodrome surfaces from
   // poz_aeroway.json. The aerodrome outline also clears the block raster (poz-blocks.mjs); the runway, taxiways,
