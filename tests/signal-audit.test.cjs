@@ -24,25 +24,25 @@ test('the furnished audit classifies historical approaches before and after runt
   // 20 static S-1 heads on the 9 remaining disabled plans are dropped at runtime pruning;
   // SCC & walkable-park fixes (2026-11-15) restore 12 more plans (21 -> 9 disabled, 3 historical D -> A).
   assert.equal(before.summary.vehicleHeads, 1109);
-  assert.equal(after.summary.vehicleHeads, 1298);
+  assert.equal(after.summary.vehicleHeads, 1328);
   assert.equal(after.summary.pedestrianHeads, 1935);
-  assert.equal(after.summary.runtimePoles, 99);
-  assert.equal(after.summary.reusedPoles, 90);
-  assert.equal(after.summary.overheadHeads, 113);
-  assert.equal(after.summary.overheadPoles, 30);
-  assert.equal(after.summary.overheadReused, 83);
+  assert.equal(after.summary.runtimePoles, 105);
+  assert.equal(after.summary.reusedPoles, 114);
+  assert.equal(after.summary.overheadHeads, 143);
+  assert.equal(after.summary.overheadPoles, 36);
+  assert.equal(after.summary.overheadReused, 107);
   assert.ok(after.summary.overheadAheadMin >= 10.7 - 1e-6 && after.summary.overheadAheadMax <= 15 + 1e-6,
     'every overhead head hangs 10.5-15 m past its stop line (front face at least 10.5 m)');
   assert.ok(after.summary.overheadElevationMax <= 20, 'the lead car sees every overhead head within 20 degrees');
   assert.equal(after.summary.bridgeHeads, 1);
-  assert.equal(after.summary.spanHeads, 28);
+  assert.equal(after.summary.spanHeads, 32);
   assert.equal(after.summary.spanPoles, 20);
-  assert.equal(after.summary.spanReused, 31);
-  assert.equal(after.summary.spanNewHeads, 14);
-  assert.equal(after.summary.spanExistingHeads, 14);
-  assert.equal(after.summary.spanTractionHeads, 6);
-  assert.equal(after.summary.spanTractionAnchors, 12);
-  assert.equal(after.summary.cantileverPoles, 16);
+  assert.equal(after.summary.spanReused, 40);
+  assert.equal(after.summary.spanNewHeads, 17);
+  assert.equal(after.summary.spanExistingHeads, 15);
+  assert.equal(after.summary.spanTractionHeads, 7);
+  assert.equal(after.summary.spanTractionAnchors, 14);
+  assert.equal(after.summary.cantileverPoles, 19);
   assert.ok(after.summary.spanLengthMax > 53 && after.summary.spanLengthMax <= 55,
     'the longest span stay stays within the 55 m reach');
   assert.ok(after.summary.overheadFootRailMin >= 3.1, 'mast feet keep 0.5 m from a 2.6 m mast setback');
@@ -61,9 +61,9 @@ test('the furnished audit classifies historical approaches before and after runt
   }
   const placements = after.summary.placements.map((row) => row.map((v) =>
     typeof v === 'number' ? Number(v.toFixed(3)) : v));
-  // Two active approaches previously reused poles from disabled plans and now place new poles.
+  // Wide-span preference + tram-pole-occluded overhead repeaters (2026-12-01) update counts and placements hash.
   assert.equal(createHash('sha256').update(JSON.stringify(placements)).digest('hex'),
-    '700d5c44357ef8296700cde7b1215d5b65d6ddc976b1b097c036cfe4844c7853');
+    'bfaec28bc5ac667b3afd4e333588df44086df5e41717e1fa0ae9890e1633e02b');
   const gorna = after.rows.find((r) => Math.hypot(r.node[0] + 448.825, r.node[1] - 947.425) < 0.01 &&
     r.direction[0] > 0.4 && r.direction[1] < -0.8);
   assert.ok(gorna, 'the Górna Wilda approach is still audited');

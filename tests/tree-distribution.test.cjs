@@ -136,13 +136,14 @@ test('seeded species assignment preserves the full built city tree sites and col
   // Kościół Matki Boskiej Bolesnej churchyard (2026-11-30): 14 generic yard trees on the new lawn replace one plaza
   // planter tree (+13 sites in this reduced fixture: 9 lime, 3 maple and 2 robinia crowns minus the planter's); no
   // surveyed OSM tree changes.
-  assert.deepEqual(before, [45635, 48752, 21939, 1981]);
-  assert.deepEqual(after, [43766, 46724, 21025, 6792]);
-  assert.equal(siteHash, '35c8a2840705ca60878cbb062e637278fbd0bdb43f9287cc4b63ff049bfeeb0c');
+  // Signal-sightline street-tree clearance (2026-12-01): procedural street trees move/drop clear of static S-1 sightlines.
+  assert.deepEqual(before, [45619, 48593, 21921, 1981]);
+  assert.deepEqual(after, [43752, 46574, 21009, 6779]);
+  assert.equal(siteHash, '7826808078806fff40be1ca39215f219e2754eee4d76d634e866293497d8251d');
   // Excluding the Piaśnicka globe removes its grid prop collider; tree-site pins above remain unchanged.
   assert.equal(digest(grid.propColliders), '3b2bf0085a714a9596f6e2d00ba9b779165fdd461c1e72a98ef4840dd6af9040');
   // Street-details colliders also reflect relocated or dropped lamps and reduced-fixture tree placement.
-  assert.equal(digest(details.colliders), '770d2cbad4eaac5e4c178a7f842f16d27c5dded835310bbd4c6345a9aab7611f');
+  assert.equal(digest(details.colliders), 'dca3ce1c4599ad70f14a926405837f355b74f340ad681a31c3cde1547a6ad059');
   // The box-edge rows stop at the satellite malls (2026-11-19): no LED mast centre and no procedural street tree
   // stands inside a satellite footprint or within the same small keep. Mapped OSM trees are real data and are not
   // trimmed by this rule.
@@ -154,8 +155,8 @@ test('seeded species assignment preserves the full built city tree sites and col
     (t.tier === 2 || (t.tier === 1 && t.pitRot !== undefined)) &&
     satellites.satelliteClearance(t.x, t.z, satelliteKeep) < satelliteKeep);
   assert.equal(buriedTrees.length, 0, 'no procedural street tree stands in a satellite footprint');
-  assert.equal(meshCount((t) => t.species || 0), 25321);
-  assert.equal(meshCount(treeSpecies), 30148);
+  assert.equal(meshCount((t) => t.species || 0), 25309);
+  assert.equal(meshCount(treeSpecies), 30133);
   // Every surveyed node the clearance rules accept reaches the field exactly at its OSM position. The rest are dropped
   // where a wall, lane, track, water or building doorway leaves no room, or within 4 m of a plaza planter whose own tree
   // stands for them, rather than moved off the surveyed point.

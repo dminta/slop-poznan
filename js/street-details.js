@@ -2307,6 +2307,47 @@ function buildStreetDetails(scene, opts = {}) {
     }
     return true;
   };
+  // Keep procedural street trees clear of the upstream sightline to static vehicle signal heads so trunks and low
+  // crowns do not hide an approach's S-1 head from lead or queued drivers.
+  const HEAD_SIGHT_CELL = 32;
+  const headSightCells = new Map();
+  for (const h of vehicleHeadSites) {
+    const k = Math.floor(h.p.x / HEAD_SIGHT_CELL) * 100000 + Math.floor(h.p.z / HEAD_SIGHT_CELL);
+    let arr = headSightCells.get(k);
+    if (!arr) headSightCells.set(k, arr = []);
+    arr.push(h);
+  }
+  const clearOfSignalSight = (x, z, scale, species) => {
+    const crownR = ((SPECIES_CROWN_R && SPECIES_CROWN_R[species]) || 4.6) * scale;
+    const r = Math.max(2.6, crownR * 0.72);
+    const ix = Math.floor(x / HEAD_SIGHT_CELL), iz = Math.floor(z / HEAD_SIGHT_CELL);
+    for (let i = ix - 1; i <= ix + 1; i++) for (let j = iz - 1; j <= iz + 1; j++) {
+      for (const h of headSightCells.get(i * 100000 + j) || []) {
+        const hx = h.p.x + h.a.ux * 0.18, hz = h.p.z + h.a.uz * 0.18;
+        const along = (x - hx) * h.a.ux + (z - hz) * h.a.uz;
+        if (along < -1.0 || along > 22) continue;
+        const rx = h.a.uz, rz = -h.a.ux;
+        const poleSide = ((h.p.x - h.a.x) * rx + (h.p.z - h.a.z) * rz) >= 0 ? 1 : -1;
+        const lat = (x - hx) * rx + (z - hz) * rz;
+        const maxRoadLat = -poleSide * Math.min(8.5, Math.max(2.0, (h.a.w || 7) * 0.55));
+        const midRoadLat = -poleSide * Math.min(4.5, Math.max(2.0, (h.a.w || 7) * 0.35));
+        const minLat = Math.min(0, maxRoadLat) - (along <= 6 ? 1.8 : 0.8);
+        const maxLat = Math.max(0, maxRoadLat) + 1.2;
+        const dLat = poleSide > 0 ? lat : -lat;
+        const lo = poleSide > 0 ? minLat : -maxLat;
+        const hi = poleSide > 0 ? maxLat : -minLat;
+        if (dLat >= lo - r * 0.6 && dLat <= hi + r * 0.6) {
+          for (const [eyeAlong, rl, rad] of [[22, midRoadLat, r * 0.85], [4.5, midRoadLat, r], [4.5, maxRoadLat, r]]) {
+            const ex = hx + h.a.ux * eyeAlong + rx * rl, ez = hz + h.a.uz * eyeAlong + rz * rl;
+            const dx = ex - hx, dz = ez - hz, l2 = dx * dx + dz * dz;
+            const t = l2 ? Math.max(0, Math.min(1, ((x - hx) * dx + (z - hz) * dz) / l2)) : 0;
+            if (Math.hypot(x - (hx + dx * t), z - (hz + dz * t)) < rad) return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
   const streetTreeCandidates = [];
   const TREE_SP = 15;
   for (const edge of curbEdges) {
@@ -2368,7 +2409,8 @@ function buildStreetDetails(scene, opts = {}) {
   // Reserve unchanged trees first, including those later in the curb iteration. Existing close pairs stay intact;
   // a replacement must keep 3.5 m from every unchanged or already moved tree, even on a different curb edge.
   for (const t of streetTreeCandidates) {
-    t.clear = clearStreetTree(t.x, t.z, t.scale) && clearStreetTreePit(t.x, t.z, t.pitRot, t.narrow);
+    t.clear = clearStreetTree(t.x, t.z, t.scale) && clearStreetTreePit(t.x, t.z, t.pitRot, t.narrow) &&
+      clearOfSignalSight(t.x, t.z, t.scale, t.species);
     if (t.clear) reserveTree(t);
   }
   for (const t of streetTreeCandidates) {
@@ -2383,6 +2425,7 @@ function buildStreetDetails(scene, opts = {}) {
         const sx = p0.x + dx * su + inx * inset;
         const sz = p0.z + dz * su + inz * inset;
         if (!clearOfTrees(sx, sz) || !clearStreetTree(sx, sz, scale) || !clearStreetTreePit(sx, sz, pitRot, narrow) ||
+            !clearOfSignalSight(sx, sz, scale, species) ||
             !onSidewalk(sx, sz) || inPlaza(sx, sz, 1.5) || !clearOfEntrances(sx, sz, 0.4 * scale) ||
             satelliteClearance(sx, sz, SATELLITE_KEEP) < SATELLITE_KEEP ||
             nearOsmTree(sx, sz) || !isClearOfPoles(sx, sz, 2.2) || !clearOfRails(sx, sz, 0.4 * scale, streetTreeShape(sx, sz, scale, species, acrossX, squeeze)) ||
@@ -2627,6 +2670,14 @@ function buildStreetDetails(scene, opts = {}) {
 
   // Procedural trees (js/trees.js): species skeletons with leaf-spray cards, one instanced mesh per species, variant &
   // level of detail, each tree's level following the camera
+  // Keep a lightweight tree-crown list only until addRuntimeSignalHeads finishes so overhead heads avoid crowns.
+  let signalTreeCrowns = treePositions.map((t) => ({
+    x: t.x,
+    z: t.z,
+    r: ((SPECIES_CROWN_R && SPECIES_CROWN_R[t.species || 0]) || 4.6) * (t.scale || 1) * 0.78,
+    top: (t.y ?? 0.22) + 11.5 * (t.scale || 1),
+    bot: (t.y ?? 0.22) + 2.2 * (t.scale || 1)
+  }));
   const treeField = createTreeField(scene, treePositions);
   group.add(treeField.group);
   // The tree field copied these sites into its LOD buffers. Drop our staging list and the pit mesh references:
@@ -2931,6 +2982,44 @@ function buildStreetDetails(scene, opts = {}) {
       }
       return true;
     };
+    const TREE_CELL = 24;
+    const treeCells = new Map();
+    if (place && signalTreeCrowns) {
+      for (const t of signalTreeCrowns) {
+        const ix = Math.floor(t.x / TREE_CELL), iz = Math.floor(t.z / TREE_CELL);
+        const k = (ix + 4096) * 8192 + (iz + 4096);
+        let arr = treeCells.get(k);
+        if (!arr) treeCells.set(k, arr = []);
+        arr.push(t);
+      }
+    }
+    const overheadTreeClear = (edge, x, z, target) => {
+      if (!treeCells.size) return true;
+      const ix0 = Math.floor((target.x - 8) / TREE_CELL), ix1 = Math.floor((target.x + 8) / TREE_CELL);
+      const iz0 = Math.floor((target.z - 8) / TREE_CELL), iz1 = Math.floor((target.z + 8) / TREE_CELL);
+      for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
+        for (const t of treeCells.get((ix + 4096) * 8192 + (iz + 4096)) || []) {
+          if (OVERHEAD_Y < t.bot - 0.6 || OVERHEAD_Y > t.top + 0.6) continue;
+          if (Math.hypot(target.x - t.x, target.z - t.z) < t.r + 0.8) return false;
+        }
+      }
+      const lane = (target.x - x) * edge.rx + (target.z - z) * edge.rz;
+      const qx = x - edge.dx * 20 + edge.rx * lane, qz = z - edge.dz * 20 + edge.rz * lane;
+      const sx0 = Math.floor((Math.min(qx, target.x) - 8) / TREE_CELL);
+      const sx1 = Math.floor((Math.max(qx, target.x) + 8) / TREE_CELL);
+      const sz0 = Math.floor((Math.min(qz, target.z) - 8) / TREE_CELL);
+      const sz1 = Math.floor((Math.max(qz, target.z) + 8) / TREE_CELL);
+      const dx = target.x - qx, dz = target.z - qz, l2 = dx * dx + dz * dz;
+      for (let ix = sx0; ix <= sx1; ix++) for (let iz = sz0; iz <= sz1; iz++) {
+        for (const t of treeCells.get((ix + 4096) * 8192 + (iz + 4096)) || []) {
+          const u = l2 ? Math.max(0, Math.min(1, ((t.x - qx) * dx + (t.z - qz) * dz) / l2)) : 0;
+          const ry = 1.2 + (OVERHEAD_Y - 1.2) * u;
+          if (ry < t.bot - 0.3 || ry > t.top + 0.3) continue;
+          if (Math.hypot(qx + dx * u - t.x, qz + dz * u - t.z) < t.r + 0.3) return false;
+        }
+      }
+      return true;
+    };
     const root = (p) => { while (p && p.alias) p = p.alias; return p; };
     const headsByRoot = new Map();
     for (const h of vehicleHeadSites) {
@@ -2974,6 +3063,30 @@ function buildStreetDetails(scene, opts = {}) {
         Math.hypot(h.p.x - node.x, h.p.z - node.z) < 45 &&
         h.a.ux * edge.inArm.ux + h.a.uz * edge.inArm.uz > 0.98;
     });
+    const repeaterMode = place === 'repeaters';
+    const sightBlockedBySupport = (edge, x, z, heads) => {
+      if (!supports?.length) return false;
+      for (let li = 0; li < edge.lanes.length; li++) {
+        for (const back of [1, 20]) {
+          const ex = x - edge.dx * back + edge.rx * edge.lanes[li];
+          const ez = z - edge.dz * back + edge.rz * edge.lanes[li];
+          let anyClear = false;
+          for (const h of heads) {
+            const hx = h.p.x + h.a.ux * 0.18, hz = h.p.z + h.a.uz * 0.18;
+            const dx = hx - ex, dz = hz - ez, len2 = dx * dx + dz * dz;
+            let hit = false;
+            for (const s of supports) {
+              const t = len2 ? ((s.x - ex) * dx + (s.z - ez) * dz) / len2 : 0;
+              if (t <= 0.01 || t >= 0.98) continue;
+              if (Math.hypot(s.x - (ex + dx * t), s.z - (ez + dz * t)) < 0.35) { hit = true; break; }
+            }
+            if (!hit) { anyClear = true; break; }
+          }
+          if (!anyClear) return true;
+        }
+      }
+      return false;
+    };
     for (const node of network.nodes) {
       if (!node.signalTiming) continue;
       const nodeRoot = root(node.signalTiming);
@@ -2981,6 +3094,21 @@ function buildStreetDetails(scene, opts = {}) {
       const staticHeads = place ? (staticByTiming.get(node.signalTiming.index) || []) : null;
       const pending = [];
       for (const edge of node.in) {
+        if (repeaterMode) {
+          if (!node.signal || node.signalTiming.disabled || !edge.lanes.length || !planHeads) continue;
+          const mine = planHeads.filter((h) => {
+            const swap = Math.abs(h.site.timing.mainUx * node.signalTiming.mainUx +
+              h.site.timing.mainUz * node.signalTiming.mainUz) <= 0.82;
+            return (node.signalTiming.pedestrian || (h.group0 !== swap) === (edge.axisIndex === 0)) &&
+              Math.hypot(h.p.x - node.x, h.p.z - node.z) < 45 &&
+              h.a.ux * edge.inArm.ux + h.a.uz * edge.inArm.uz > 0.98;
+          });
+          if (!mine.length || mine.some((h) => h.overhead)) continue;
+          const x = edge.sx + edge.dx * edge.len, z = edge.sz + edge.dz * edge.len;
+          if (!sightBlockedBySupport(edge, x, z, mine)) continue;
+          pending.push({ entry: {}, edge, x, z });
+          continue;
+        }
         if (place && staticHeads.some((h) =>
           Math.hypot(h.p.x - node.x, h.p.z - node.z) < 45 &&
           h.a.ux * edge.inArm.ux + h.a.uz * edge.inArm.uz > 0.98)) continue;
@@ -3027,7 +3155,7 @@ function buildStreetDetails(scene, opts = {}) {
         return nodeWalks;
       };
       for (const { entry, edge, x, z } of pending) {
-        if (placedForNode) {
+        if (placedForNode && !repeaterMode) {
           planHeads = headsByRoot.get(nodeRoot);
           const sameHead = planHeads && findSameHead(planHeads, node, edge, x, z);
           if (sameHead) { entry.class = 'A'; entry.head = sameHead; continue; }
@@ -3166,9 +3294,10 @@ function buildStreetDetails(scene, opts = {}) {
             const target = targetFor(along, lat);
             const reach = Math.hypot(p.x - target.x, p.z - target.z);
             if (reach > OVERHEAD_REACH || reach < 0.3) continue;
-            const score = reach - 3;
+            const score = reach - 3 + (overheadTreeClear(edge, x, z, target) ? 0 : 100);
             if (best && score >= best.score) continue;
             if (mastOnSightline(p.x, p.z, target) || poleOnSightline(target, p) ||
+              (repeaterMode && sightBlockedBySupport(edge, x, z, [{ p: target, a: { ux: -edge.dx, uz: -edge.dz } }])) ||
               !armClear(p, target)) continue;
             best = { foot: p, existing: true, reach, score, target };
           }
@@ -3180,15 +3309,23 @@ function buildStreetDetails(scene, opts = {}) {
               let lane = edge.lanes[0];
               for (const value of edge.lanes) if (Math.abs(value - lat) < Math.abs(lane - lat)) lane = value;
               const reach = Math.hypot(dAlong, lat - lane);
-              if (reach > OVERHEAD_REACH || reach < 1 || (best && reach >= best.score)) continue;
+              if (reach > OVERHEAD_REACH || reach < 1) continue;
               const px = x + edge.dx * along + edge.rx * lat;
               const pz = z + edge.dz * along + edge.rz * lat;
+              const target = { x: x + edge.dx * t + edge.rx * lane, z: z + edge.dz * t + edge.rz * lane, along: t };
+              const score = reach + (overheadTreeClear(edge, x, z, target) ? 0 : 100);
+              if (best && score >= best.score) continue;
               // mastClear already verified clearOfRails(px, pz, 1.1), so skip the weaker 0.22 check in failures.
               if (!mastClear(px, pz) || failures(px, pz, true, true).length) continue;
-              const target = { x: x + edge.dx * t + edge.rx * lane, z: z + edge.dz * t + edge.rz * lane, along: t };
+              if (repeaterMode && lookup(walks, px, pz).some((s) => {
+                const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
+                const u = l2 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / l2)) : 0;
+                return Math.hypot(px - (s.ax + dx * u), pz - (s.az + dz * u)) <= 4.1;
+              })) continue;
               if (mastOnSightline(px, pz, target) || poleOnSightline(target) ||
+                (repeaterMode && sightBlockedBySupport(edge, x, z, [{ p: target, a: { ux: -edge.dx, uz: -edge.dz } }])) ||
                 !armClear({ x: px, z: pz }, target)) continue;
-              best = { foot: { x: px, z: pz }, existing: false, reach, score: reach, target };
+              best = { foot: { x: px, z: pz }, existing: false, reach, score, target };
             }
           }
           return best;
@@ -3210,13 +3347,15 @@ function buildStreetDetails(scene, opts = {}) {
           const headClear = (px, pz) => clearOfRails(px, pz, 0.22) && supportClear(px, pz);
           const mastClear = newFootClear;
           const feet = [];
-          for (let along = -40; along <= 60; along += 1.5) {
-            for (let lat = -40; lat <= 40; lat += 1.5) {
-              const px = x + edge.dx * along + edge.rx * lat;
-              const pz = z + edge.dz * along + edge.rz * lat;
-              if (Math.hypot(px - x, pz - z) > 70 || !mastClear(px, pz)) continue;
-              if (failures(px, pz, true).length) continue;
-              feet.push({ p: { x: px, z: pz }, lat, existing: false });
+          if (!repeaterMode) {
+            for (let along = -40; along <= 60; along += 1.5) {
+              for (let lat = -40; lat <= 40; lat += 1.5) {
+                const px = x + edge.dx * along + edge.rx * lat;
+                const pz = z + edge.dz * along + edge.rz * lat;
+                if (Math.hypot(px - x, pz - z) > 70 || !mastClear(px, pz)) continue;
+                if (failures(px, pz, true).length) continue;
+                feet.push({ p: { x: px, z: pz }, lat, existing: false });
+              }
             }
           }
           const poles = [];
@@ -3239,12 +3378,25 @@ function buildStreetDetails(scene, opts = {}) {
             const left = list.filter((item) => item.lat < lane - 0.5).slice(0, 20);
             const right = list.filter((item) => item.lat > lane + 0.5).slice(0, 20);
             const pairs = [];
+            // Prefer wide (>= 10 m) opposing mast pairs straddling the head so two 10 m masts do not form a narrow
+            // gallows when a street-crossing span is available; fall back to > 2 m only if no wide span clears wires.
+            const anchorSightClear = (p) => {
+              const along = (p.x - x) * edge.dx + (p.z - z) * edge.dz;
+              if (along <= -30 || along >= target.along - 1.5) return true;
+              const lat = (p.x - x) * edge.rx + (p.z - z) * edge.rz;
+              return Math.abs(lat - ((target.x - x) * edge.rx + (target.z - z) * edge.rz)) >= 0.45;
+            };
             const add = (a, b, extra) => {
-              if (Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) <= 2) return;
+              const mastDist = Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z);
+              if (mastDist <= 2) return;
+              if (!anchorSightClear(a.p) || !anchorSightClear(b.p)) return;
               const ax = a.p.x - target.x, az = a.p.z - target.z;
               const bx = b.p.x - target.x, bz = b.p.z - target.z;
-              if ((ax * bx + az * bz) / (a.d * b.d) > Math.cos(12 * Math.PI / 180)) return;
-              pairs.push({ a, b, score: cost(a) + cost(b) + extra });
+              const cos = (ax * bx + az * bz) / (a.d * b.d);
+              if (cos > Math.cos(12 * Math.PI / 180)) return;
+              const narrowPenalty = mastDist < 10 ? 1000 : 0;
+              const anglePenalty = cos > 0 ? 100 : 0;
+              pairs.push({ a, b, score: cost(a) + cost(b) + extra + narrowPenalty + anglePenalty });
             };
             for (const a of left) for (const b of right) add(a, b, 0);
             const top = list.slice(0, 30);
@@ -3261,7 +3413,7 @@ function buildStreetDetails(scene, opts = {}) {
             for (const pair of pairs.slice(0, 64)) {
               const { a, b } = pair;
               if (!footWireClear(a) || !footWireClear(b) || !wireClear(topPoint, target, overhead)) continue;
-              return { target, anchors: [a, b] };
+              return { target, anchors: [a, b], pairScore: pair.score };
             }
             return null;
           };
@@ -3274,10 +3426,11 @@ function buildStreetDetails(scene, opts = {}) {
                 const lat = lane + shift;
                 if (Math.abs(lat) > 15) continue;
                 const target = { x: x + edge.dx * along + edge.rx * lat, z: z + edge.dz * along + edge.rz * lat, along };
-                if (!headClear(target.x, target.z)) continue;
+                if (!headClear(target.x, target.z) ||
+                  (repeaterMode && sightBlockedBySupport(edge, x, z, [{ p: target, a: { ux: -edge.dx, uz: -edge.dz } }]))) continue;
                 const site = pick(target, lat);
                 if (!site) continue;
-                const score = site.anchors[0].d + site.anchors[1].d;
+                const score = site.pairScore;
                 if (!best || score < best.score) { best = site; best.score = score; }
               }
             }
@@ -3408,7 +3561,7 @@ function buildStreetDetails(scene, opts = {}) {
             pole = p; break findPole;
           }
         }
-        if (!pole && !candidates.length) {
+        if (repeaterMode || (!pole && !candidates.length)) {
           const overheadSite = findOverhead();
           if (overheadSite) {
             if (!overheadSite.existing) addOverheadPole(overheadSite.foot);
@@ -3419,7 +3572,7 @@ function buildStreetDetails(scene, opts = {}) {
             const target = overheadSite.target;
             const m = setFacing(target.x + a.ux * 0.18, OVERHEAD_Y, target.z + a.uz * 0.18, a.ux, a.uz);
             const head = { site, a, p: target, group0, existing: overheadSite.existing, node, edge,
-              overhead: true, pole: overheadSite.foot, m };
+              overhead: true, pole: overheadSite.foot, m, ...(repeaterMode ? { repeater: true } : {}) };
             recordHead(head);
             placedForNode = true;
             entry.class = 'B';
@@ -3428,6 +3581,7 @@ function buildStreetDetails(scene, opts = {}) {
           }
           const spanSite = findSpan();
           if (!spanSite) {
+            if (repeaterMode) continue;
             // Viaduct slab underside is yClearance (tram-infra.js); its 0.35 m slab ends at deckY.
             // A 5.15 m head leaves 4.6 m below its 0.55 m backplate and 0.3 m to a 6 m underside.
             const headY = 5.15;
@@ -3512,7 +3666,7 @@ function buildStreetDetails(scene, opts = {}) {
             anchors: spanSite.anchors.map((anchor) => anchor.p),
             anchorExisting: spanSite.anchors.map((anchor) => anchor.existing),
             anchorTraction: spanSite.anchors.map((anchor) => !!anchor.traction), topY,
-            m };
+            m, ...(repeaterMode ? { repeater: true } : {}) };
           recordHead(head);
           placedForNode = true;
           entry.class = 'B';
@@ -3703,8 +3857,14 @@ function buildStreetDetails(scene, opts = {}) {
     if (pedRoutes) {
       const poleStart = signalPoleMatrices.length;
       const additions = auditRuntimeSignalHeads(network, pedRoutes, true, supports, railLayout);
-      result.runtimeHeads.push(...additions.heads);
-      for (const head of additions.heads) {
+      if (network.shiftStopLine) shiftSideHeadStopLines(network);
+      // Add overhead repeaters after stop-line shifts for ground-only approaches occluded by tram poles/rail masts.
+      const repeaters = supports?.length
+        ? auditRuntimeSignalHeads(network, pedRoutes, 'repeaters', supports, railLayout).heads
+        : [];
+      const allAdded = [...additions.heads, ...repeaters];
+      result.runtimeHeads.push(...allAdded);
+      for (const head of allAdded) {
         const { site, a, p, group0 } = head;
         const m = head.m || signalHeadMatrix(p, a);
         const index = (site.timing.index + 0.5) / Math.max(1, SIGNAL_PLANS.length);
@@ -3714,8 +3874,8 @@ function buildStreetDetails(scene, opts = {}) {
         if (a.w >= 14.5 || a.lanes >= 3) backplates.push(m);
       }
       addMatrixArrayInstanced(unitCyl, signalPoleMat, signalPoleMatrices.slice(poleStart));
+      signalTreeCrowns = null;
     }
-    if (pedRoutes && network.shiftStopLine) shiftSideHeadStopLines(network);
     addMatrixArrayInstanced(s1HousingGeo, signalHousingMat, matrices);
     addMatrixArrayInstanced(backplateGeo, signalHousingMat, backplates);
     addMatrixArrayInstanced(backplateBorderGeo, backplateBorderMat, backplates);

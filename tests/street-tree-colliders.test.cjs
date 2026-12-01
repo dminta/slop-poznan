@@ -64,7 +64,8 @@ test('street trees carry player colliders, including Rybaki', async () => {
   // Shelter clearance (2026-11-17) preserves mapped trunks and relocates procedural street trees -> 33,463.
   // The platform pole removal restores three street trees in this reduced fixture. The Franowo/Selgros satellite trim
   // (2026-11-19) drops 12 procedural edge trees (6 M1 Poznań, 6 IKEA Franowo) -> 33,452.
-  assert.equal(streetTrees.length, 33452, 'street trees in the headless build');
+  // Signal-sightline street-tree clearance (2026-12-01) moves/drops trees blocking static S-1 heads -> 33,244.
+  assert.equal(streetTrees.length, 33259, 'street trees in the headless build');
   // Surveyed OSM park trees have no city-grid site of their own, so street-details.js adds their trunk boxes to the
   // same player list as the street rows; count them separately rather than letting them hide a missing street trunk.
   const osmParkTrees = sites.filter((t) => t.source === 'osm' && t.tier === 0).length;

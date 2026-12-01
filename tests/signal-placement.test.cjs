@@ -360,7 +360,7 @@ test('runtime poles preserve the furnished network and nearby pedestrian routes'
     const builtAlong = along - (e.stopLead || 0);
     if (h.overhead) {
       assert.ok(along - 0.18 >= 10.5 - 1e-6 && along <= 15 + 1e-6, `overhead head ${along} m past the stop line`);
-      assert.ok(Math.hypot(h.p.x - x, h.p.z - z) <= 30 && !e.stopLead, `overhead approach ${along}`);
+      assert.ok(Math.hypot(h.p.x - x, h.p.z - z) <= 30 && (h.repeater || !e.stopLead), `overhead approach ${along}`);
     } else {
       assert.ok(Math.hypot(h.p.x - x, h.p.z - z) <= 30 + (e.stopLead || 0) &&
         builtAlong >= -15 - 1e-6 && builtAlong <= road.STOP_SETBACK + 1e-6, `setback ${builtAlong}`);
@@ -455,7 +455,7 @@ test('overhead heads stand 10.5 m past their stop line and shifted side-head sto
     const e = h.edge, x = e.sx + e.dx * e.len, z = e.sz + e.dz * e.len;
     const face = (h.p.x - x) * e.dx + (h.p.z - z) * e.dz - FACE;
     assert.ok(face >= 10.5 && face <= 15, `overhead head ${face} m past its stop line`);
-    assert.ok(!e.stopLead, 'an overhead approach keeps its stop line');
+    assert.ok(h.repeater || !e.stopLead, 'a non-repeater overhead approach keeps its stop line');
     // the lead car (eye 1.2 m, 1 m behind the line) sees it within a windscreen field
     assert.ok(Math.atan2(5.3 - 1.2, face + FACE + 1) * 180 / Math.PI <= 20, 'lead-car elevation within 20 degrees');
   }

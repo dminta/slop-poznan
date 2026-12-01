@@ -393,10 +393,16 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   10–12 m links (`streetDetails.stopLines.tooShort`): the user decides whether to move those heads instead; (3) traffic, 20 + 20 seeds
   against feff6af, all within noise: holds > 120 s 32 → 37, deadlocks 2 → 3; the base already deadlocks at Rataje@1026,1671 (seed 211)
   and Jeżyce@−2069,−470 (seed 197, kept). **Open deadlock sites under L17.5:** Wilda@−108,1867;−123,1864;−123,1931;−138,1927 (seed 103)
-  and Kaponiera@−1136,127 (seed 263), both new; (4) rear-queue and WebGL2 low checks of the new head positions.
-- Overhead heads (all 115 checked 2026-11-30): 22 span heads hang 1.5–3.5 m off their lane centre (design tolerance of
-  the span search); heads 58 and 94 are spans on two close 10 m masts (gallows-like, visible and connected); balconies and
-  leaf-off/wind frames are not modelled in the triage ([record](observations/browser-checks-overhead-heads-2026-11-30.md)).
+  and Kaponiera@−1136,127 (seed 263), both new; (4) **checked 2026-12-01** on both WebGPU high and WebGL2 low (0 console
+  errors/warnings): fixed 30 pole-blocked ground approaches (6 shifted L17.5) with overhead repeaters, cleared procedural street
+  trees from L17.5 lead-car sightlines, and widened all close `< 10 m` overhead spans to `>= 10.23 m`
+  ([record](observations/browser-checks-side-heads-2026-12-01.md)).
+- Overhead heads (all 115 checked 2026-11-30; foliage and close-span follow-up checked 2026-12-01): 22 span heads hang 1.5–3.5 m
+  off their lane centre (design tolerance of the span search); flagged foliage heads sit in front of far-corner/median trees
+  and remain readable; close `< 10 m` spans including heads 58 and 94 were widened to `>= 10.23 m`
+  ([2026-11-30](observations/browser-checks-overhead-heads-2026-11-30.md),
+  [2026-12-01](observations/browser-checks-side-heads-2026-12-01.md)); balconies and leaf-off/wind frames are not modelled in the
+  triage.
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.
