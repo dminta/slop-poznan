@@ -364,11 +364,6 @@ turn just after clearing a braking tram's path, the Zawady/Ogrody dwells and a J
 below. The Główny hall / Garbary ramp track overlaps remain deliberately unchanged, as documented in
 [the earlier clearance audit](observations/overhead-clearance-2026-11-14.md#3-document-only-findings-no-code-change).
 
-### Interface and performance
-
-- Confirm the loading-screen credit link hover/focus and external navigation in a real (non-headless) browser; its
-  colours, contrast, dark-mode independence and credit layout at 1280 × 720 and 390 × 844 were checked 2026-11-11.
-
 ### Geometry, materials and collisions
 
 - Calibrate Collegium Maius hall weather-cover elevations and outer panel specification if a measured section or

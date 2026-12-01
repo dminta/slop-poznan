@@ -278,6 +278,10 @@ body::after {
   text-decoration-thickness: 2.5px;
 }
 
+.loader-credits a:focus-visible {
+  outline-color: currentColor;
+}
+
 @keyframes loader-sweep {
   from { transform: translateX(-100%); }
   to { transform: translateX(290%); }
