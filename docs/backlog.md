@@ -382,9 +382,11 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 - Walker overlaps on crosswalks: 134 per 20 seeds remain after the long-bus fix (cause not diagnosed); Wilda's mean speed
   cost of that fix is accepted ([record](observations/bus-yield-2026-12-01.md)).
-- Rendered demand crossings: 9 of the browser's 26 nodes checked 2026-11-30 (3 also on WebGL2 low); the other 17 run
-  the same plan code and are unsampled. `tools/audit-demand-crossings.mjs` covers 23 headless nodes, four browser ids
-  have no audit counterpart ([record](observations/browser-checks-2026-11-30.md)).
+- Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
+  2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
+  through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.
+  `tools/audit-demand-crossings.mjs` covers 23 headless nodes, four browser ids have no audit counterpart
+  ([2026-11-30](observations/browser-checks-2026-11-30.md), [2026-12-01](observations/demand-crossings-2026-12-01.md)).
 - **Stop lines versus Table 7.2 (variant L17.5 is in the code; open items below).** Overhead heads now hang 10.7–15 m past the
   line; side-head stop lines move upstream on links of 17.5 m or more (**variant L17.5**, `SIDE_HEAD_MIN_LINK`; 216 of 954 approaches in the
   audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Open items:
@@ -401,8 +403,7 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   off their lane centre (design tolerance of the span search); flagged foliage heads sit in front of far-corner/median trees
   and remain readable; close `< 10 m` spans including heads 58 and 94 were widened to `>= 10.23 m`
   ([2026-11-30](observations/browser-checks-overhead-heads-2026-11-30.md),
-  [2026-12-01](observations/browser-checks-side-heads-2026-12-01.md)); balconies and leaf-off/wind frames are not modelled in the
-  triage.
+  [2026-12-01](observations/browser-checks-side-heads-2026-12-01.md)); the [lead-car follow-up](observations/overhead-lead-sightlines-2026-12-01.md) found the lit aspect visible in 72 leaf-on frames across the eight foliage flags and the facade-corner site on both backends. Leaf-off conditions remain unsampled.
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.
