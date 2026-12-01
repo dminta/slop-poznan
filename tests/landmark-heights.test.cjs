@@ -2344,7 +2344,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
   assert.equal(city.colliders.length, 51626, 'exact city-wide generic collider count (51,668 -> 51,626: 24 removed inside Termy Maltańskie on block 612, 7 inside Kościół Wszystkich Świętych on block 607 and 11 inside Kościół Matki Boskiej Bolesnej on block 1137, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
-  for (const [bid, expectedDigest] of [[50, '0e24cdc70333f5f0'], [215, 'f08c73502a57cb88']]) {
+  for (const [bid, expectedDigest] of [[50, '8c39e6d8f14f7c02'], [215, '07caaf5ad7e9ceb5']]) {
     const payload = JSON.stringify(city.allBlocks.filter((b) => b.srcBlockId === bid));
     const digest = createHash('sha256').update(payload).digest('hex').slice(0, 16);
     assert.equal(digest, expectedDigest, `other arena-kind block ${bid} is byte-identical to efb7299 baseline`);
@@ -4552,7 +4552,7 @@ test('Termy Maltańskie: generic houses cleared from the surveyed grounds with e
   assert.equal(city.colliders.length, 51626,
     'exact city-wide generic collider count (24 removed inside Termy Maltańskie, 7 inside Kościół Wszystkich Świętych, 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped)');
   // Blocks 612 (Termy) and 1137 (MB Bolesna) are pinned by their own tests; every other block must match f1317cd.
-  assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId !== 612 && b.srcBlockId !== 1137)), 'ce287e0840e2b58a0007c474663f34ab0a0fce92786e93c384332ffcf0aae910',
+  assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId !== 612 && b.srcBlockId !== 1137)), '02df0c6a0134f39b0b987c3bcf63d5d7eafea3324cc56c1eda93336bc69e53a4',
     'every block except 612 and 1137 is byte-identical to the pinned baseline');
   const fp612 = city.footprintsByBlock.get(612) || [];
   assert.equal(fp612.length, 218, 'block 612 keeps 218 footprints after the four villas are cleared');

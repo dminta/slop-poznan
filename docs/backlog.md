@@ -380,15 +380,14 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   dated refurbishment record becomes available. Its narrow gabled exterior above curved interior glazing is now
   resolved from GUGiK/GEOPOZ imagery (13 × 17 m approximation); 14 m eaves / 3.5 m rise remain model assumptions.
   [Hall-roof evidence, 2026-11-13](observations/kit-roofs-2026-11-13.md#hall-weather-roof-review-2026-11-13).
-- Flicker, shimmer and pop-in (2026-12-01 pass, [record](observations/visual-flicker-2026-12-01.md)): four exactly-coplanar
-  pairs fixed (the runway concrete / taxiway tarmac tie among them; a big-triangle area pass found no other visible exact tie). Open: (a) landmark interior floors that share a height with another landmark's slab, found by the census at
-  y 9.76 m (1042, 471) 38 triangles, y 6.5 m (-1695, 566) 16, y 11.36 m (945, 640) 8, y 6.65 m (-69, 21) 6 and y 9.0–11.8 m along
-  x 6–10, z 20–66 (the Rynek block): they are probably inside buildings, so confirm they are visible before moving any; (b) the
-  0.22 m park curb under a non-park block's sidewalk at (-7777…-7757, 485…601), only its 10 cm rim can show; (c) the vertical
-  (facade / sign / glass) scan was not done, only the landmark doubled-face method of the earlier records; (d)
-  instanced meshes (street furniture, balcony stacks) were skipped by the census; (e) balcony LOD pop-in and panel-material shimmer
-  were code analysis only, not measured in the browser; scenic cameras were swept on WebGL2 low only, not WebGPU high, and the
-  Bałtyk scenic tile has a dark band down its left edge (about 1/8 of the frame) that needs a look.
+- Flicker, shimmer and pop-in (2026-12-01, records [round 1](observations/visual-flicker-2026-12-01.md) and
+  [round 2](observations/visual-flicker-2-2026-12-01.md)): round 1 fixed four exact ties in the ground layers; round 2 fixed gable ends
+  vs walls (29,792 triangle pairs, browser-checked), cornices vs walls (browser-checked), coplanar facade boxes (browser-confirmed at (2475, −2244): 33k–92k → 1.1k–3.3k px flip per 4 mm nudge) and the
+  Bałtyk scenic camera (WebGPU high checked). Balcony LOD and panel shimmer were measured in the browser and need nothing; landmark
+  slab ties are covered from above. Open: (b) the 0.22 m park curb rim in the west outskirts; horizontal ties of `StreetDetails` /
+  tram instances (not scanned); roof × roof gable ends at party walls (small); overlapping generic lots (one building inside another, ~23 outskirts sites, e.g. box
+  20064 inside 20078): `separateCoplanarWalls` hides their walls, but 67 same-height flat tops (16,426 m²) still tie, probably invisible
+  (shared roof material with world-position noise); root cause in the lot generator.
 
 ### Signals, traffic and audio
 

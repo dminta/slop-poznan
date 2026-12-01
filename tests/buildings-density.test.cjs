@@ -65,7 +65,7 @@ test('landmark reserve table: generic city footprints and colliders match the pi
   const payload = JSON.stringify({ colliders: city.colliders, blocks: city.allBlocks });
   const digest = createHash('sha256').update(payload).digest('hex');
   assert.equal(city.colliders.length, 51609, 'exact city-wide generic collider count (51,632 -> 51,609: 5 cleared from the surveyed Termy Maltańskie grounds, 7 removed inside Kościół Wszystkich Świętych and 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped; this harness uses the real rail clearance)');
-  assert.equal(digest, '118a7c08945f51b9634ba58f1c8fbe7bdbdf3754c120bf6869cff75aa62fd5be', 'whole-city generic footprints and colliders digest (46efb84 + the 7 buildings suppressed inside Kościół Wszystkich Świętych + the 11 inside Kościół Matki Boskiej Bolesnej + the 5 cleared from the Termy grounds; all other blocks byte-identical)');
+  assert.equal(digest, '4c87e0c26d4f06271d19c92b3cd973efa49e4c22c1bd8206c999159d90f49a1b', 'whole-city generic footprints and colliders digest (46efb84 + the 2026-12-01 cornice reach 0 -> 0.01 (the cornice records are in the payload; footprints and colliders did not change) + the 7 buildings suppressed inside Kościół Wszystkich Świętych + the 11 inside Kościół Matki Boskiej Bolesnej + the 5 cleared from the Termy grounds; all other blocks byte-identical)');
 });
 
 // The church's block 607 record `Stare Miasto_336_248` keeps its four outside footprints byte-identical after the
@@ -89,8 +89,8 @@ test('Kościół Matki Boskiej Bolesnej keeps block 1137 neighbours and block 11
   const adjacent = city.allBlocks.filter((b) => b.srcBlockId === 1103);
   assert.equal(adjacent.length, 8, 'block 1103 still has its eight records');
   assert.equal(createHash('sha256').update(JSON.stringify(adjacent)).digest('hex'),
-    '3ded2cce8c57f9a3e411c3357c63c384a443a7d169d40a682b7b9fcf127195fa',
-    'block 1103 records are byte-identical');
+    'aa91a47718bfd01b521a66e6c34c5229994c8a2aa0aa8cc4c02fa865baef4166',
+    'block 1103 records are byte-identical (re-pinned 2026-12-01: cornice reach 0 -> 0.01 on shared walls)');
 });
 
 // The Kościół Matki Boskiej Bolesnej churchyard (2026-11-30) is drawn by city-grid on the plaza, so the generic lot layout
@@ -101,7 +101,7 @@ test('Kościół Matki Boskiej Bolesnej churchyard leaves block 1137 and every o
   assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId === 1137)),
     '6078345e77156abd59183810d0146498591643e400b1e7755a6c2668d48d6ae7', 'block 1137 records (church lot)');
   assert.equal(digest(city.allBlocks.filter((b) => b.srcBlockId !== 1137)),
-    'f553e5381576fb221f1e84632507db1349372f2e5b72c558b9d7291ab23cc108', 'all other blocks (real rail clearance)');
+    '566f3e99c86def0d06d71e121d362814db60000f2cd2f73128c44196efe16a96', 'all other blocks (real rail clearance; re-pinned 2026-12-01: cornice reach 0 -> 0.01 on shared walls)');
   assert.equal(city.allBlocks.length, 21690);
 });
 

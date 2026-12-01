@@ -775,8 +775,8 @@ function buildCityBlocks(scene) {
     return rect(r.x0 + (s.w ? d : party), r.x1 - (s.e ? d : party), r.z0 + (s.n ? d : party), r.z1 - (s.s ? d : party));
   }
 
-  // How far part p's cornice reaches past its `side` wall: `oh` out into open air, flush against parts of the same
-  // building rising past it, tucked just inside party walls (a neighbour's own ledge may run at the same height)
+  // How far part p's cornice reaches past its `side` wall: `oh` out into open air, 1 cm proud of parts of the same
+  // building rising past it (flush would tie with their wall), tucked just inside party walls (a neighbour's own ledge may run at the same height)
   function corniceReach(b, p, side, oh) {
     const alongX = side === 'n' || side === 's';
     const c = wallAt(p, side);
@@ -786,7 +786,10 @@ function buildCityBlocks(scene) {
       if (q === p || q.y1 < p.y1 - EPS || q.y0 > p.y1 - EPS) continue;
       const qc = side === 'n' ? q.z1 : side === 's' ? q.z0 : side === 'w' ? q.x1 : q.x0;
       if (Math.abs(qc - c) > EPS) continue;
-      if (alongX ? (q.x0 < p.x1 - EPS && q.x1 > p.x0 + EPS) : (q.z0 < p.z1 - EPS && q.z1 > p.z0 + EPS)) return 0;
+      // 1 cm proud, not flush: q may cover only part of this side, and a cornice face exactly in the wall's plane
+      // is a depth tie over the stretch that stays exposed (1,920 triangle pairs in the census); inside q's body the
+      // 1 cm is hidden
+      if (alongX ? (q.x0 < p.x1 - EPS && q.x1 > p.x0 + EPS) : (q.z0 < p.z1 - EPS && q.z1 > p.z0 + EPS)) return 0.01;
     }
     return oh;
   }
@@ -1046,6 +1049,12 @@ function buildCityBlocks(scene) {
    * turned block added (roofs.transform) where placeInFrame turns the rest.
    */
   const EAVE = 0.3;
+  // A gable end that stays flush with its wall (a party wall or a street front, not a freestanding house) would lie in
+  // the wall's plane over the eave drop (8-26 cm of the triangle's base is inside the wall's height): two surfaces at
+  // the same depth, a dotted line along the top of gable walls (29,792 triangle pairs in the census). The end stands 5 mm proud instead, so the
+  // roof wins that strip; a neighbouring roof on the other side of a party wall overlaps it by 1 cm, which no one sees.
+  // Measured: reversed float depth separates 0.2 mm and up (docs/observations/visual-flicker-2026-12-01.md)
+  const GABLE_END_PROUD = 0.005;
   const HVAC_MAX = 12;
   // Rynek gable screens (roofs.js addGable): a share of the gables turned to the square keep their plain render
   // triangle, the rest are split between stepped (Renaissance) and volute (Baroque) attics. Picked off the building's
@@ -1216,9 +1225,9 @@ function buildCityBlocks(scene) {
     const hasDormers = (tone * 9973.17) % 1 < (o.dormers || 0);
     // 0. Pitched roofs. roofs.js runs a gable's ridge along its w, so a ridge on the frame's z axis is the roof turned
     //    a quarter turn. The eaves overhang the walls by EAVE: the plan grows across the ridge (and along it for hips,
-    //    mansards and free-standing houses; a gable end on a party wall stays flush, or neighbours' roofs would
-    //    overlap) and the roof is scaled in its cross-section, so the pitch and ridge height stay put and the eave
-    //    drops below the cornice line. A hip on a plan whose ridge would run along the shorter side is turned by
+    //    mansards and free-standing houses; a gable end on a party wall grows only 2 * GABLE_END_PROUD = 1 cm, so the roof
+    //    end clears its wall's plane without the neighbours' roofs overlapping visibly) and the roof is scaled in its
+    //    cross-section, so the pitch and ridge height stay put and the eave drops below the cornice line. A hip on a plan whose ridge would run along the shorter side is turned by
     //    roofs.js to the longer one; its rise is scaled to the shorter span so the pitch stays
     for (const p of parts) {
       const r = p.roof;
@@ -1231,7 +1240,7 @@ function buildCityBlocks(scene) {
       // the span the slopes actually cross (roofs.js turns hips and mansards to ridge along the longer side)
       const span = r.shape === 'gable' ? d : Math.min(w, d);
       const drop = (h * 2 * EAVE) / span;
-      if (r.shape !== 'gable' || o.freestanding) w += 2 * EAVE;
+      w += r.shape !== 'gable' || o.freestanding ? 2 * EAVE : 2 * GABLE_END_PROUD;
       d += 2 * EAVE;
       h += drop;
       const ry = alongX ? 0 : Math.PI * 0.5;
@@ -4271,6 +4280,70 @@ function buildCityBlocks(scene) {
     allBlocks.push(blockDetail);
   }
 
+  // Two facade boxes that overlap in plan (a wing standing in front of its main building, neighbouring lots whose parts
+  // reach into each other) can have a wall of each in the same plane facing the same way: both are drawn over the
+  // shared stretch and the depth buffer picks one per pixel (75 box pairs, 13,867 m² of wall in the generic city,
+  // 100 m² each at most). The wall that is shorter along the stretch (the later box on a tie) is pulled WALL_STEP behind
+  // the other's, which wins the whole stretch; a 1 cm step in the rest of the pulled wall is not visible. Boxes of one
+  // frontage frame share a turn `ry`, so each frame's walls are tested in its own axes; the sweep sorts a frame's walls
+  // by their offset along the normal and compares only those within WALL_TIE.
+  const WALL_TIE = 0.005;
+  const WALL_STEP = 0.01;
+  function separateCoplanarWalls(items) {
+    const frames = new Map();
+    for (const b of items) {
+      const k = (b.ry || 0).toFixed(6);
+      if (!frames.has(k)) frames.set(k, []);
+      frames.get(k).push(b);
+    }
+    for (const [k, list] of frames) {
+      if (list.length < 2) continue;
+      const ry = +k;
+      const cs = Math.cos(ry);
+      const sn = Math.sin(ry);
+      // local frame of the lots: lx = cs x - sn z, lz = sn x + cs z (the inverse of the turn the boxes carry)
+      const L = list.map((b) => ({ b, lx: cs * b.x - sn * b.z, lz: sn * b.x + cs * b.z, y0: b.y - b.h / 2, y1: b.y + b.h / 2 }));
+      // a wall tied with two others is settled by the second sweep
+      for (let pass = 0; pass < 3; pass++) for (const axisX of [true, false]) {
+        for (const sign of [1, -1]) {
+          const face = (e) => (axisX ? e.lx + sign * e.b.w / 2 : e.lz + sign * e.b.d / 2);
+          const sorted = L.map((e) => ({ e, f: face(e) })).sort((p, q) => p.f - q.f);
+          for (let i = 0; i < sorted.length; i++) {
+            for (let j = i + 1; j < sorted.length && sorted[j].f - sorted[i].f <= WALL_TIE; j++) {
+              const A = sorted[i].e;
+              const B = sorted[j].e;
+              if (Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0) < 0.05) continue;
+              const aLen = axisX ? A.b.d : A.b.w;
+              const bLen = axisX ? B.b.d : B.b.w;
+              const aC = axisX ? A.lz : A.lx;
+              const bC = axisX ? B.lz : B.lx;
+              if (Math.min(aC + aLen / 2, bC + bLen / 2) - Math.max(aC - aLen / 2, bC - bLen / 2) < 0.05) continue;
+              // pull the shorter wall (the later box on a tie) behind the other
+              const [keep, pull] = bLen > aLen ? [B, A] : [A, B];
+              const kept = face(keep);
+              const near = kept - sign * WALL_STEP;
+              const far = (axisX ? pull.lx - sign * pull.b.w / 2 : pull.lz - sign * pull.b.d / 2);
+              const size = Math.abs(near - far);
+              if (size < 0.5 || (near - far) * sign < 0) continue;
+              const shift = (near + far) / 2 - (axisX ? pull.lx : pull.lz);
+              if (axisX) {
+                pull.b.w = size;
+                pull.lx += shift;
+                pull.b.x += cs * shift;
+                pull.b.z -= sn * shift;
+              } else {
+                pull.b.d = size;
+                pull.lz += shift;
+                pull.b.x += sn * shift;
+                pull.b.z += cs * shift;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   // A GEO.blockAnchors box, clipped to the source block's own lot rects in each frontage frame. This keeps the
   // dedicated building off the neighbouring block, a street or an internal park island: an anchor's world AABB can span
   // such a hole (Posnania's L-plan, IKEA's clipped bbox), and a single filled rectangle would build over it.
@@ -4865,6 +4938,7 @@ function buildCityBlocks(scene) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
 
+  separateCoplanarWalls(buckets.flat());
   buckets.forEach((items, matIdx) => {
     if (items.length === 0) return;
     const inst = createFacadeBoxes(materials[matIdx], items);
