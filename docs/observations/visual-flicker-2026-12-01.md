@@ -34,7 +34,7 @@ risk at the origin-near coordinates the city uses; only faces at the *same* heig
 | 2 | Zamek park (418, 92) and the other partial-park lawns | sidewalk lawn top × park paving | **0** (both 0.26), 32 pairs | lawn won every frame here, nothing seen | **fixed** (1 cm) |
 | 3 | Ławica apron, (-6350, -1093) | yellow × white airport paint | **0** (both 0.055), 7 pairs | not looked at | **fixed** (5 mm) |
 | 3b | Ławica runway, ~10,540 m² at (-8710, -1801), (-8128, -1617), (-7123, -1319) | runway concrete × taxiway / apron / helipad tarmac | **0** (both 0.035) | ragged dark tarmac edge across the runway's right side from 70 m (`F4-airport-before.png`) | **fixed** (tarmac 5 mm lower) |
-| 4 | West outskirts (-7777…-7757, 485…601), 553 pairs | 0.22 park curb under a non-park block's 0.22 sidewalk | 0 | only a 10 cm rim of the curb can show (the 0.26 paving and the beds cover the rest) | backlog |
+| 4 | West outskirts (-7777…-7757, 485…601), 553 pairs | 0.22 park curb under a non-park block's 0.22 sidewalk | 0 | reproduced with the upper layers hidden in the diagnostic view | **fixed** (park curb 1 cm lower) |
 | 5 | Landmarks at y 9.76 (1042, 471) 38; y 6.5 (-1695, 566) 16; y 11.36 (945, 640) 8; y 6.65 (-69, 21) 6; y 9–11.8 along x 6–10, z 20–66 | landmark slab × landmark slab | 0 | probably inside buildings, not confirmed | backlog |
 | 6 | Parks everywhere | granite bed 0.40 × lawn 0.41; plaza 0.24 × sidewalk 0.22; park paths 0.4 mm steps (-706, 20) | 1 cm, 2 cm, 0.4 mm | nothing (screenshots at street eye and 30 m) | left: above the 0.2 mm measured limit |
 | 7 | Ground layers of two LandUse lawn tiles, bed pieces | adjacent tiles at 0.262 | 0 | 1–3 triangles each on tile seams, same material | left (same material, same colour) |
@@ -85,9 +85,20 @@ other big triangle within 3 mm of its height, and a probe is counted *visible* w
 | 0.22 curb (`5cc4`) × 0.22 sidewalk (`9302`), west outskirts | **0** | 199,487 m² | 0 | (-8125.8, 543.4) |
 | 0.26 park paving × LandUse lawn / ground at 0.262 (Lawn-16,1; -17,2; -17,1; -16,0; -16,2; -9,-5; 8,-4; Ground 7,-3) | 2 mm | 102,783 + 21,204 + 17,285 + 12,204 + 8,397 + 5,686 + 4,760 + 1,764 + 464 m² | 0 | (-8139.1, 570.3), (-8655.7, 1184.7), (3756.1, -1046.9) |
 
-The 0.22 tie lies under the 0.26 paving and the 0.40 / 0.41 beds at every probe, so only the 10 cm rim (finding 4, backlog) can show. The 2 mm pairs are above the measured
-0.2 mm limit and covered by the park beds. So the big-triangle pass found no new exact tie that is visible; nothing was changed for it. A 4 m grid cannot see a rim narrower than 4 m, so
-finding 4 stays open.
+The 0.22 tie lies under the 0.26 paving and the 0.40 / 0.41 beds at every probe. The 2 mm pairs are above the measured
+0.2 mm limit and covered by the park beds. The 10 cm rim needed a finer pass.
+
+### West outskirts curb follow-up
+
+A 10 cm grid over x −7850…−7700 and z 410…670 plus 5 cm steps along the park outline found that the higher walk,
+granite bed and lawn cover every sampled curb/sidewalk overlap in that window. In the regular WebGPU high view at
+(−7800, 506.2) the lawn covers the overlap. Hiding those upper layers and colouring the curb magenta and sidewalk
+green reproduced z-fighting on WebGPU high. At 1.65 m eye height, four 4 mm sideways camera steps flipped up to
+120,600 pixels within a 180 × 670 px crop inside the sidewalk. After lowering the park curb from 0.22 to 0.21 m,
+all 120,600 pixels in that crop were green in every frame on WebGPU high and WebGL2 low. Both runs had a clean
+browser console. The sidewalk at 0.22 m wins wherever the surfaces overlap. The curb keeps its 10 cm plan width and
+the park walk stays at 0.26 m. The park-paving regression test checks the gap on emitted triangles at
+(−8125.8, 543.4), where both surfaces overlap.
 
 ## Not covered
 

@@ -2136,6 +2136,8 @@ function buildCityGrid(scene, opts = {}) {
   //    walk, its ponds cut out with a paved path round them
   // =========================================================================
   const PARK_Y = 0.26; // mineral walks (sidewalk tops are at 0.22)
+  // Where a park rim overlaps a sidewalk in plan, give the sidewalk top 1 cm of clearance.
+  const PARK_CURB_Y = SW_TOP - 0.01;
   const BED_Y = 0.41; // lawn top inside the granite bed copings
   const parkLawnGeos = [];
 
@@ -2189,7 +2191,7 @@ function buildCityGrid(scene, opts = {}) {
     const slabPieces = roadCuts ? cutSlab(slab, roadCuts, 0, unionHoles) : [slab];
     for (const piece of curbPieces) {
       const holes = roadCuts ? [] : [...ponds.filter((h) => ringInside(piece, h)), ...clipHolesToPiece(piece, unionHoles)];
-      group.add(createExtrudedPolygonMesh(piece, 0.0, PARK_Y - 0.04, curbMat, true, false, holes));
+      group.add(createExtrudedPolygonMesh(piece, 0.0, PARK_CURB_Y, curbMat, true, false, holes));
     }
     for (const piece of slabPieces) {
       const holes = roadCuts ? [] : [...ponds.filter((h) => ringInside(piece, h)), ...clipHolesToPiece(piece, unionHoles)];
@@ -2199,7 +2201,7 @@ function buildCityGrid(scene, opts = {}) {
     }
     // Re-emit open-air enclosed courtyards inside buildings as curb and paving slabs
     for (const cy of unionHoles.courtyards || []) {
-      group.add(createExtrudedPolygonMesh(cy, 0.0, PARK_Y - 0.04, curbMat, true, false));
+      group.add(createExtrudedPolygonMesh(cy, 0.0, PARK_CURB_Y, curbMat, true, false));
       const top = createExtrudedPolygonMesh(cy, 0.0, PARK_Y, pavingMat, true, false);
       setPavingStyle(top.geometry, 0);
       group.add(top);

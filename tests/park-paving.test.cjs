@@ -120,7 +120,7 @@ function getWorld() {
 
 const isParkBlock = (b) => b.park > 0.6 && !b.median && b.area > 250;
 const SURFACE_KIND = (m) => (
-  m.bottomY === 0 && Math.abs(m.height - 0.22) < 1e-6 ? 'curb' :
+  m.bottomY === 0 && Math.abs(m.height - 0.21) < 1e-6 ? 'curb' :
   m.bottomY === 0 && Math.abs(m.height - 0.26) < 1e-6 ? 'paving' :
   m.bottomY === 0.2 && Math.abs(m.height - 0.2) < 1e-6 ? 'granite' :
   m.bottomY === 0.3 && Math.abs(m.height - 0.11) < 1e-6 ? 'lawn' : null
@@ -478,6 +478,19 @@ test('critical gap locations covered by exactly one real triangle', () => {
     }
     assert.equal(triCount, 1, `Point (${pt.x}, ${pt.z}) in block ${pt.id} ${pt.k} must be covered by exactly 1 real triangle (got ${triCount})`);
   }
+});
+
+test('west outskirts park curb and overlapping sidewalk have 1 cm of vertical clearance', () => {
+  const { recordedMeshes, helpers } = getWorld();
+  const x = -8125.8, z = 543.4;
+  const covers = (mesh) => triangulate(mesh).some((triangle) => helpers.pointInPolygonXZ(triangle, x, z));
+  const parkCurb = recordedMeshes.find((m) =>
+    m.blockId === 1682 && m.bottomY === 0 && m.height < 0.24 && covers(m));
+  const sidewalk = recordedMeshes.find((m) => m.blockId === null && m.bottomY === 0.03 && covers(m));
+
+  assert.ok(parkCurb && sidewalk, 'both surfaces cover the surveyed overlap');
+  const gap = sidewalk.bottomY + sidewalk.height - parkCurb.height;
+  assert.ok(Math.abs(gap - 0.01) < 1e-6, `expected a 0.01 m gap, measured ${gap} m`);
 });
 
 test('plaza planters: 140 planters emitted and 0 empty planters across the city', () => {

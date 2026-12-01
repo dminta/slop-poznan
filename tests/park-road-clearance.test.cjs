@@ -49,7 +49,7 @@ test('surveyed park lawns leave nearby traffic lanes clear', async () => {
       const lawn = y === 0.3 && Math.abs(height - 0.11) < 1e-6;
       const bed = y === 0.2 && Math.abs(height - 0.2) < 1e-6;
       const cutSurface = owner && (owner.id === 1111 || owner.id === 1358) && y === 0 &&
-        (Math.abs(height - 0.22) < 1e-6 || Math.abs(height - 0.26) < 1e-6);
+        (Math.abs(height - 0.21) < 1e-6 || Math.abs(height - 0.26) < 1e-6);
       if (owner && targets.has(owner.id) && (lawn || bed || cutSurface)) {
         records.push({ poly, holes, owner: owner.id, lawn });
       }

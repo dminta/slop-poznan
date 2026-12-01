@@ -95,6 +95,7 @@ const RAIL_PIECE = 8; // straight pieces up to 8 m: a 300 m curve is 27 mm off t
 const RAIL_BED_TOP_W = 4;
 const RAIL_SLEEPER = 2.6; // PS-94 concrete sleeper length
 const RAIL_BED_TOP = 0.3;
+const RAIL_BALLAST_LAYER = 0.004;
 const RAIL_HEAD_H = 0.16; // 60E1 rail on its sleeper
 // The railway crosses streets and tram lines on bridges and in underpasses, which the flat world has no levels for: a
 // piece is cut when its centreline comes within RAIL_ROAD_KEEP of a roadway (the 2.5 m half bed + 1 m) or within
@@ -2537,6 +2538,56 @@ function instanced(name, geo, mat, matrices, attrs = {}, shadow = true) {
   return mesh;
 }
 
+// Ballast from different mapped tracks can overlap. Keep one height offset per track so the box-filtered sleeper
+// patterns do not fight in the overlap, including where both tracks use the same material.
+function railBallastLayers(rail) {
+  const tracks = new Map();
+  const add = (id, piece) => {
+    if (!tracks.has(id)) tracks.set(id, []);
+    tracks.get(id).push(piece);
+  };
+  for (const piece of rail.pieces) add(piece.railIndex, piece);
+  for (const span of rail.viaducts || []) {
+    for (const piece of span.pieces) add(span.railIndex, piece);
+  }
+
+  const cells = new Map();
+  const layers = new Map();
+  const cellSize = 16;
+  const pad = RAIL_BED_TOP_W / 2 + 0.025; // conservative box including rendered end extension
+  for (const [id, pieces] of tracks) {
+    const taken = new Set();
+    const bounds = [];
+    for (const { ax, az, bx, bz } of pieces) {
+      const x0 = Math.min(ax, bx) - pad, x1 = Math.max(ax, bx) + pad;
+      const z0 = Math.min(az, bz) - pad, z1 = Math.max(az, bz) + pad;
+      const box = { x0, x1, z0, z1, layer: -1 };
+      bounds.push(box);
+      for (let ix = Math.floor(x0 / cellSize); ix <= Math.floor(x1 / cellSize); ix++) {
+        for (let iz = Math.floor(z0 / cellSize); iz <= Math.floor(z1 / cellSize); iz++) {
+          const key = ix * 100003 + iz;
+          if (!cells.has(key)) cells.set(key, []);
+          const list = cells.get(key);
+          for (const other of list) {
+            if (other.layer >= 0 && x0 < other.x1 && x1 > other.x0 && z0 < other.z1 && z1 > other.z0) {
+              taken.add(other.layer);
+            }
+          }
+          list.push(box);
+        }
+      }
+    }
+    let layer = id % 5;
+    if (taken.has(layer)) {
+      layer = 0;
+      while (taken.has(layer)) layer++;
+    }
+    layers.set(id, layer * RAIL_BALLAST_LAYER);
+    for (const box of bounds) box.layer = layer;
+  }
+  return layers;
+}
+
 // Player colliders for the stop furniture. The shelter, sign and machine stand turned with the track, so each is an
 // oriented box: the old world AABB flattened the shelter's local depth to hx + hz at 45°, reaching up to 2.28 m past
 // the glass on the real stops, and a single solid shelter box blocked the open front. Each shelter now gets four OBBs
@@ -2775,6 +2826,7 @@ function buildTramInfrastructure(scene, network, layouts = null) {
   // Rail heads, wires, masts and arms join the tram meshes above (same geometry and material, no extra draw calls);
   // only the beds and the end walls are meshes of their own
   const rail = layouts?.rail || layoutRailInfrastructure(network);
+  const ballastLayers = railBallastLayers(rail);
   const railBedM = [];
   const railTies = [];
   const endWallM = [];
@@ -2789,8 +2841,7 @@ function buildTramInfrastructure(scene, network, layouts = null) {
     const len3D = Math.hypot(len, dy);
     const pitch = Math.atan2(dy, len);
     dummy.rotation.set(0, Math.atan2(-dz, dx), pitch, 'YZX');
-    // Beds of neighbouring tracks overlap at switches: a few mm per track keeps their tops from z-fighting
-    const bedTop = pc.yMid + RAIL_BED_TOP + (pc.railIndex % 5) * 0.004;
+    const bedTop = pc.yMid + RAIL_BED_TOP + ballastLayers.get(pc.railIndex);
     const bedBottom = pc.ground - 0.06;
     const bedH = bedTop - bedBottom;
     dummy.position.set(mx, (bedBottom + bedTop) / 2, mz);
@@ -2824,8 +2875,8 @@ function buildTramInfrastructure(scene, network, layouts = null) {
         endWallM.push(M());
       }
     }
-    const topA = pc.yA + RAIL_BED_TOP + (pc.railIndex % 5) * 0.004;
-    const topB = pc.yB + RAIL_BED_TOP + (pc.railIndex % 5) * 0.004;
+    const topA = pc.yA + RAIL_BED_TOP + (pc.railIndex % 5) * RAIL_BALLAST_LAYER;
+    const topB = pc.yB + RAIL_BED_TOP + (pc.railIndex % 5) * RAIL_BALLAST_LAYER;
     for (const sg of [1, -1]) {
       const o = sg * (GAUGE / 2 + HEAD_W / 2);
       const ax = pc.ax - dz * o;
@@ -2900,14 +2951,15 @@ function buildTramInfrastructure(scene, network, layouts = null) {
       }
 
       // Ballast and rails across the deck, matching approach ramp top height
-      const topBallast = v.deckY + RAIL_BED_TOP;
+      const ballastHeight = RAIL_BED_TOP + ballastLayers.get(v.railIndex);
+      const topBallast = v.deckY + ballastHeight;
       dummy.position.set(mx, (v.deckY + topBallast) / 2, mz);
-      dummy.scale.set(len + 0.05, RAIL_BED_TOP, RAIL_BED_TOP_W);
+      dummy.scale.set(len + 0.05, ballastHeight, RAIL_BED_TOP_W);
       railBedM.push(M());
       railTies.push(len, p.s0 ?? 0);
 
       // Two steel rails
-      const topRail = topBallast;
+      const topRail = v.deckY + RAIL_BED_TOP;
       for (const sg of [1, -1]) {
         const o = sg * (GAUGE / 2 + HEAD_W / 2);
         dummy.position.set(mx - dz * o, topRail + RAIL_HEAD_H / 2, mz + dx * o);

@@ -63,12 +63,45 @@ so none of the ties can be seen from above and they face up only. Nothing moved.
 ## (d) instanced meshes
 
 Vertical: `Outskirts` + `Canopies` + `Bridges` (435 k vertical triangles) have no visible tie. Horizontal faces of the 12.9 M-triangle `StreetDetails` and 3.5 M `TramInfrastructure` instances were **not** scanned
-(no practical in-page method at that size); the round-1 census covers the non-instanced meshes only.
+(no practical in-page method at that size). The [horizontal follow-up](#horizontal-instance-follow-up) scans those
+instances outside the page.
 
 ## Still open
 
-- Horizontal ties of street furniture / tram instances (above).
-- Roof × roof party-wall gable ends, round 1 finding 4 (west outskirts curb rim).
+- Roof × roof party-wall gable ends. The west outskirts curb rim was fixed in the [round 1 follow-up](visual-flicker-2026-12-01.md#west-outskirts-curb-follow-up).
 - Overlapping generic lots (one building inside another, e.g. box 20064 inside 20078, ~23 outskirts sites): `separateCoplanarWalls`
   hides their walls, but 67 same-height flat tops (16,426 m²) still tie, probably invisible (shared roof material with world-position
   noise). Root cause is in the lot generator.
+
+## Horizontal instance follow-up
+
+A scratch Chrome DevTools capture exported geometry and matrices from the live high-tier build before scene culling.
+The offline scan transformed 5,726,188 triangles in 149,641 static `StreetDetails` instances and 3,143,182 in
+238,315 `TramInfrastructure` instances. It checked the 1,253,278 upward-facing horizontal triangles against
+one another and 343,954 horizontal triangles from the main `CityGrid` batches. An 8 m grid and 0.3 mm height tolerance
+narrowed candidates before exact triangle intersection in plan. The scan required a height spread of at most 0.15 mm
+across each triangle and an intersection of at least 1 mm². The areas below sum triangle pairs, so a region with three
+or more surfaces can count more than once.
+
+| Pair | Before | Browser findings |
+|---|---:|---|
+| Mainline ballast × ballast | 28,970 pairs, 4,961.27 m² | Near Łazarz at (−1686.76, 1339.69) and (−1774.06, 1648.67), different sleeper phases broke edges into thin changing stripes in the 5 m overhead WebGPU views. |
+| Rail concrete abutment × steel girder | 9 pairs, 0.134 m² | At (−1555.19, 629.74), deck and ballast at 6.35 and 6.65 m cover the 6.00 m tie. No stripes showed in the eye-height or overhead views above the tracks. |
+| Tree-pit grate × grate | 478 pairs, 5.76 m² | At (−4847.67, 1138.04), the soil and surround above the two grates cover the overlap. In the overhead view, moving leaves also obscure the pit. |
+| Platform slabs and tactile strips | 5,714 and 5,725 pairs, 253.43 and 39.23 m² | The larger joint at (753.28, 2554.68) showed a stable curb and tactile strip from above and at pedestrian height. Both use a shared material within each layer. |
+
+The other 12 groups include overlapping segments with shared materials, such as rail heads, grooves, wires, viaduct
+decks and tree-pit soil. The 9 abutment/girder pairs were the only different-material candidates. The comparison sampled
+the largest representative overlaps. It excludes shader-displaced geometry, transparent surfaces, smaller non-instanced
+CityGrid batches and other scene roots.
+
+Ballast now assigns neighbouring track footprints separate 4 mm height layers once at build time. A track keeps
+one layer through its approach pieces and viaduct, and the rail heads preserve their previous elevations. The bed
+tops move by −16 to +28 mm in the browser fixture. At the two Łazarz sites, the formerly tied beds now differ by
+16 and 12 mm. The affected sleeper edges are stable in the sampled WebGPU high and WebGL2 low frames at 4 mm camera
+steps. The rescan leaves 27,384 ballast pairs and 850.73 m², with no individual intersection larger than 0.52 m²
+(15.01 m² before). The largest remaining pairs are joins between consecutive pieces. The regression in
+`tests/tram-infra.test.cjs` uses emitted mesh matrices at the first Łazarz site and fails at the old 0.308 m tie.
+
+The WebGL2 review and a fresh WebGPU boot had clean consoles. WebGPU reported a transient `reading 'center'` error
+when the capture harness reused a tab, both before and after the ballast change.

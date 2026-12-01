@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { THREE } = require('./helpers/three-stub.cjs');
 
 // Tram infrastructure placement (js/tram-infra.js layoutTramInfrastructure) on the real Poznań network, with the street
 // furniture street-details.js stands along the curbs (three.js stubbed out, as in road-network.test.cjs). Nothing of
@@ -34,6 +35,7 @@ function createThreeStubs() {
   const meshes = [];
   const shaderAttrs = [];
   const three = inert();
+  three.Object3D = THREE.Object3D;
   three.Group = function () {
     const g = inert();
     g.children = [];
@@ -51,6 +53,12 @@ function createThreeStubs() {
     mesh.geometry = geometry;
     mesh.material = material;
     mesh.count = count;
+    if (geometry.attributes.tie) {
+      mesh.topY = new Float64Array(count);
+      mesh.setMatrixAt = (i, matrix) => {
+        mesh.topY[i] = matrix.elements[13] + matrix.elements[5] / 2;
+      };
+    }
     return mesh;
   };
   three.BoxGeometry = function (...args) {
@@ -123,6 +131,7 @@ test('tram stops, platforms, poles and railway masts keep clear of the car lanes
   const { footprints } = buildStreetDetails(inert());
   const network = buildRoadNetwork([], footprints);
   const layout = layoutTramInfrastructure(network, grid);
+  const rail = layoutRailInfrastructure(network);
   const { stops, poles, spans, arms, laneDist, tracks } = layout;
 
   assert.ok(stops.length >= 100, `${stops.length} stops`);
@@ -147,7 +156,14 @@ test('tram stops, platforms, poles and railway masts keep clear of the car lanes
   // Behavioural check against the built scene: a point just behind a diagonal shelter's glass must be free, while the
   // glass plane and the inside stay blocked. Uses controllers.js's own broad and narrow phases, as the player does.
   {
-    const infra = buildTramInfrastructure(inert(), network, { tram: layout });
+    const infra = buildTramInfrastructure(inert(), network, { tram: layout, rail });
+    const ballast = meshes.find((m) => m.name === 'RailBallast');
+    const overlapping = rail.pieces.map((p, i) => ({ p, i })).filter(({ p }) =>
+      Math.hypot((p.ax + p.bx) / 2 + 1686.14, (p.az + p.bz) / 2 - 1337.475) < 0.3);
+    assert.equal(overlapping.length, 2, 'two ballast pieces overlap near the Łazarz sleeper flicker site');
+    assert.notEqual(overlapping[0].p.railIndex, overlapping[1].p.railIndex);
+    const [a, b] = overlapping.map(({ i }) => ballast.topY[i]);
+    assert.ok(Math.abs(a - b) >= 0.004 - 1e-6, `overlapping ballast needs distinct top planes, got ${a} and ${b}`);
     const bufferBeamMesh = meshes.find((m) => m.name === 'TramBufferStops');
     const bufferFrameMesh = meshes.find((m) => m.name === 'TramBufferStopFrames');
     assert.equal(bufferBeamMesh?.count, layout.bufferStops.length, 'one striped beam per data-edge buffer stop');
@@ -408,7 +424,6 @@ test('tram stops, platforms, poles and railway masts keep clear of the car lanes
 
   // Mainline railway: pieces only on land, cut clear of every roadway and tram track with an end wall at each cut,
   // masts clear of roads, tram and rail tracks, portals reaching over neither, wires supported
-  const rail = layoutRailInfrastructure(network);
   assert.ok(rail.tracks.length > 300 && rail.tracks.every((t) => GEO.rail[t.railIndex].kind === 'rail'));
   assert.ok(rail.pieces.length > 6000, `${rail.pieces.length} rail pieces`);
   const { dropped } = rail;
