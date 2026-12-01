@@ -122,18 +122,21 @@ function buildBusMarkings(scene, marks) {
   const width = 0.48, gap = 0.09, stem = 0.10, bar = 0.45;
   const [b, u, s] = [-BUS_W / 2, -BUS_W / 2 + width + gap, -BUS_W / 2 + 2 * (width + gap)];
   const low = -BUS_L / 2, high = BUS_L / 2;
-  // B: left stem, right stem, and three crossbars.
+  // Disjoint rectangles so transparent BUS paint never double-blends at stem/bar corners.
+  // B: left stem, right stem, and three interior crossbars.
   rect(b, low, b + stem, high);
   rect(b + width - stem, low, b + width, high);
-  for (const z of [low, -bar / 2, high - bar]) rect(b, z, b + width, z + bar);
-  // U: two stems and the crossbar nearest the approaching driver.
+  for (const z of [low, -bar / 2, high - bar]) rect(b + stem, z, b + width - stem, z + bar);
+  // U: two stems and the interior crossbar nearest the approaching driver.
   rect(u, low, u + stem, high);
   rect(u + width - stem, low, u + width, high);
-  rect(u, low, u + width, low + bar);
-  // S: its upper left and lower right stems join the three crossbars.
-  rect(s, 0, s + stem, high);
-  rect(s + width - stem, low, s + width, 0);
-  for (const z of [low, -bar / 2, high - bar]) rect(s, z, s + width, z + bar);
+  rect(u + stem, low, u + width - stem, low + bar);
+  // S: upper left and lower right stems meeting disjoint bottom, middle and top crossbars.
+  rect(s, -bar / 2, s + stem, high);
+  rect(s + width - stem, low, s + width, bar / 2);
+  rect(s, low, s + width - stem, low + bar);
+  rect(s + stem, -bar / 2, s + width - stem, bar / 2);
+  rect(s + stem, high - bar, s + width, high);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
   const normals = new Float32Array(vertices.length);

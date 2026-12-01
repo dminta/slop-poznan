@@ -2582,11 +2582,13 @@ function buildCityGrid(scene, opts = {}) {
     globeInst.computeBoundingSphere();
     group.add(poleInst, globeInst);
 
-    // Warm pools of lamplight on the walks & bed copings after dusk (additive decal, black by day)
+    // Warm pools of lamplight on the walks & bed copings after dusk (additive decal, black by day). Keep at least
+    // 2 cm above BED_Y so pools cast from 0.24 m plazas never sit coplanar with adjacent 0.41 m bed lawns.
     const poolInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), createParkLampPoolMaterial(), lampMatrices.length);
     const poolM = new THREE.Matrix4();
+    const poolMinY = BED_Y + 0.02;
     lampMatrices.forEach((m, i) => {
-      poolInst.setMatrixAt(i, poolM.makeScale(14, 1, 14).setPosition(m.elements[12], m.elements[13] + 0.17, m.elements[14]));
+      poolInst.setMatrixAt(i, poolM.makeScale(14, 1, 14).setPosition(m.elements[12], Math.max(m.elements[13] + 0.17, poolMinY), m.elements[14]));
     });
     poolInst.instanceMatrix.needsUpdate = true;
     poolInst.computeBoundingSphere();

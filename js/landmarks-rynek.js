@@ -108,11 +108,11 @@ function buildArcadedHouseRow(parent, M, {
         box(parent, 0.14, 0.1, 1.15, trim, fx + 0.05, y - 0.1, wz);
       }
     }
-    // Gable roof with its ridge front to back, and plastered gable walls flush with both faces (they hide the
-    // roof's own end triangles), each with a small attic window and a white coping
+    // Gable roof tucked inside the front/back gable parapets (parapets rise 3 cm above the roof slope so neither
+    // the roof ends nor the slopes share a plane with the plaster walls), each with an attic window and white coping
     const gh = gableHeight * Math.min(1, w / 4.4);
-    pitchedRoof(parent, depth, w, gh, roof, 0, eave, zc, { ridge: 'x' });
-    const gable = [[-w / 2, 0], [w / 2, 0], [0, gh]];
+    pitchedRoof(parent, depth - 0.48, w, gh - 0.03, roof, 0, eave, zc, { ridge: 'x' });
+    const gable = [[-w / 2, 0], [-w / 2, 0.03], [0, gh], [w / 2, 0.03], [w / 2, 0]];
     profileSlab(parent, gable, 0.3, wall, fx - 0.1, eave, zc, Math.PI / 2);
     profileSlab(parent, gable, 0.3, wall, -fx + 0.1, eave, zc, Math.PI / 2);
     box(parent, 0.06, 0.9, 0.6, M.glass, fx + 0.06, eave + 0.3, zc);

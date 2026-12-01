@@ -23,6 +23,9 @@ import { LANDMARK_SITES, distToWater } from './city-config.js';
 import { createParkLawnMaterial } from './tsl-materials.js';
 
 const GROUND_Y = 0.262; // 4 cm over the 0.22 m sidewalk slab and 1 cm over the 0.25 m yard lawns of buildings.js
+const FARMLAND_Y = 0.257; // 5 mm below meadow/allotments so overlapping rural polygons never fight
+const GARAGE_Y = 0.270; // 8 mm above meadow/allotments
+const CONSTRUCTION_Y = 0.272; // 1 cm above meadow/allotments and 2 mm above garage courts
 const CELL = 512; // ground mesh chunk
 const FOOT_KEEP = 1.0; // m from footprints and colliders to a prop
 const LANDMARK_MARGIN = 3; // as the landmark reserves
@@ -196,7 +199,7 @@ function createTreeIndex(treeSites) {
   return { near, add };
 }
 
-function patchGeometry(p, hex) {
+function patchGeometry(p, hex, y = GROUND_Y) {
   const shape = new THREE.Shape();
   for (let i = 0; i < p.ring.length; i += 2) {
     if (i === 0) shape.moveTo(p.ring[i], -p.ring[i + 1]);
@@ -214,7 +217,7 @@ function patchGeometry(p, hex) {
   }
   const geo = new THREE.ShapeGeometry(shape, 1);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(0, GROUND_Y, 0);
+  geo.translate(0, y, 0);
   return hex === null ? geo : tint(geo, hex);
 }
 
@@ -372,7 +375,7 @@ function buildLandUse(opts = {}) {
   for (const rec of data.garages || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
-    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.asphalt), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.asphalt, GARAGE_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
     const f = frame(p);
     const rowPitch = GARAGE_D + AISLE;
     const nv = Math.ceil((f.v1 - f.v0) / rowPitch);
@@ -382,7 +385,7 @@ function buildLandUse(opts = {}) {
       const flush = () => {
         if (!run) return;
         const [mx, mz] = f.at((run.u0 + run.u1) / 2, cv);
-        addCollider(mx, mz, (run.u1 - run.u0) / 2, GARAGE_D / 2, f.rotY, GROUND_Y + 2.6);
+        addCollider(mx, mz, (run.u1 - run.u0) / 2, GARAGE_D / 2, f.rotY, GARAGE_Y + 2.6);
         run = null;
       };
       for (let u = f.u0 + RING_INSET; u + GARAGE_W <= f.u1; u += GARAGE_W) {
@@ -395,10 +398,10 @@ function buildLandUse(opts = {}) {
           !obbBlocked(gx, gz, GARAGE_W / 2, GARAGE_D / 2, f.rotY, 0.8) && railRectClear(gx, gz, GARAGE_W / 2, GARAGE_D / 2, f.rotY, 1.5);
         if (!ok) { flush(); continue; }
         const h = 2.4 + prand(gx, gz, 1) * 0.4;
-        boxes.push({ x: gx, y: GROUND_Y, z: gz, w: GARAGE_W - 0.04, h, d: GARAGE_D, rotY: f.rotY,
+        boxes.push({ x: gx, y: GARAGE_Y, z: gz, w: GARAGE_W - 0.04, h, d: GARAGE_D, rotY: f.rotY,
           color: GARAGE_COLORS[Math.floor(prand(gx, gz, 2) * GARAGE_COLORS.length)] });
         const [dx, dz] = f.at(cu, cv + GARAGE_D / 2 + 0.03);
-        boxes.push({ x: dx, y: GROUND_Y, z: dz, w: 2.4, h: 2.05, d: 0.06, rotY: f.rotY,
+        boxes.push({ x: dx, y: GARAGE_Y, z: dz, w: 2.4, h: 2.05, d: 0.06, rotY: f.rotY,
           color: DOOR_COLORS[Math.floor(prand(gx, gz, 3) * DOOR_COLORS.length)] });
         stats.garages++;
         if (!run) run = { u0: u, u1: u + GARAGE_W };
@@ -412,7 +415,7 @@ function buildLandUse(opts = {}) {
   for (const rec of data.construction || []) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
-    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.soil), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, GROUND_COLORS.soil, CONSTRUCTION_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
     // Hoarding round the outline, 0.6 m inside it, in 5 m panels (a panel over a footprint, a track or a hole is left out)
     const sign = p.ccw ? 1 : -1;
     const r = p.ring;
@@ -429,8 +432,8 @@ function buildLandUse(opts = {}) {
         const t = (k + 0.5) * plen;
         const mx = ax + tx * t + nx * 0.6, mz = az + tz * t + nz * 0.6;
         if (!inPatch(p, mx, mz) || obbBlocked(mx, mz, plen / 2, 0.1, rotY, 0.4) || !railRectClear(mx, mz, plen / 2, 0.1, rotY, 1.5)) continue;
-        boxes.push({ x: mx, y: GROUND_Y, z: mz, w: plen, h: FENCE_H, d: 0.08, rotY, color: FENCE_COLOR });
-        addCollider(mx, mz, plen / 2, 0.08, rotY, GROUND_Y + FENCE_H);
+        boxes.push({ x: mx, y: CONSTRUCTION_Y, z: mz, w: plen, h: FENCE_H, d: 0.08, rotY, color: FENCE_COLOR });
+        addCollider(mx, mz, plen / 2, 0.08, rotY, CONSTRUCTION_Y + FENCE_H);
         stats.fencePanels++;
       }
     }
@@ -442,9 +445,9 @@ function buildLandUse(opts = {}) {
       const v = f.v0 + (0.1 + prand(p.z0, p.x0, 70 + tries) * 0.8) * (f.v1 - f.v0);
       const [cx, cz] = f.at(u, v);
       if (!inPatchInset(p, cx, cz, 8) || obbBlocked(cx, cz, 3.05, 1.2, f.rotY, 1.5) || !railRectClear(cx, cz, 3.05, 1.2, f.rotY, 1.5)) continue;
-      boxes.push({ x: cx, y: GROUND_Y, z: cz, w: 6.1, h: 2.6, d: 2.4, rotY: f.rotY,
+      boxes.push({ x: cx, y: CONSTRUCTION_Y, z: cz, w: 6.1, h: 2.6, d: 2.4, rotY: f.rotY,
         color: CONTAINER_COLORS[Math.floor(prand(cx, cz, 8) * CONTAINER_COLORS.length)] });
-      addCollider(cx, cz, 3.05, 1.2, f.rotY, GROUND_Y + 2.6);
+      addCollider(cx, cz, 3.05, 1.2, f.rotY, CONSTRUCTION_Y + 2.6);
       stats.containers++;
       k++;
     }
@@ -529,7 +532,7 @@ function buildLandUse(opts = {}) {
     const p = preparePatch(rec);
     stats.patches++; stats.haGround += p.area / 1e4;
     const hex = GROUND_COLORS.field[Math.floor(prand(p.x0, p.z0, 4) * GROUND_COLORS.field.length)];
-    addGround(flatGeos, patchGeometry(p, hex), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+    addGround(flatGeos, patchGeometry(p, hex, FARMLAND_Y), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
   }
 
   // ---- brownfield ---------------------------------------------------------------------------------------------------

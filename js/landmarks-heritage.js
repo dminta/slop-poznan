@@ -436,7 +436,7 @@ function buildZamek(group, colliders, M) {
 
   // Main block (17.7 × 19.4 m) under a steep gabled roof running along z, stepped gables at both ends
   box(obj, 17.6, Z.mainWall, 19.4, wall, -0.2, 0, -10.6);
-  pitchedRoof(obj, 18.4, 19.8, Z.mainRidge - Z.mainWall, M.tileRed, -0.2, Z.mainWall, -10.6, { ridge: 'z' });
+  pitchedRoof(obj, 18.4, 19.5, Z.mainRidge - Z.mainWall, M.tileRed, -0.2, Z.mainWall, -10.6, { ridge: 'z' });
   profileSlab(obj, [[-8.8, 0], [8.8, 0], [0, Z.mainRidge - Z.mainWall]], 0.6, wall, -0.2, Z.mainWall, -20.2);
   // Buttresses along the long walls, where the outline steps out
   for (const [bx, bz] of [[10.1, -12], [10.1, -20.6], [-10.2, -11.4], [-9.9, -20.3], [9.6, -2.7]]) {

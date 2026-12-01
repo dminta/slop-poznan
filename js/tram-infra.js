@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, color, float, vec2, mix, smoothstep, step, abs, fract, floor, fwidth, max, clamp, normalGeometry, positionGeometry, screenCoordinate, texture, uv } from 'three/tsl';
+import { Fn, attribute, color, float, vec2, mix, smoothstep, step, abs, fract, floor, fwidth, max, clamp, normalGeometry, positionGeometry, positionWorld, screenCoordinate, texture, uv } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { BRIDGES, RAIL_BRIDGES, RAIL_BED_W, PLAZAS, OUTSKIRTS, OUTSKIRTS_HOLES, blockAt, isLand, isWater, roadClearance, OSM_TREES, TEATR_POLSKI_GARDEN_TREES, TEATR_POLSKI_SITE, TEATR_POLSKI_PROMENADE, createPolygonIndex, pointInPolyIndexed } from './city-config.js';
@@ -2684,12 +2684,15 @@ function buildTramInfrastructure(scene, network, layouts = null) {
   };
 
   // --- Materials ----------------------------------------------------------------------------------------------------
-  // Rail heads: polished running surface on top, dark weathered steel on the sides
+  // Rail heads: polished running surface on top, dark weathered steel on the sides. Widen top roughness as pixel
+  // footprint exceeds rail width so distant rails do not break into sub-pixel specular dots.
   const railMat = new THREE.MeshStandardNodeMaterial();
   const top = step(0.5, normalGeometry.y);
+  const railFw = fwidth(positionWorld.xz);
+  const railTopRough = mix(float(0.32), float(0.78), smoothstep(0.03, 0.12, max(abs(railFw.x), abs(railFw.y))));
   railMat.colorNode = mix(color(0x3d332c), color(0xa9aaa6), top);
   railMat.metalnessNode = mix(float(0.35), float(0.9), top);
-  railMat.roughnessNode = mix(float(0.8), float(0.32), top);
+  railMat.roughnessNode = mix(float(0.8), railTopRough, top);
   const grooveMat = new THREE.MeshStandardNodeMaterial({ color: 0x141414, roughness: 0.95 });
   // Mainline bed: grey granite with the sleepers' 2.6 m on its 4 m top (RAIL_BED_W at the foot), slopes below
   const createBallastMaterial = (sleeperZ, topNy, side, topStone, sleeperColor) => {
@@ -2883,7 +2886,9 @@ function buildTramInfrastructure(scene, network, layouts = null) {
     }));
     if (isRiverBridge) {
       dummy.rotation.set(0, Math.atan2(-dz, dx), 0);
-      dummy.position.set(mx, -0.175, mz);
+      // Keep the deck slab's top 1 cm below y = 0 (matching bridges.js DECK_Y = -0.01) so bridge approaches never
+      // sit coplanar with city-grid's land deck.
+      dummy.position.set(mx, -0.185, mz);
       dummy.scale.set(len + 0.05, 0.35, RAIL_BED_W);
       endWallM.push(M());
       for (const sg of [1, -1]) {

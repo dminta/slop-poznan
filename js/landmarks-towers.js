@@ -172,7 +172,8 @@ function buildBaltyk(obj, M) {
         prism(obj, plan, y1 - soffit - ROOF_SLAB, M.facade.glassDark, 0, soffit, 0);
       }
     } else {
-      prism(obj, plan, y1 - y0 - 0.45, M.facade.glassDark, 0, y0, 0);
+      const glassY0 = bottom > 0 ? y0 + 0.6 : y0;
+      prism(obj, plan, y1 - glassY0 - 0.45, M.facade.glassDark, 0, glassY0, 0);
     }
     prism(obj, plan, 0.45, M.granite, 0, y1 - 0.45, 0);
     if (bottom > 0) prism(obj, plan, 0.6, M.darkMetal, 0, y0, 0);
@@ -374,7 +375,7 @@ function buildTowerLandmarks({ group, dynamic, colliders, M }) {
     // Terrace roof of the lower block, crown screen and plant on the tower roof
     box(obj, 27.6, 1.2, 38, M.steel, 6.0, 92, -14.9);
     box(obj, 35.8, 1.2, 60.3, M.steel, -1.95, 106, 3.9);
-    box(obj, 34.8, 8.8, 59.3, M.facade.glassBlue, -1.95, 107.2, 3.9);
+    box(obj, 34.8, 8.75, 59.3, M.facade.glassBlue, -1.95, 107.2, 3.9);
     box(obj, 35.6, 0.6, 60.1, M.steel, -1.95, 115.4, 3.9);
     group.add(obj);
     collider(colliders, -19.6, 15.7, -26, 33.8, 106);
