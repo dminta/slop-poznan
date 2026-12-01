@@ -22,7 +22,7 @@ no draw call, mesh or program added; the new box pass runs once at build (51,619
 | Gable roof end × wall below it (eave-drop strip, 8–26 cm tall) | 0 | 29,792 | dotted line / ragged edge along the top of gable walls; magenta test: 655–928 pixels flip per nudge in a 400 × 40 px band | **fixed**: gable ends 5 mm proud (`GABLE_PROUD`); 0–6 flips per nudge after |
 | Cornice × wall (`corniceReach` 0 beside a part that covers only part of the side) | 0 | 1,920 | cornice band appears / vanishes between frames (3 mm nudges) | **fixed**: reach 0.01; band stable in all 6 frames |
 | Facade box × facade box (overlapping parts, coplanar front or side) | 0 – 0.5 mm | 312 (75 box pairs, 13,867 m²) | not found in a clean browser view (see below) | **fixed** by `separateCoplanarWalls` (shorter wall pulled 1 cm behind); the headless count 75 → 0 |
-| Roof × roof (prism / gambrel gable ends on a party wall) | 0 | ~500 | small, same-colour most of the time | left (area 1,400 m² in total, mostly identical material) |
+| Roof × roof (prism / gambrel gable ends on a party wall) | 0 | ~500 | small, same-colour most of the time | [Reviewed in both renderers](#party-wall-gable-follow-up) |
 | Dormer × roof, other 8.8 mm pairs | ≥ 2 mm | ~60 | — | left: above the 0.2 mm limit |
 | Outskirts (46,753 buildings), canopies, bridges | — | 0 new | — | clean (bridge piers pairs at y −0.34 are same-mesh, underwater) |
 
@@ -66,12 +66,7 @@ Vertical: `Outskirts` + `Canopies` + `Bridges` (435 k vertical triangles) have n
 (no practical in-page method at that size). The [horizontal follow-up](#horizontal-instance-follow-up) scans those
 instances outside the page.
 
-## Still open
-
-- Roof × roof party-wall gable ends. The west outskirts curb rim was fixed in the [round 1 follow-up](visual-flicker-2026-12-01.md#west-outskirts-curb-follow-up).
-- Overlapping generic lots (one building inside another, e.g. box 20064 inside 20078, ~23 outskirts sites): `separateCoplanarWalls`
-  hides their walls, but 67 same-height flat tops (16,426 m²) still tie, probably invisible (shared roof material with world-position
-  noise). Root cause is in the lot generator.
+The [building tops follow-up](#overlapping-building-tops-follow-up) traced the nested volumes and fixed the roof flicker.
 
 ## Horizontal instance follow-up
 
@@ -105,3 +100,65 @@ steps. The rescan leaves 27,384 ballast pairs and 850.73 m², with no individual
 
 The WebGL2 review and a fresh WebGPU boot had clean consoles. WebGPU reported a transient `reading 'center'` error
 when the capture harness reused a tab, both before and after the ballast change.
+
+## Party-wall gable follow-up
+
+A live-scene export of `Roof-prism` and `Roof-gambrel` before culling supplied 88,606 vertical end triangles.
+The offline scan indexed them in an 8 m grid and clipped their intersections in the wall plane to at least 1 mm².
+For faces pointing the same way, it found 374 pairs within 0.3 mm (298.75 m²) and 55 more within 10 mm (2.73 m²).
+The areas sum triangle pairs. The front-sided roof material culls one face from either side of an exact
+opposite-facing pair.
+
+Six sites were checked in Chrome 158 at 1280 × 720, WebGPU high and WebGL2 low, using the normal materials at golden
+hour. Each site was viewed head-on, from 1.65 m above ground, and from above the roofline. Centre rays checked
+occlusion by city blocks, landmarks and outskirts buildings. Each head-on view had three 4 mm sideways camera steps.
+
+| Location (x, y, z) | Triangle overlap | What the camera saw |
+|---|---:|---|
+| NW halls (−5800.82, 11.95, −2714.99) | 34.36 m² | Both prism ends at the target in all three views. The central 80 × 40 pixels varied by at most 1 of 255 per colour channel. |
+| NE halls (2474.55, 8.21, −2243.96) | 24.97 m² | The target lies on both prism ends. The head-on crop varied by at most 1 of 255 per channel. |
+| Reverse side of the NE halls (2501.85, 8.21, −2384.34) | 24.97 m² | The two ends are exposed from above. A wall covers the ground-level view of the target. |
+| Łazarz gambrel pair (−1742.82, 19.22, 1394.01) | 0.22 m² | A mansard slope or a wall covers the target in all three views. |
+| Stary Rynek prism pair (48.65, 14.92, 3.17) | 0.12 m² | The thin vertical seam moves across the frame with the camera. Differences follow the two edges of the seam. |
+| Mixed prism/gambrel pair (−2587.04, 14.70, 1052.01) | 0.12 m² | Roof slopes and walls cover the target in all three views. |
+
+`createRoofMaterial` uses the same world-position render colour, roughness and normal response for vertical gables,
+including on roofs with different coverings. The exposed samples showed no reproducible flicker. This review covers the
+two roof-piece families and the sampled viewpoints at one time of day. Both browser consoles were clean, and the 14
+roof and facade-tie tests passed. The review required no geometry or material change.
+
+## Overlapping building tops follow-up
+
+The two boxes in the original example, 20064 and 20078, come from separate industrial anchors in
+Krzyżowniki-Smochowice (block 1443). Their source entries in `GEO.blockAnchors` are already overlapping world-axis
+envelopes of two mapped halls. `populateAnchor` encloses each rotated envelope in the same frontage frame, then clips it
+to the block's lot rectangles. In that frame the smaller emitted box lies inside the larger one for most of its
+footprint. The horizontal tops share 1,061.71 m² at y = 11.4 m. Two pitched roofs cover the sampled overlap in the
+overhead and oblique views. The large overlap in block 78 (Główna) is also covered by pitched roofs at the surveyed point.
+
+A headless pass recorded the 51,619 facade boxes that reach `createFacadeBoxes`. It clipped the rotated plans in xz,
+requiring at least 0.01 m² of intersection and a height gap of no more than 0.3 mm. It found 89 pairs with 18,232 m²
+of pairwise overlap, including 30 pairs with no pitched roof assigned to either source part (3,580 m²). The 53
+different-finish pairs include exposed flat roofs and box tops beneath pitches. The source overlaps include anchors,
+mapped objects, fallback lots and ordinary lots. A flat pair of the same finish at (−4546.04, 1931.10) showed stable
+colour in the browser.
+
+Two exposed flat pairs of different finishes flickered in normal WebGPU high rendering. The camera looked down from
+12 m above the affected top and moved sideways in three 4 mm increments. The table counts the largest number of
+pixels outside the original 5 × 5 neighbourhood's colour range by more than 12 of 255 per channel, reducing the
+effect of ordinary edge motion.
+
+| Sample (x, z) | Coplanar overlap | Changing pixels before → after |
+|---|---:|---:|
+| Winogrady (−565.25, −2318.88) | 466.34 m² | 20,881 → 50 |
+| Grunwald (−4547.58, 1900.92) | 343.53 m² | 47,544 → 1 |
+| Fallback roof in Warszawskie-Pomet-Maltańskie (3779.75, −792.67) | 17.64 m² in the headless layout | 19,932 → 19 |
+
+`separateCoplanarTops` gives the larger facade boxes precedence and lowers competing tops by 1 cm. The pass uses
+the rotated plans and runs once, after the footprint, collider and roof-accessory records exist. In the headless
+scene it adjusted 44 tops and left 35 same-finish pairs. The post-fix scan found no same-height different-finish
+pairs over its area threshold. In WebGPU high and WebGL2 low the sampled different-finish roofs kept stable colour,
+and both browser consoles were clean.
+`tests/facade-ties.test.cjs` checks the emitted heights of both anchor examples and finds both at 7.6 m on the old code.
+The source building envelopes still overlap in plan. Their layout and a possible survey-based remodelling are separate
+from the rendered depth conflict.

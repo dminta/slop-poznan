@@ -151,6 +151,24 @@ test('no two facade boxes of the generic city share a wall plane over the same s
   assert.equal(ties.length, 0, `${ties.length / 2} tied box pairs, the first at (${ties[0]?.a.x}, ${ties[0]?.a.z}), gap ${ties[0]?.gap}`);
 });
 
+test('flat roofs with different finishes clear each other at the surveyed anchor overlaps', async () => {
+  const { boxes } = await buildCity();
+  const sites = [
+    { larger: [-566.79, -2309.04], smaller: [-571.05, -2329.14] },
+    { larger: [-4566.55, 1895.82], smaller: [-4544.81, 1901.57] }
+  ];
+  const at = ([x, z]) => boxes.find((b) => Math.hypot(b.x - x, b.z - z) < 0.02);
+  for (const { larger, smaller } of sites) {
+    const a = at(larger), b = at(smaller);
+    assert.ok(a && b, `both roof boxes remain near (${smaller.join(', ')})`);
+    const top = (box) => box.y + box.h / 2;
+    assert.ok(Math.abs(top(a) - 7.6) < 1e-6, 'the larger roof keeps its original height');
+    assert.ok(Math.abs(top(a) - top(b) - 0.01) < 1e-6,
+      `overlapping tops at (${smaller.join(', ')}) have heights ${top(a)} and ${top(b)}`);
+    assert.ok(Math.abs(b.y - b.h / 2) < 1e-6, 'the inset box still reaches the ground');
+  }
+});
+
 test('a cornice never lies in the plane of a facade box wall it overlaps', async () => {
   const { city, boxes } = await buildCity();
   const cornices = [];

@@ -377,11 +377,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   [Hall-roof evidence, 2026-11-13](observations/kit-roofs-2026-11-13.md#hall-weather-roof-review-2026-11-13).
 - Flicker, shimmer and pop-in (records [round 1](observations/visual-flicker-2026-12-01.md),
   [round 2](observations/visual-flicker-2-2026-12-01.md),
-  [street and rail instances](observations/visual-flicker-2-2026-12-01.md#horizontal-instance-follow-up)). Open: roof × roof
-  gable ends at party walls (small); overlapping generic
-  lots (one building inside another, ~23 outskirts sites, e.g. box 20064 inside 20078): `separateCoplanarWalls` hides their
-  walls, but 67 same-height flat tops (16,426 m²) still tie, probably invisible (shared roof material with world-position
-  noise); the root cause is in the lot generator.
+  [street and rail instances](observations/visual-flicker-2-2026-12-01.md#horizontal-instance-follow-up),
+  [gable-end review](observations/visual-flicker-2-2026-12-01.md#party-wall-gable-follow-up),
+  [overlapping building tops](observations/visual-flicker-2-2026-12-01.md#overlapping-building-tops-follow-up)).
 
 ### Signals, traffic and audio
 

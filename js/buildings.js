@@ -335,7 +335,7 @@ const SHOP_CLEARANCE = 0.15; // air kept between neighbouring shop fronts after 
 const SHOP_MIN_LENGTH = 2.0; // a front trimmed below this length is dropped instead (m)
 const SHOP_CELL = 12; // collision hash cell (m)
 
-function shopBox(cx, cz, ry, hx, hz, y0, y1) {
+function orientedBox(cx, cz, ry, hx, hz, y0, y1) {
   const c = Math.cos(ry);
   const s = Math.sin(ry);
   return { cx, cz, ax: c, az: -s, bx: s, bz: c, hx, hz, y0, y1 };
@@ -347,9 +347,9 @@ function shopFrontBoxes(a, ry) {
   const s = Math.sin(ry);
   const ox = a.nx * c + a.nz * s; // wall normal turned into the world
   const oz = a.nz * c - a.nx * s;
-  const awning = shopBox(a.x, a.z, ry, a.w * 0.5, a.d * 0.5,
+  const awning = orientedBox(a.x, a.z, ry, a.w * 0.5, a.d * 0.5,
     a.y - SHOP_AWNING_H * 0.5, a.y + SHOP_AWNING_H * 0.5);
-  const sign = shopBox(a.x - ox * SHOP_SIGN_BACK, a.z - oz * SHOP_SIGN_BACK, ry,
+  const sign = orientedBox(a.x - ox * SHOP_SIGN_BACK, a.z - oz * SHOP_SIGN_BACK, ry,
     a.nx !== 0 ? SHOP_SIGN_THICKNESS * 0.5 : a.w * 0.46,
     a.nx !== 0 ? a.d * 0.46 : SHOP_SIGN_THICKNESS * 0.5,
     SHOP_SIGN_Y - SHOP_SIGN_H * 0.5, SHOP_SIGN_Y + SHOP_SIGN_H * 0.5);
@@ -359,13 +359,13 @@ function shopFrontBoxes(a, ry) {
 const boxRadius = (b, nx, nz) => b.hx * Math.abs(b.ax * nx + b.az * nz) + b.hz * Math.abs(b.bx * nx + b.bz * nz);
 
 /** Separating-axis test of two yawed boxes, after their y ranges reject most pairs. */
-function boxesOverlap(a, b) {
+function boxesOverlap(a, b, planTolerance = 0) {
   if (a.y1 <= b.y0 || b.y1 <= a.y0) return false;
   const dx = b.cx - a.cx;
   const dz = b.cz - a.cz;
   const axes = [[a.ax, a.az], [a.bx, a.bz], [b.ax, b.az], [b.bx, b.bz]];
   for (const [nx, nz] of axes) {
-    if (Math.abs(dx * nx + dz * nz) >= boxRadius(a, nx, nz) + boxRadius(b, nx, nz)) return false;
+    if (Math.abs(dx * nx + dz * nz) >= boxRadius(a, nx, nz) + boxRadius(b, nx, nz) - planTolerance) return false;
   }
   return true;
 }
@@ -4344,6 +4344,47 @@ function buildCityBlocks(scene) {
     }
   }
 
+  // Facade box tops with different finishes can show alternating roof colours where their plans overlap.
+  // Give larger roofs precedence and use centimetre steps to separate the rest. This adjusts render boxes after
+  // footprints, colliders and roof accessories have been placed. The bottom and plan of each box stay in place.
+  function separateCoplanarTops(buckets) {
+    const ordered = [];
+    buckets.forEach((items, material) => {
+      for (const b of items) ordered.push({ b, material, area: b.w * b.d });
+    });
+    ordered.sort((a, b) => b.area - a.area);
+    const cell = 32;
+    const step = 0.01;
+    const heightTolerance = 0.005;
+    const planTolerance = 0.005; // skip adjoining faces with only numerical overlap
+    const grid = new Map();
+    for (const { b, material } of ordered) {
+      const top = b.y + b.h / 2;
+      const roof = orientedBox(b.x, b.z, b.ry || 0, b.w / 2, b.d / 2, b.y - b.h / 2, top);
+      roof.material = material;
+      const ex = boxRadius(roof, 1, 0), ez = boxRadius(roof, 0, 1);
+      const overlaps = new Set();
+      for (let ix = Math.floor((b.x - ex) / cell); ix <= Math.floor((b.x + ex) / cell); ix++) {
+        for (let iz = Math.floor((b.z - ez) / cell); iz <= Math.floor((b.z + ez) / cell); iz++) {
+          const key = ix * 100003 + iz;
+          if (!grid.has(key)) grid.set(key, []);
+          const list = grid.get(key);
+          for (const other of list) {
+            if (other.material !== material && boxesOverlap(roof, other, planTolerance)) overlaps.add(other.y1);
+          }
+          list.push(roof);
+        }
+      }
+      if (!overlaps.size) continue;
+      const heights = [...overlaps];
+      let inset = 0;
+      while (heights.some((y) => Math.abs(top - inset - y) < heightTolerance)) inset += step;
+      b.h -= inset;
+      b.y -= inset / 2;
+      roof.y1 = top - inset;
+    }
+  }
+
   // A GEO.blockAnchors box, clipped to the source block's own lot rects in each frontage frame. This keeps the
   // dedicated building off the neighbouring block, a street or an internal park island: an anchor's world AABB can span
   // such a hole (Posnania's L-plan, IKEA's clipped bbox), and a single filled rectangle would build over it.
@@ -4939,6 +4980,7 @@ function buildCityBlocks(scene) {
   const dummy = new THREE.Object3D();
 
   separateCoplanarWalls(buckets.flat());
+  separateCoplanarTops(buckets);
   buckets.forEach((items, matIdx) => {
     if (items.length === 0) return;
     const inst = createFacadeBoxes(materials[matIdx], items);
