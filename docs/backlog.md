@@ -380,8 +380,11 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- Walker overlaps on crosswalks: 134 per 20 seeds remain after the long-bus fix (cause not diagnosed); Wilda's mean speed
-  cost of that fix is accepted ([record](observations/bus-yield-2026-12-01.md)).
+- Vehicle–walker overlaps on crosswalk tracks: 134 per 20 seeds remain after the long-bus fix. Five sampled
+  events include curb-extension / stationary queue cases and one moving walker on a crossing owned by a different
+  node from the turning car; the remaining causes and frequency are unmeasured. Separate roadway from curb cases and
+  trace the different-node connector before changing behaviour. Wilda’s mean speed cost of the fix is accepted
+  ([fix](observations/bus-yield-2026-12-01.md), [residual investigation](observations/walker-clearance-residual-2026-12-01.md)).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
   through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.
