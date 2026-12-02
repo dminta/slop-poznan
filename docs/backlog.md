@@ -380,13 +380,14 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- Vehicle–walker overlaps on crosswalk tracks: 134 across 20 seeds remain after the long-bus fix. The Kaponiera
-  replay confirms one roadway conflict: car 84's turn at node 155 checks nodes 155 and 154 while walker 2 crosses
-  a zebra owned by node 3729. Inventory other connector sweeps across nearby nodes' zebras, compare ownership in
-  the furnished world, and count roadway and curb-extension encounters across the acceptance seeds before changing
-  behaviour. Stationary curb queues and other sampled cases still need classification across the full audit. Wilda’s
-  mean speed cost of the fix is accepted. [Long-bus fix](observations/bus-yield-2026-12-01.md),
-  [Kaponiera decision trace](observations/walker-clearance-residual-2026-12-01.md#kaponiera-decision-trace-2026-12-02).
+- Vehicle–walker overlaps on crosswalk tracks: the current 20-seed audit finds 133 car and bus encounters,
+  11 roadway-only, 119 curb-extension-only and 3 mixed. Ten curb-extension encounters include stationary curb
+  queues. The Kaponiera replay confirms one roadway conflict: car 84's turn at node 155 checks nodes 155 and
+  154 while walker 2 crosses a zebra owned by node 3729. Inventory other connector sweeps across nearby nodes'
+  zebras and compare ownership in the furnished world before changing behaviour. Wilda’s mean speed cost of the
+  long-bus fix is accepted. [Long-bus fix](observations/bus-yield-2026-12-01.md),
+  [Kaponiera trace](observations/walker-clearance-residual-2026-12-01.md#kaponiera-decision-trace-2026-12-02),
+  [20-seed classification](observations/walker-clearance-residual-2026-12-01.md#surface-classification-across-the-acceptance-seeds-2026-12-02).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
   through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.

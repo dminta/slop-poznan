@@ -71,3 +71,53 @@ The replay isolates one roadway mechanism in the default headless fixture. Inven
 through nearby nodes' zebras, compare their ownership in the furnished world, and measure the roadway and
 curb-extension groups across the acceptance seeds before choosing a rule. The other four samples remain separate
 diagnostic cases.
+
+## Surface classification across the acceptance seeds (2026-12-02)
+
+The walker's centre is projected along its active track's owning zebra, using the zebra's curb-to-curb endpoints.
+That span is the modeled roadway for this audit. A centre beyond it is on the crossing track's curb extension,
+which can be 1.6 m on a strip refuge or 2 m on a curb island. Each negative-clearance frame at vehicle speed
+above 0.5 m/s is classified. A mixed encounter has at least one such frame in each place, even if its deepest
+overlap is on a single side of the curb. The audit still tests the walker's centre against rigid vehicle boxes.
+
+```sh
+for seed in 61 67 71 73 79 83 89 97 101 103 107 109 113 127 131 137 139 149 151 157
+do
+  BENCH_FURNISHED=0 node tools/audit-walker-clearance.mjs --classify-overlaps --seed "$seed" --json
+done
+```
+
+The simulation and benchmark fixture are from `56bd595`. Each seed uses the eight focus points, five minutes,
+15 fps, the 20 s warmup and the default benchmark world. The acceptance gate still counts all overlap
+encounters for cars and buses.
+
+The current fixture produced **133 road-vehicle overlaps**, compared with 134 in the original long-bus fix
+record. All 20 seeds matched their existing acceptance metrics. There were 11 roadway-only encounters,
+119 curb-extension-only and 3 mixed. Across those encounters, 140 overlap frames fell within the modeled
+roadway span and 782 on curb extensions. Ten curb-extension-only encounters include 90 frames where the
+walker was stationary with `roomCause = curbQueue`, including the two previously traced queue cases.
+
+| Focus | Roadway only | Curb extension only | Mixed | Total |
+|---|---:|---:|---:|---:|
+| Jeżyce | 1 | 13 | 2 | 16 |
+| Łazarz | 0 | 4 | 0 | 4 |
+| Centrum | 2 | 2 | 0 | 4 |
+| Kaponiera | 5 | 7 | 1 | 13 |
+| Stare Miasto | 1 | 73 | 0 | 74 |
+| Rataje | 0 | 9 | 0 | 9 |
+| Wilda | 1 | 11 | 0 | 12 |
+| Poznań Główny | 1 | 0 | 0 | 1 |
+| **Road vehicles** | **11** | **119** | **3** | **133** |
+
+| Vehicle | Roadway only | Curb extension only | Mixed | Total |
+|---|---:|---:|---:|---:|
+| Car | 7 | 106 | 2 | 115 |
+| 12 m bus | 0 | 1 | 1 | 2 |
+| 18 m bus | 4 | 12 | 0 | 16 |
+| Tram (outside the acceptance gate) | 66 | 0 | 0 | 66 |
+
+Five Kaponiera cars in seeds 61, 83, 101, 131 and 151 had their roadway minima within 1.7 m of the seed 61
+trace. In Jeżyce, all three roadway-involved encounters had minima within 0.4 m of (−2028.8, −531.3), two
+of them mixed. In Centrum, both roadway encounters were 18 m buses in seed 151 with minima at the same
+rounded point (−935.5, 307.7). These locations identify candidates for decision replays. Only the seed 61
+Kaponiera trace establishes the ownership mismatch.

@@ -428,6 +428,17 @@ road network as in `main.js`; the default bench world omits them, so it never pr
 cannot show a park-related regression (`BENCH_FURNISHED=1` makes every tool that calls `buildWorld` use the furnished world). `tests/ped-roadway.test.mjs` (about 70 s) asserts the strict static total.
 Record: [ped-roadway-2026-11-16](observations/ped-roadway-2026-11-16.md).
 
+## Vehicle–walker overlap locations
+
+`node tools/audit-walker-clearance.mjs --classify-overlaps --seed 61 --json` adds a surface classification to each
+overlap encounter. Each negative-clearance frame with vehicle speed above 0.5 m/s uses the walker's current track
+and its owning zebra's curb lines. The centre is in the modeled roadway span between those lines or in the track's
+curb extension beyond them, including the shorter extensions onto strip refuges. An encounter with overlap frames
+in both places is `mixed`. `stationaryCurbQueueFrames` counts curb-extension frames with zero walker speed and
+`roomCause === 'curbQueue'`. The top-level `overlapSurfaces` tally includes trams. Use event `cls` to separate them
+from the road vehicles counted by the acceptance gate. The audit measures rigid vehicle boxes and point walkers.
+Its default output and encounter counts are unchanged.
+
 ## Accepting traffic changes
 
 Eight historical seeds (`1 2 3 5 7 11 99 4242`) were tuned against for several rounds, and `Math.random` is shared by
