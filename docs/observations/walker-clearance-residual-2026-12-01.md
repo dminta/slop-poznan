@@ -20,7 +20,7 @@ warnings, errors or exceptions. Scratch data, scripts and images are in `.agent-
 | District, vehicle / walker | First negative frame; minimum | What the trace and annotated scene show |
 |---|---|---|
 | Jeżyce, car 37 / walker 108 | 85.67 s, −0.063 m; 86.00 s, −0.413 m at 5.07 m/s | The car slows from 5.9 m/s at 81 s to 0.3 at 83 s while held for a pedestrian, then enters its turn and accelerates. The walker finishes a crossing and returns onto another track of node 2784. The overlap begins at `t = 1.40 / 7.8 m`, inside the 2 m curb extension; at the minimum `t = 1.59 m`, speed 0.32 m/s. The trace reports `held = pedestrian` while on the connector. The reconstructed point is by the junction corner; different furnished crosswalk geometry limits a direct zebra comparison. |
-| Kaponiera, car 84 / walker 2 | 45.53 s, −0.153 m; 45.67 s, −0.739 m at 8.07 m/s | The walker moves at 1.44 m/s at `t = 11.93 / 16.8 m`, more than 2 m from either track end. The car is turning right in the connector of node 155, travelling to node 154, while the walker is on a crosswalk owned by node 3729. The mapped rectangle and point overlap on the painted zebra. At the minimum, the moving car's stored `held` field reads `room`. That label alone does not establish what the driver evaluated on this frame. Node 155 is at (−1688.1, 56.2), node 3729 at (−1682.5, 43.1); the latter crossing spans (−1695.2, 50.9) to (−1685.3, 59.0). `pedsOut` examines the connector's own node and `zebraBeyond` the following edge's destination; this different-node crossing is a plausible missing conflict, requiring a targeted trace of the decision before proposing a rule. |
+| Kaponiera, car 84 / walker 2 | 45.53 s, −0.153 m; 45.67 s, −0.739 m at 8.07 m/s | The walker moves at 1.44 m/s at `t = 11.93 / 16.8 m`, more than 2 m from either track end. The car is turning right in the connector of node 155, travelling to node 154, while the walker is on a crosswalk owned by node 3729. The mapped rectangle and point overlap on the painted zebra. See the [decision trace](#kaponiera-decision-trace-2026-12-02) for the crossing geometry, yield calls and source of the stored `room` label. |
 | Stare Miasto, van 34 / walker 90 | 75.67 s, −0.165 m; 75.80 s, −0.451 m at 5.02 m/s | The walker enters the track at 75 s, slows to 0.31 m/s and then waits; the van is in a connector at node 1251. At the minimum the walker is `t = 6.21 / 7.8 m`, 1.59 m from the end, in its curb extension. The annotated centre lies near the corner of the painted zebra; `held` is empty. The trigger for its late stop has not been traced. |
 
 The first and third events show that a counted overlap can occur in a curb extension, but neither proves the rendered
@@ -38,6 +38,36 @@ frames, minimum −0.095 m at 226.80 s and 5.33 m/s. These are headless results,
 bus box is rigid. The flag filter therefore admits some stationary curb-queue walkers, but the rigid vehicle box
 also reaches their centres. Source traces: `.agent-task/w71detail.jsonl`, `.agent-task/w67bus.jsonl`.
 
-No traffic rule was changed. A complete audit should separate roadway from curb-extension encounters, then trace
-connector crossings owned by nearby nodes and the queue state before considering a behavioural change. Five examples
-are diagnostic samples and cannot explain all 134 encounters.
+## Kaponiera decision trace (2026-12-02)
+
+The stock audit at `83bec6d` reproduces the encounter in the default benchmark world at 15 fps. It reports car 84
+at 45.7 s with −0.74 m clearance and `held: "room/"`. The first negative clearance sample is at 45.53 s.
+
+```sh
+node tools/audit-walker-clearance.mjs --only kaponiera --seed 61 --log -1688,56
+```
+
+The decision replay used the same seeded world, focus (−1464, 88), time step and tram → traffic → sample order.
+A scratch copy of the headless loader logged return values from `mayCross` for `traffic.peds[2]` and from
+`mayEnter`, `pedestrianOn`, `zebraBeyond` and `pedsOut` during `drive` for `traffic.cars[84]`. Car decisions
+read the walker lists from the preceding pedestrian update. The clearance and positions below are post-update
+samples, after both actors moved.
+
+| Time | Recorded decisions |
+|---|---|
+| 37.47–38.80 s | Walker 2 approaches the curb of node 3729, side 0. Every `mayCross` call returns true through 38.53 s. The node is unsignalised, the side has zero crossing reservations and `approach[0]` is empty. The only configured approach at 3729 is edge 7131, on side 1. At 38.80 s the walker passes the near curb and first enters the roadway portion of the zebra. |
+| 44.27–44.33 s | Car 84 is on edge 143 (152 → 155), turning onto edge 144 (155 → 154). Both uncommitted `mayEnter` decisions query `pedestrianOn(155, …)` for sides 0 and 1 and find empty walker lists. `zebraBeyond` returns false immediately because node 154's walker list is empty. The replay evaluated the stopping predicate separately and found that the car could also stop within the available distance on the 23.67 m exit link. Entry is allowed, and the car commits at 44.33 s, 6.17 m from the line. `claim` reserves node 155's incoming and outgoing sides at commitment. |
+| 45.13 s | The committed `mayEnter(v, 0)` returns true at the line and the car enters the 11.48 m connector. The car still holds node 155's incoming and outgoing reservations. The walker is already crossing at 3729, which still has zero reservations. |
+| 45.67 s | `pedsOut` calls `pedestrianOn(155, 1, …)` with 2.33 m before the nominal exit zebra's braking point and returns false. `zebraBeyond` again returns false for node 154. The walker is in `3729.walkers` with no peer sides. `waitReason` is empty and the connector speed cap binds at 7.55 m/s, giving −1.20 m/s². The last `room` refusal was at node 4737 at 16.07 s, and successful entries leave `held` untouched. |
+
+Across ten negative samples at 45.53–46.13 s, walker 2 advances from 9.74 to 10.61 m along the 12.80 m
+curb-to-curb zebra band, 0.75 m off its centreline within the 2 m half-depth. At the minimum, the walker is
+2.87 m from the far curb, moving at 1.44 m/s with `waiting = false` and an empty `roomCause`. The rectangle reaches
+the walker on the roadway portion of the crossing. The pedestrian and vehicle checks use different node/side
+records even though the car sweeps through the zebra. The pre-commit entry checks already miss that record, and
+the reservations at 155 never reach 3729 in this encounter.
+
+The replay isolates one roadway mechanism in the default headless fixture. Inventory other connector sweeps
+through nearby nodes' zebras, compare their ownership in the furnished world, and measure the roadway and
+curb-extension groups across the acceptance seeds before choosing a rule. The other four samples remain separate
+diagnostic cases.
