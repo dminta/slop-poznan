@@ -443,7 +443,8 @@ node tools/accept-traffic.mjs --base poznan --ped --demand --jobs 6
 - **What runs:** per seed and tree, `bench-traffic.mjs` (7 districts, 5 min, 15 fps), `audit-tram-overlaps.mjs` and
   `audit-walker-clearance.mjs` (the same 7 districts plus Poznań Główny: moving cars and buses within 0.5 m of, or over, a walker
   on a crosswalk, by length class; `--log x,z` traces one place frame by frame; trams are reported but not gated);
-  `--ped` adds `audit-ped-overlaps.mjs` (3 min, 8 focus points), `--demand` adds `audit-demand-crossings.mjs`. The baseline
+  `--ped` adds `audit-ped-overlaps.mjs` (3 min, 8 focus points), `--demand` adds `audit-demand-crossings.mjs`. The demand audit
+  runs with `--benchmark` to preserve the benchmark fixture across revisions. The baseline
   is `git worktree add --detach` in a temp dir (removed afterwards, also on Ctrl-C); each tree runs its own `tools/`.
   `--work REF` replaces the working tree with another ref (to re-measure an old commit pair); `--base worktree`
   compares the working tree with itself. `--base` may also name an existing worktree directory, which is used as the
@@ -455,7 +456,7 @@ node tools/accept-traffic.mjs --base poznan --ped --demand --jobs 6
 - **Runtime signal heads:** `tools/bench-world.mjs` runs `addRuntimeSignalHeads` (the side-head stop-line shift, as `main.js` does) by
   default. `BENCH_RUNTIME_HEADS=0` skips it (the pre-shift world), `=noshift` runs it without the shift (a control: the call alone
   changes trajectories), `BENCH_STOP_MIN_LINK=12|0` overrides the shipped 17.5 m minimum link length. `accept-traffic` keys its cache
-  by both variables, on both sides.
+  by both variables and the furnished benchmark setting (`BENCH_FURNISHED=1`), on both sides.
 - **Cost:** about 3 CPU-minutes per seed and tree for bench + tram, and the walker audit (8 districts) adds about 50 % on top; the default 20 seeds × 2 trees ≈ 2 CPU-hours, so
   roughly 25–30 min at `--jobs 6`. Results are cached per (tree content hash, tool, seed, minutes, fps) in the
   gitignored `.accept-cache/`: the hash covers `js/` and `tools/` as they are on disk, so a rerun with the same code, and
@@ -598,14 +599,20 @@ colliders; no rendered check is possible headless
 
 ## Demand-crossing audit
 
-`node tools/audit-demand-crossings.mjs [--seeds 4242,77] [--minutes 5] [--fps 15] [--only id1,id2] [--json]`
-builds the headless benchmark world (`tools/bench-world.mjs`), lists all 23 two-arm demand-crossing signals, groups
+`node tools/audit-demand-crossings.mjs [--benchmark] [--seeds 4242,77] [--minutes 5] [--fps 15] [--only id1,id2] [--json]`
+builds the **furnished** headless world (`buildWorld({ furnished: true })`, `tools/bench-world.mjs`: the city grid's
+sidewalks and footprints reach the road network as in `main.js`), lists all 26 two-arm demand-crossing signals — the
+browser's node set, ids and coordinates to within the records' 0.1 m rounding
+([reconciliation](observations/demand-crossings-audit-2026-12-02.md)) — groups
 them into 200 m focus batches (offsetting single-node or close batches by 100 m so `spawnPed` can place crossers in its
 60–280 m ring), and simulates traffic + pedestrians. Per node it reports NPC requests, phases served, request-to-WALK
 latency (min/p50/max), minimum road green (>= 20 s), 2 s request delay, red clearance (>= crossing width / 1 m/s),
 curb-wait starvation (> 60 s without a request), road-green crossing violations, and unvisited nodes.
-`tests/demand-crossings.test.mjs` runs a 1.5-minute seed `4242` subset on nodes `2634` (`(415.5, 523)`), `139` and
-`1662` ([record](observations/demand-crossings-2026-11-15.md)).
+The traffic acceptance runner passes `--benchmark` to compare the same fixture across revisions. This uses the
+bare benchmark by default (25 demand nodes here) and honors `BENCH_FURNISHED=1` for furnished comparisons when both revisions support that setting.
+In the bare fixture a signal pole blocks the crossing at node 4178.
+`tests/demand-crossings.test.mjs` runs a 1.5-minute seed `5` subset on nodes `2654` (`(415.5, 523)`), `139`,
+`1667` and `4178` ([first record](observations/demand-crossings-2026-11-15.md)).
 
 ## Canopy clearance audit
 

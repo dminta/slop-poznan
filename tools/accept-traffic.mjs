@@ -115,7 +115,9 @@ const TOOLS = {
     };
   },
   demand: async (dir, seed) => {
-    const out = await run(dir, 'audit-demand-crossings.mjs', ['--seeds', String(seed), '--minutes', String(MINUTES), '--fps', String(FPS), '--json']);
+    const out = await run(dir, 'audit-demand-crossings.mjs', [
+      '--seeds', String(seed), '--minutes', String(MINUTES), '--fps', String(FPS), '--benchmark', '--json'
+    ]);
     const { summary } = JSON.parse(out);
     return {
       onRoadwayDuringGreen: summary.totalOnRoadwayDuringGreen, starved: summary.totalStarved,
@@ -182,7 +184,8 @@ async function main() {
         const actual = side === 'base' ? seed + SHIFT : seed;
         for (const kind of kinds) {
           // the bench variants (tools/bench-world.mjs) change a tree's result, whichever side it is on
-          const variant = [process.env.BENCH_RUNTIME_HEADS && `h${process.env.BENCH_RUNTIME_HEADS}`,
+          const variant = [process.env.BENCH_FURNISHED === '1' && 'furnished',
+            process.env.BENCH_RUNTIME_HEADS && `h${process.env.BENCH_RUNTIME_HEADS}`,
             process.env.BENCH_STOP_MIN_LINK && `l${process.env.BENCH_STOP_MIN_LINK}`, `tol${TRAM_TOLERANCE}`].filter(Boolean).join('-');
           const cacheFile = join(CACHE_DIR, `${hashes[side]}-${kind}-s${actual}-m${MINUTES}-f${FPS}${variant ? `-${variant}` : ''}.json`);
           tasks.push(async () => {

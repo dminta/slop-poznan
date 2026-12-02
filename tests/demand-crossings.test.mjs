@@ -1,5 +1,8 @@
 // Regression test for NPC pedestrian demand requests at demand crossings (two-arm signalised nodes),
-// including node 2634 at (415.5, 523) (formerly 2422 in signals-2026-10-30.md).
+// including the node at (415.5, 523) (id 2654 on the 2026-12 furnished tree, 2634 at the audit's 2026-11-15
+// birth tree 9798737, 2422 in signals-2026-10-30.md; ids are sequential over the built graph and drift with it).
+// The audit builds the furnished world, so these are the browser's demand nodes
+// (docs/observations/demand-crossings-audit-2026-12-02.md).
 // Checks that requests are served within the 20 s green + 5 s clearance bound and no walker crosses on road green
 // (catching the float64 curbProgress <= KERB precision bug when p.dir === -1).
 import assert from 'node:assert/strict';
@@ -16,12 +19,12 @@ test('demand crossings serve NPC requests within bound and never release walkers
   // released on the green (enteredOnGreen 0 throughout).
   const run = spawnSync(
     process.execPath,
-    [audit, '--seeds', '5', '--minutes', '1.5', '--only', '2654,139,1667', '--json'],
+    [audit, '--seeds', '5', '--minutes', '1.5', '--only', '2654,139,1667,4178', '--json'],
     { encoding: 'utf8' }
   );
   assert.equal(run.status, 0, run.stderr);
   const { summary, rows } = JSON.parse(run.stdout);
-  assert.equal(summary.demandNodes, 3);
+  assert.equal(summary.demandNodes, 4);
   assert.equal(summary.unvisitedNodes, 0);
   assert.equal(summary.totalStarved, 0);
   assert.equal(summary.totalEnteredOnGreen, 0);

@@ -1,6 +1,6 @@
 // Headless audit of NPC pedestrian demand requests at every demand crossing (two-arm signalised node with crossings).
 // Usage:
-//   node tools/audit-demand-crossings.mjs [--seeds 4242,77] [--minutes 5] [--fps 15] [--only id1,id2] [--json]
+//   node tools/audit-demand-crossings.mjs [--seeds 4242,77] [--minutes 5] [--fps 15] [--only id1,id2] [--benchmark] [--json]
 import { buildWorld } from './bench-world.mjs';
 
 const args = process.argv.slice(2);
@@ -12,6 +12,7 @@ const SEEDS = opt('seeds', '4242,77').split(',').map(Number);
 const MINUTES = Number(opt('minutes', 5));
 const FPS = Number(opt('fps', 15));
 const ONLY = opt('only', null) ? new Set(opt('only', '').split(',').map(Number)) : null;
+const BENCHMARK = args.includes('--benchmark');
 const JSON_OUT = args.includes('--json');
 
 const KERB = 1.6;
@@ -72,7 +73,10 @@ function clusterNodes(nodes) {
 function runSeed(seedValue) {
   let seed = seedValue;
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const world = buildWorld();
+  // The furnished fixture matched all 26 browser nodes on 2026-12-02. The bare fixture's signal pole blocks the
+  // east landing of node 4178's zebra, so the missing crosswalk disables its plan. See the 2026-12-02 audit record.
+  // Traffic acceptance selects the benchmark fixture so historical versions of the audit use the same mode.
+  const world = BENCHMARK ? buildWorld() : buildWorld({ furnished: true });
   const { traffic, trams } = world;
   const demandList = getDemandNodes(traffic);
   const batches = clusterNodes(demandList);

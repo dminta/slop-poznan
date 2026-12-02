@@ -388,8 +388,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
   through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.
-  `tools/audit-demand-crossings.mjs` covers 23 headless nodes, four browser ids have no audit counterpart
-  ([2026-11-30](observations/browser-checks-2026-11-30.md), [2026-12-01](observations/demand-crossings-2026-12-01.md)).
+  The standalone audit now matches all 26 recorded browser nodes. The 23-node list dates to 2026-11-15.
+  The current bare fixture has 25 because a signal pole blocks node 4178's zebra landing.
+  ([reconciliation, 2026-12-02](observations/demand-crossings-audit-2026-12-02.md)).
 - **Stop lines versus Table 7.2 (variant L17.5 is in the code; open items below).** Overhead heads now hang 10.7–15 m past the
   line; side-head stop lines move upstream on links of 17.5 m or more (**variant L17.5**, `SIDE_HEAD_MIN_LINK`; 216 of 954 approaches in the
   audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Open items:
