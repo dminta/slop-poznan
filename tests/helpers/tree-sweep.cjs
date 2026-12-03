@@ -20,9 +20,8 @@ function loadTrees() {
 
 const LOD_HYSTERESIS = 6;
 
-// The sweep functions cut out of js/trees.js and evaluated in this realm: code inside the vm context pays for every
-// Math.* lookup through the context's global proxy (about 3x slower), which would skew a timing comparison against
-// the reference loop below.
+// Evaluate the sweep functions from js/trees.js in the same realm as the reference loop so the benchmark compares
+// both algorithms under the same runtime conditions.
 function loadSweepNative() {
   const source = readFileSync(join(__dirname, '../../js/trees.js'), 'utf8');
   const a = source.indexOf('// Level of a tree at distance d');

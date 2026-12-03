@@ -27,7 +27,13 @@ function loadModule(source, { imports = {}, globals = {}, filename = 'module.js'
   });
   if (/^\s*(?:import|export)\b/m.test(code)) throw new Error(`Unsupported module syntax in ${filename}`);
   const properties = exported.map(([local, name]) => `${JSON.stringify(name)}: ${local}`).join(', ');
-  const evaluate = vm.runInNewContext(`(function (imports) { 'use strict';\n${code}\nreturn { ${properties} };\n})`, globals, { filename });
+  // Capture frequent globals once to avoid costly VM global lookups. Injected values are honored at load time;
+  // later property mutations remain visible, but replacing one of these globals after loading does not.
+  const wrapped = `((Math, Number, Object, Array, Map, Set) => (function (imports) { 'use strict';
+${code}
+return { ${properties} };
+}))(Math, Number, Object, Array, Map, Set)`;
+  const evaluate = vm.runInNewContext(wrapped, globals, { filename });
   return evaluate(imports);
 }
 
