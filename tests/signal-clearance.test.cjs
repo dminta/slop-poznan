@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const test = require('node:test');
 const vm = require('node:vm');
 const { loadModule } = require('./helpers/module.cjs');
@@ -103,13 +104,15 @@ function assertRegularCrossings(config, first) {
   }
 }
 
-function assertLocalOffsets(config, GEO) {
+async function assertLocalOffsets(config, GEO) {
   const source = read('city-config.js');
   const table = source.match(/const SIGNAL_OFFSET_OVERRIDES = \[[^]*?\n\];/);
   assert.ok(table, 'the measured exceptions remain an explicit per-site table');
-  const control = loadModule(source.replace(table[0], 'const SIGNAL_OFFSET_OVERRIDES = [];'), {
-    imports: { './geodata.js': { GEO } }
-  });
+  // Evaluate the control config through the real ESM loader. Its 11.6 M-cell land raster costs 0.6 CPU s natively
+  // instead of 5.5 s in a vm (tests/hetmanska-clearance.test.cjs:81-84 uses the same rewrite).
+  const controlSource = source.replace(table[0], 'const SIGNAL_OFFSET_OVERRIDES = [];').replace(
+    "'./geodata.js'", JSON.stringify(pathToFileURL(join(__dirname, '../js/geodata.js')).href));
+  const control = await import('data:text/javascript;base64,' + Buffer.from(controlSource).toString('base64'));
   furnished(control, GEO);
   const overrides = new Map();
   for (const [x, z, offset] of [[-1134.8, 118.4, 12], [-1496.1, 232.3, 12]]) {
@@ -139,8 +142,8 @@ test('furnished signal clearance and Kaponiera offsets', async (t) => {
   const first = furnished(config, GEO);
 
   // Compare pristine plans before the clearance probes update their cached display state.
-  await t.test('Kaponiera site offsets shift only the two measured plans', () => {
-    assertLocalOffsets(config, GEO);
+  await t.test('Kaponiera site offsets shift only the two measured plans', async () => {
+    await assertLocalOffsets(config, GEO);
   });
   await t.test('all regular crossings clear the last WALK entrant before conflicting green', () => {
     assertRegularCrossings(config, first);
