@@ -622,6 +622,77 @@ test('entry checks pedestrians for the whole incoming compound crossing span', (
   assert.equal(calls[0][4], 18 + 25 + 2 * h.car.half, 'a peer walker arriving after the nominal zebra still conflicts');
 });
 
+test('the Jezyce turn holds its incoming zebra while the rear corners still sweep the walking line', () => {
+  const roadSource = readFileSync(join(__dirname, '../js/road-network.js'), 'utf8');
+  const configureJezyceTurnCrossing = vm.runInNewContext(
+    `(${roadSource.match(/^function configureJezyceTurnCrossing\([^]*?\n\}/m)[0]})`, { CROSSWALK: 4.3 });
+  const outgoing = { from: { x: -2029.15, z: -541.55 }, to: { x: -2009.8, z: -530.3 } };
+  const incoming = { from: { x: -2053.4, z: -517.2 }, to: { x: -2029.15, z: -541.55 }, setbackTo: 1.75,
+    lanes: [0], moves: [{ to: outgoing, turn: 'R', out: [0] }, { to: outgoing, turn: 'S', out: [-1] }] };
+  const node = { x: -2029.15, z: -541.55, arms: [{ side: 1, in: incoming }] };
+  // A turn running 1.2 m beside the walking line: its centre never crosses the paint, but the body's side does, so the
+  // release has to wait for the rear corner rather than the nominal crosswalk depth (the Jeżyce 5001 -> 4697 turn).
+  const crossing = { node, side: 1, ax: -2036.79, az: -543.88, bx: -2027.94, bz: -531.39, h: 2,
+    tracks: [{ ax: -8, az: 0, ux: 1, uz: 0, len: 16 }] };
+  const curve = { len: 40 };
+  const network = {
+    connector: () => curve,
+    curvePoint: (_curve, s, out) => Object.assign(out, { x: s - 20, z: -1.2, dx: 1, dz: 0 })
+  };
+  configureJezyceTurnCrossing(network, [crossing]);
+  // Walking line ends at x = 8; the body's rear leaves at centre x = 8 + 2.8 + 0.3 (plus the walker allowance).
+  assert.ok(curve.crosswalkEnd > 28.4 && curve.crosswalkEnd < 28.5, `${curve.crosswalkEnd}`);
+  const straight = { len: 40 };
+  network.connector = () => straight;
+  incoming.moves = [{ to: outgoing, turn: 'S', out: [0] }];
+  configureJezyceTurnCrossing(network, [crossing]);
+  assert.equal(straight.crosswalkEnd, undefined, 'a straight move keeps the nominal crosswalk depth');
+  const elsewhere = { ...crossing, node: { ...node, x: node.x + 5 } };
+  const other = { len: 40 };
+  network.connector = () => other;
+  incoming.moves = [{ to: outgoing, turn: 'R', out: [0] }];
+  configureJezyceTurnCrossing(network, [elsewhere]);
+  assert.equal(other.crosswalkEnd, undefined, 'only this junction gets the wider sweep');
+});
+
+test('only the Jezyce turn connector is widened in the reduced benchmark network', async () => {
+  const { buildWorld } = await import('../tools/bench-world.mjs');
+  const { loadModule } = require('./helpers/module.cjs');
+  const { configureCompoundCrossings, configureJezyceTurnCrossing } = loadModule(
+    readFileSync(join(__dirname, '../js/road-network.js'), 'utf8'),
+    { imports: { './city-config.js': {}, './geodata.js': { GEO: {} } } });
+  const { network, traffic } = buildWorld({ noPeds: true, noTrams: true });
+  const connectors = [];
+  for (const edge of network.edges) {
+    for (const move of edge.moves) {
+      for (let lane = 0; lane < edge.lanes.length; lane++) {
+        const out = move.out[lane];
+        if (out < 0) continue;
+        const curve = network.connector(edge, lane, move.to, out);
+        if (curve) connectors.push({ edge, move, lane, curve });
+      }
+    }
+  }
+  // The world as built through network.configureCrosswalks: dropping the Jezyce call there must fail this test.
+  const live = new Map(connectors.map((c) => [c, c.curve.crosswalkEnd]));
+  // Rebuild the crossing configuration from scratch so the narrow pass's effect can be isolated: the compound pass
+  // gives the base state for every connector, then the Jezyce pass may change exactly one of them.
+  for (const { curve } of connectors) curve.crosswalkEnd = undefined;
+  configureCompoundCrossings(network, traffic.crosswalks);
+  const before = new Map(connectors.map((c) => [c, c.curve.crosswalkEnd]));
+  configureJezyceTurnCrossing(network, traffic.crosswalks);
+  const changed = connectors.filter((c) => c.curve.crosswalkEnd !== before.get(c));
+  assert.equal(changed.length, 1, 'the narrow pass changes one connector');
+  const [turn] = changed;
+  assert.equal(turn.lane, 0);
+  assert.equal(turn.move.turn, 'R');
+  assert.ok(Math.hypot(turn.edge.from.x + 2053.4, turn.edge.from.z + 517.2) < 0.1, '5001 is the incoming end');
+  assert.ok(Math.hypot(turn.move.to.to.x + 2009.8, turn.move.to.to.z + 530.3) < 0.1, '4703 is the outgoing end');
+  // The last body touch is at 17.75 m of the 23.34 m connector; the stored limit is 2.8 m (a van's half length) less.
+  assert.ok(turn.curve.crosswalkEnd > 14.9 && turn.curve.crosswalkEnd < 15, `${turn.curve.crosswalkEnd}`);
+  assert.equal(live.get(turn), turn.curve.crosswalkEnd, 'configureCrosswalks applies the narrow pass');
+});
+
 test('a turn yields to the zebra it crosses at another junction', () => {
   const { car, state, mayEnter } = intersectionHarness();
   car.edge.to.signal = false;

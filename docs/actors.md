@@ -45,7 +45,11 @@ approaches. Drivers on the additional incoming arm reserve the whole shared walk
 because turning connectors shift sideways beyond the lane coordinate at the stop line. `configureCrosswalks`
 precomputes the last actual connector intersection (`crosswalkEnd`) and outgoing `crosswalkTails`, retaining the
 reservation until the rear clears, including on a short outgoing edge followed by another connector. Sampling
-happens at build time; the per-frame checks reuse the existing occupancy counters.
+happens at build time; the per-frame checks reuse the existing occupancy counters. One ordinary turn (Jeżyce
+5001 → 4697 → 4703) also gets a connector-level `crosswalkEnd`: `configureJezyceTurnCrossing` sweeps that lane with the
+widest car's body and holds its incoming-side reservation until the rear corners leave the walking line. Applying the
+sweep to every non-straight move lengthened 718 connectors without an acceptance gain
+([record](observations/jezyce-turn-reservation-2026-12-03.md)).
 Crossings owned by nearby graph nodes can join across the same median island, within the existing 32 m link limit
 and 4 m curb band. This extra connection is limited to medians: enabling it on every ordinary city block changed
 unrelated pedestrian routes and raised the deterministic Centrum benchmark's longest hold from 84 s to 141 s.

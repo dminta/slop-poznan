@@ -384,10 +384,14 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   - **Centrum browser verification:** The local 5958 → 473 fix holds the zebra until the articulated trailer clears
     its full band. Both seed 151 roadway encounters disappear, and the 20-seed acceptance run passes. Verify the
     trailer and walker at the crossing in the rendered scene. [Furnished replay and acceptance](observations/centrum-furnished-crosswalk-2026-12-03.md#trailer-based-reservation).
-  - **Jeżyce:** In three of 20 seeds, the 5001 → 4697 → 4703 turn drops the incoming-side reservation while the
-    turning car can still overlap the pedestrian track. A controlled replay of seed 113 reproduced the release
-    in the furnished benchmark. A remedy, paired traffic acceptance and browser verification remain open.
-    [Decision trace and replay](observations/jezyce-walker-repeat-2026-12-03.md).
+  - **Jeżyce:** The 5001 → 4697 → 4703 right turn now keeps its incoming-side reservation until the turning body has
+    left the walking line: `configureJezyceTurnCrossing` sweeps that one lane-0 connector with the widest car's body
+    and raises its `crosswalkEnd` from the nominal 6.05 m to 14.95 m. The seed 113/149/157 roadway overlaps at
+    (−2028.8, −531.3) are gone. The general per-turn sweep was rejected (718 connectors lengthened, no acceptance
+    gain; it also re-timed traffic into a turning-body-over-curb encounter at (−2039.9, −596.5) in two seeds, which
+    is a waiting-pedestrian position behind the paint, not a reservation release). Browser verification of the
+    rendered turn and walker remains open.
+    [Record](observations/jezyce-turn-reservation-2026-12-03.md).
   - [City-wide clearance observations](observations/walker-clearance-residual-2026-12-01.md).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests

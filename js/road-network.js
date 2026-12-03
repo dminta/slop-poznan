@@ -1872,6 +1872,7 @@ function buildRoadNetwork(sidewalks, obstacles) {
     shiftStopLine };
   network.configureCrosswalks = (crosswalks) => {
     configureCompoundCrossings(network, crosswalks);
+    configureJezyceTurnCrossing(network, crosswalks);
     configureKaponieraTurnCrossing(crosswalks);
     configureCentrumBusCrossing(crosswalks);
   };
@@ -1951,6 +1952,56 @@ function configureCompoundCrossings(network, crosswalks) {
       }
     }
   }
+}
+
+// The 5001 -> 4697 -> 4703 right turn swings its rear corners over the side-1 zebra on the arm it came from after the
+// centre has passed the nominal band: the body runs wide on the curve (nominal release 6.05 m, a 2.8 m van's rear
+// corner leaves the walking line at 17.75 m). Sweep that one connector's body against the crossing's own tracks and
+// hold the incoming side until the whole body is clear. claim() adds the vehicle's half length to `crosswalkEnd`, so
+// store the last centre station that still touches minus the longest car's half length; buses then keep it longer.
+// Only this turn is widened: the same sweep applied to every non-straight move changed 718 connectors and produced no
+// acceptance improvement (docs/observations/jezyce-turn-reservation-2026-12-03.md).
+function configureJezyceTurnCrossing(network, crosswalks) {
+  const at = (p, x, z) => Math.hypot(p.x - x, p.z - z) < 0.1;
+  const crossing = crosswalks.find((c) => c.side === 1 && at(c.node, -2029.15, -541.55) &&
+    Math.hypot((c.ax + c.bx) / 2 + 2032.37, (c.az + c.bz) / 2 + 537.63) < 1);
+  if (!crossing) return;
+  const edge = crossing.node.arms.find((arm) => arm.side === crossing.side)?.in;
+  const move = edge?.moves.find((m) => m.turn === 'R' && m.out[0] >= 0 && at(m.to.to, -2009.8, -530.3));
+  if (!move || !at(edge.from, -2053.4, -517.2)) return;
+  const step = 0.25;
+  const halfLength = 2.8; // a van, the longest car; buses are longer still and keep the reservation longer by claim()
+  const halfWidth = 1.01; // the widest car/van body
+  const walker = 0.3; // the audit measures a walker's centre; keep half a person clear of the walking line
+  const point = {};
+  // Does the walking line `track` meet the body rectangle at the curve point? Separate the segment from the box on the
+  // box's two axes and on the segment's normal: all three must overlap for a contact.
+  const touches = (track, x, z, fx, fz, hl, hw) => {
+    const ax = track.ax - x, az = track.az - z;
+    const bx = ax + track.ux * track.len, bz = az + track.uz * track.len;
+    const f0 = ax * fx + az * fz, f1 = bx * fx + bz * fz;
+    if (Math.min(f0, f1) > hl || Math.max(f0, f1) < -hl) return false;
+    const r0 = ax * fz - az * fx, r1 = bx * fz - bz * fx;
+    if (Math.min(r0, r1) > hw || Math.max(r0, r1) < -hw) return false;
+    const dx = bx - ax, dz = bz - az;
+    const n = Math.hypot(dx, dz) || 1;
+    const nx = -dz / n, nz = dx / n;
+    const offset = ax * nx + az * nz;
+    const reach = hl * Math.abs(fx * nx + fz * nz) + hw * Math.abs(fz * nx - fx * nz);
+    return Math.abs(offset) <= reach;
+  };
+  const curve = network.connector(edge, 0, move.to, move.out[0]);
+  let end = -Infinity;
+  const samples = Math.ceil(curve.len / step);
+  for (let i = 0; i <= samples; i++) {
+    const s = Math.min(curve.len, i * step);
+    network.curvePoint(curve, s, point, true);
+    if (crossing.tracks.some((track) => touches(track, point.x, point.z, point.dx, point.dz,
+      halfLength + walker, halfWidth + walker))) end = Math.min(curve.len, s + step);
+  }
+  if (!Number.isFinite(end)) return;
+  const limit = end - halfLength;
+  if (limit > (curve.crosswalkEnd ?? edge.setbackTo + CROSSWALK)) curve.crosswalkEnd = limit;
 }
 
 // The polyline pts ({x, z}) moved o to its right (mitred, the miter capped at 2o), as new points
@@ -2187,6 +2238,6 @@ function curvePoint(c, s, out, needTangent = true) {
 }
 
 export {
-  createFootprintIndex, buildRoadNetwork, busLaneIndexes, configureCompoundCrossings, laneShiftAt,
-  CROSSWALK, CROSSWALK_REACH, STOP_SETBACK
+  createFootprintIndex, buildRoadNetwork, busLaneIndexes, configureCompoundCrossings, configureJezyceTurnCrossing,
+  laneShiftAt, CROSSWALK, CROSSWALK_REACH, STOP_SETBACK
 };
