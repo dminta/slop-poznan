@@ -21,6 +21,8 @@ the browser loads three.js from the CDN. Node 22.12+ is needed for automatic mod
 - `tests/tree-sweep.test.cjs` runs `createLevelSweep` (`js/trees.js`) against a verbatim copy of the old full level loop (`tests/helpers/tree-sweep.cjs`) over recorded-style camera paths and both tree profiles, asserting identical `lod[]` and change lists (ids, order, transitions) after every update; `node tools/bench-tree-sweep.mjs [trees.json]` times both.
 - One file: `node --test tests/cameras.test.cjs`. Running `node tests/cameras.test.cjs` directly also works.
 - By test name: `node --test --test-name-pattern="police" tests/traffic.test.cjs`
+- The park clearance cases share a city-grid build in `tests/park-island-clearance.test.cjs`. To focus on one area,
+  use `node --test --test-name-pattern="Witosa" tests/park-island-clearance.test.cjs`.
 - Serve the app: `python3 -m http.server 8000` from the repo root, then open `http://localhost:8000/`. Any static server works. There is no build step, and `.js` is served as `text/javascript`. Three.js loads from jsDelivr (`three@dev`) through the import map in `index.html`, so the page needs network access. `localhost` counts as a secure context, which WebGPU requires.
 - `.gitignore` contains only `.DS_Store`. Nothing is generated except `js/geodata.js`, which is committed.
 
@@ -536,8 +538,9 @@ it listed 65 runs on 61 lanes (753 m). The Półwiejska lane correction left 64 
 general pass against the real street-track pair leaves **62 runs on 58 lanes (626 m)**. The 2026-11-07 pass removes the
 `< 12 m` exception, moving edge 305 clear, and the default report counts only street-running tracks a `route=tram`
 relation uses: **47 runs on 45 lanes (417 m)**; the 14 runs / 12 lanes / 200 m on off-street formations or unused track
-are summarized under `skipped` and can be listed with `--all` (61 / 57 / 617 m). `tests/opposing-tram-audit.test.mjs`
-runs it, checks the row and total format, that each row is a used street track, that edge 7500, 3015, 3201 and 305 do
+are summarized under `skipped` and can be listed with `--all` (61 / 57 / 617 m). `--compare` returns both reports
+as one JSON object using the same network build. `tests/opposing-tram-audit.test.mjs` checks the row and total format,
+that each default row is a used street track, that edge 7500, 3015, 3201 and 305 do
 not appear, and the lane and length totals. `tests/shared-tram-lanes.test.cjs` slices `alignSharedTramLane` and removes
 both `for (const e of edges) alignSharedTramLane(e);` and the `clearOpposingTracks();` call for its pre-fix control, so
 keep those calls on their own lines. It also rebuilds the curbs/medians network with and without the correction and

@@ -1,7 +1,7 @@
 // List opposing road lanes closer to a tram track than a 1.8 m car, 2.4 m tram and 0.2 m margin allow.
 // By default only street-running tracks a route uses can collide with a car; `--all` also lists tracks with no route
 // and off-street formations, where the proximity is layout rather than a car-tram body overlap.
-// node tools/audit-tram-opposing-lanes.mjs [--min-length 5] [--clearance 2.3] [--all]
+// node tools/audit-tram-opposing-lanes.mjs [--min-length 5] [--clearance 2.3] [--all|--compare]
 import { buildWorld } from './bench-world.mjs';
 
 const args = process.argv.slice(2);
@@ -64,11 +64,21 @@ for (const te of trams.graph.edges) {
     finish();
   }
 }
-rows.sort((a, b) => a.road - b.road || a.lane - b.lane || a.track - b.track);
-skipped.sort((a, b) => a.road - b.road || a.lane - b.lane || a.track - b.track);
-const listed = all ? [...rows, ...skipped] : rows;
-listed.sort((a, b) => a.road - b.road || a.lane - b.lane || a.track - b.track);
-for (const row of listed) console.log(JSON.stringify(row));
+const byRoad = (a, b) => a.road - b.road || a.lane - b.lane || a.track - b.track;
+rows.sort(byRoad);
+skipped.sort(byRoad);
 const total = (list) => ({ segments: list.length, lanes: new Set(list.map((r) => `${r.road}:${r.lane}`)).size,
   length: +list.reduce((sum, r) => sum + r.length, 0).toFixed(2) });
-console.error(JSON.stringify({ ...total(all ? listed : rows), skipped: total(skipped), clearance, minimum, all }));
+
+function buildReport(all) {
+  const listed = all ? [...rows, ...skipped].sort(byRoad) : rows;
+  return { rows: listed, summary: { ...total(listed), skipped: total(skipped), clearance, minimum, all } };
+}
+
+if (args.includes('--compare')) {
+  console.log(JSON.stringify({ used: buildReport(false), all: buildReport(true) }));
+} else {
+  const report = buildReport(all);
+  for (const row of report.rows) console.log(JSON.stringify(row));
+  console.error(JSON.stringify(report.summary));
+}

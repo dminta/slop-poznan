@@ -10,9 +10,11 @@ let network;
 const getNetwork = () => network || (network = buildWorld({ noPeds: true }).network);
 
 test('opposing-lane audit lists used street runs and counts off-street and unused track separately', () => {
-  const result = spawnSync(process.execPath, [audit], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [audit, '--compare'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  const rows = result.stdout.trim().split('\n').map(JSON.parse);
+  const { used, all } = JSON.parse(result.stdout);
+  const { rows, summary: total } = used;
+  assert.equal(total.all, false);
   assert.ok(rows.length > 0, 'the known remaining close runs stay visible');
   assert.ok(rows.every((row) => row.length >= 5 && row.minimum < 2.3));
   assert.ok(rows.every((row) => row.street && row.routes > 0),
@@ -28,7 +30,6 @@ test('opposing-lane audit lists used street runs and counts off-street and unuse
     'off-street tracks are not body-overlap rows');
   assert.ok(!rows.some((row) => Math.hypot(row.roadStart[0] + 1216.6, row.roadStart[1] + 591.4) < 1),
     'the crossing-track pass moves the Pułaskiego stub clear');
-  const total = JSON.parse(result.stderr.trim());
   assert.equal(total.segments, rows.length);
   assert.equal(total.lanes, new Set(rows.map((row) => `${row.road}:${row.lane}`)).size);
   assert.ok(total.segments <= 40 && total.lanes <= 38 && total.length <= 293,
@@ -42,10 +43,9 @@ test('opposing-lane audit lists used street runs and counts off-street and unuse
   assert.deepEqual([total.skipped.segments, total.skipped.lanes, total.skipped.length], [15, 13, 205],
     'unused and off-street tracks are counted separately, not hidden');
 
-  const all = spawnSync(process.execPath, [audit, '--all'], { encoding: 'utf8' });
-  assert.equal(all.status, 0, all.stderr);
-  const allRows = all.stdout.trim().split('\n').map(JSON.parse);
-  const allTotal = JSON.parse(all.stderr.trim());
+  const { rows: allRows, summary: allTotal } = all;
+  assert.equal(allTotal.all, true);
+  assert.deepEqual(allTotal.skipped, total.skipped);
   assert.equal(allRows.length, total.segments + total.skipped.segments);
   assert.ok(allRows.some((row) => [3410, 3411, 3412, 6802, 8842].includes(row.road)), '--all restores off-street rows');
   assert.deepEqual([allTotal.segments, allTotal.lanes, allTotal.length], [55, 51, 498]);
