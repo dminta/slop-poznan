@@ -5,8 +5,10 @@
 // a long time. Usage and the output are in docs/testing.md.
 //   node tools/bench-traffic.mjs [--minutes 5] [--fps 15] [--seed 4242] [--only jezyce,lazarz] [--top 8] [--dump]
 //                                [--watch x,z] [--trace x,z] [--trace-min s] [--json out.json] [--ped-rooms]
+//                                [--snapshot s] [--overlaps]
 import { writeFileSync } from 'node:fs';
 import { buildWorld } from './bench-world.mjs';
+import { exceedsTolerance, penetration } from './rect-penetration.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -23,6 +25,11 @@ const NO_TRAMS = args.includes('--no-trams');
 const NO_SIGNALS = args.includes('--no-signals');
 const PED_ROOMS = args.includes('--ped-rooms'); // audit which walk() room term holds a standing pedestrian
 const JSON_OUT = opt('json', null);
+// Report the same per-district row over only the first s seconds, so a longer run can serve a shorter one's bounds.
+const SNAPSHOT = args.includes('--snapshot') ? Number(opt('snapshot', 0)) : 0;
+// Count car/bus body contacts with tram sections every frame after the warmup, as audit-tram-overlaps.mjs does.
+const OVERLAPS = args.includes('--overlaps');
+if (SNAPSHOT && !(SNAPSHOT > 0 && SNAPSHOT < MINUTES * 60)) throw new Error('--snapshot must lie inside the run');
 const WATCH = opt('watch', null); // x,z: print the junction nearest there every 30 s
 const TRACE = opt('trace', null); // x,z: print that junction once a second, with every lane queue
 const TRACE_MIN = Number(opt('trace-min', 0)); // only print a trace line when a car there has waited this long
@@ -176,7 +183,8 @@ function runDistrict(d) {
     waits: [], held60: new Set(), held120: new Set(), reasons: {}, rootReasons: {},
     junctions: new Map(), deadlocks: new Map(), boxStuck: new Map(), tramHeld: new Map(),
     switchHeld: new Set(), maxSwitchWait: 0, switchSeconds: 0, worstSnapshot: null,
-    pedRooms: { samples: 0, stuck: 0, maxStuck: 0, cause: '', where: null, causes: {} }
+    pedRooms: { samples: 0, stuck: 0, maxStuck: 0, cause: '', where: null, causes: {} },
+    contacts: new Map(), contactFrames: 0
   };
   const J = (n) => {
     let j = r.junctions.get(n);
@@ -197,10 +205,46 @@ function runDistrict(d) {
     traceHere = Math.hypot(traceNode.x - d.x, traceNode.z - d.z) < RADIUS;
   }
   let time = 0;
+  let snapshotRow = null;
   for (let frame = 0; time < seconds; frame++) {
+    // The previous frame was the last one a run of `SNAPSHOT` seconds executes (its loop stops once `time >=
+    // seconds`), so these accumulators are exactly that shorter run's.
+    if (SNAPSHOT && !snapshotRow && time >= SNAPSHOT) snapshotRow = rowOf(r, SNAPSHOT, d.name);
     time += dt;
     if (!NO_TRAMS) trams.update(dt, time, focus, null, player, 'person');
     traffic.update(dt, time, focus, player, 'person', null);
+    // Car/bus body against every active tram section, after the same 20 s warmup as the overlap audit. `frame + 1`
+    // is the value traffic.update stamps into `tramConflicts[].held`, matching that audit's post-increment count.
+    if (OVERLAPS && time >= WARMUP) {
+      const auditFrame = frame + 1;
+      for (let i = 0; i < vehicles.length; i++) {
+        const v = vehicles[i];
+        if (!v.edge) continue;
+        const car = { x: v.x, z: v.z, h: v.yaw + v.yawOffset, hl: v.half, hw: v.halfWidth };
+        for (const t of trams.trams) {
+          if (!t.active || Math.abs(v.x - t.x) > t.length + 10 || Math.abs(v.z - t.z) > t.length + 10) continue;
+          let deepest = -Infinity;
+          for (const s of t.sections) {
+            const depth = penetration(car, { x: s.x, z: s.z, h: s.heading, hl: s.halfLength, hw: s.halfWidth });
+            if (depth > deepest) deepest = depth;
+          }
+          if (deepest < 0) continue;
+          r.contactFrames++;
+          const key = `${i}:${t.id}`;
+          const conflicts = v.conn ? (v.edge.to.tramConflicts || []).filter((c) =>
+            c.e === v.edge && c.i === v.lane && c.f === v.move.to && c.j === v.out) : [];
+          const event = r.contacts.get(key);
+          if (!event) r.contacts.set(key, {
+            pair: key, time: +time.toFixed(1), x: Math.round(v.x), z: Math.round(v.z),
+            carSpeed: +v.speed.toFixed(1), tramSpeed: +t.speed.toFixed(1),
+            carWait: v.waitReason, tramWait: t.waitReason, connector: !!v.conn,
+            conflict: conflicts.length > 0, heldByTram: conflicts.some((c) => c.held === auditFrame && c.by === t),
+            maxPenetration: deepest
+          });
+          else if (deepest > event.maxPenetration) event.maxPenetration = deepest;
+        }
+      }
+    }
     const sampling = time >= WARMUP;
     // t.stuck spans every reason in a continuous stop. Measure switch time separately: a 55 s signal wait
     // followed by 6 s for a moving tram must not be reported as a 61 s switch blockage.
@@ -349,6 +393,7 @@ function runDistrict(d) {
       if (worst && (!r.worstSnapshot || worst.wait > r.worstSnapshot.wait)) r.worstSnapshot = { wait: worst.wait, text: snapshot(worst, vehicles, time, NO_TRAMS ? [] : trams.trams) };
     }
   }
+  r.snapshotRow = snapshotRow;
   return r;
 }
 
@@ -399,14 +444,11 @@ function traceJunction(n, time, tramList, minWait) {
 const fmtShares = (obj, total) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 6)
   .map(([k, c]) => `${k} ${round((100 * c) / total, 0)}%`).join(', ');
 
-const report = [];
-const all = { samples: 0, speed: 0, moving: 0, movingSpeed: 0, stopped: 0, queue: 0, waits: [], held120: 0, deadlocks: 0 };
-for (const d of districts) {
-  const t0 = Date.now();
-  const r = runDistrict(d);
+// The per-district output row, over `seconds` of simulated time (the full run or a --snapshot window).
+function rowOf(r, seconds, name) {
   const waits = r.waits.slice().sort((a, b) => a - b);
   const row = {
-    district: d.name, cars: round(r.samples / (MINUTES * 60 - WARMUP), 0),
+    district: name, cars: round(r.samples / (seconds - WARMUP), 0),
     meanKmh: round(kmh(r.speed / r.samples)), movingKmh: round(kmh(r.movingSpeed / Math.max(1, r.moving))),
     stoppedPct: round((100 * r.stopped) / r.samples), longestQueue: r.queue,
     waitP50: round(pct(waits, 0.5), 0), waitP90: round(pct(waits, 0.9), 0), waitMax: round(waits[waits.length - 1] || 0, 0),
@@ -419,9 +461,32 @@ for (const d of districts) {
     row.pedRoomSamples = r.pedRooms.samples;
     row.pedRoomStuck = r.pedRooms.stuck;
     row.pedRoomLongest = round(r.pedRooms.maxStuck);
-    row.pedRoomCauses = r.pedRooms.causes;
+    row.pedRoomCauses = { ...r.pedRooms.causes };
   }
+  return row;
+}
+
+const report = [];
+const snapshots = [];
+const overlapsReport = [];
+const all = { samples: 0, speed: 0, moving: 0, movingSpeed: 0, stopped: 0, queue: 0, waits: [], held120: 0, deadlocks: 0 };
+for (const d of districts) {
+  const t0 = Date.now();
+  const r = runDistrict(d);
+  const row = rowOf(r, MINUTES * 60, d.name);
   report.push(row);
+  if (SNAPSHOT) snapshots.push(r.snapshotRow);
+  if (OVERLAPS) {
+    const events = [...r.contacts.values()];
+    overlapsReport.push({
+      district: d.key, seed: SEED, minutes: MINUTES, fps: FPS, tolerance: 0,
+      overlapPairs: r.contacts.size,
+      overlapPairsTolerant: events.filter((e) => exceedsTolerance(e.maxPenetration, 0)).length,
+      overlapFrames: r.contactFrames,
+      events: events.map((e) => ({ ...e, tolerant: exceedsTolerance(e.maxPenetration, 0),
+        maxPenetration: +e.maxPenetration.toFixed(4) }))
+    });
+  }
   console.log(`\n== ${d.name} ${where(d)}  (${round((Date.now() - t0) / 1000, 0)} s)`);
   console.log(`  cars ${row.cars}  mean ${row.meanKmh} km/h (moving ${row.movingKmh})  stopped ${row.stoppedPct}%  longest queue ${row.longestQueue}` +
     `${r.queueAt ? ` at ${where(r.queueAt)}` : ''}`);
@@ -477,4 +542,9 @@ for (const row of report) {
     `${row.waitP50} / ${row.waitP90} / ${row.waitMax} | ${row.held120} | ${row.deadlocks} |`);
 }
 console.log(`| **all** | | ${total.meanKmh} | ${total.movingKmh} | ${total.stoppedPct}% | ${total.longestQueue} | – / ${total.waitP90} / ${total.waitMax} | ${total.held120} | ${total.deadlocks} |`);
-if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ minutes: MINUTES, fps: FPS, seed: SEED, districts: report, total }, null, 2));
+if (JSON_OUT) {
+  const out = { minutes: MINUTES, fps: FPS, seed: SEED, districts: report, total };
+  if (SNAPSHOT) out.snapshot = snapshots;
+  if (OVERLAPS) out.overlaps = overlapsReport;
+  writeFileSync(JSON_OUT, JSON.stringify(out, null, 2));
+}

@@ -314,7 +314,9 @@ the vehicles within 300 m once a second after 20 s. About 12–17 s per district
 `jezyce lazarz centrum kaponiera stare rataje wilda`), `--top N` junctions, `--dump` (the longest wait as text: every
 vehicle, tram and walker at its junction), `--watch x,z` (that junction every 30 s), `--trace x,z` (that junction every
 second: signal phases, box, every lane queue on its arms and nearby trams; `--trace-min s` suppresses lines until a car
-there has waited that long), `--json file`, `--ped-rooms` (the room audit below), and the experiments
+there has waited that long), `--json file`, `--ped-rooms` (the room audit below), `--snapshot s` (write the normal
+per-district row for only the first `s` seconds to the JSON, for a run longer than the window being bounded), `--overlaps`
+(count car–tram body contacts like `audit-tram-overlaps.mjs` and add an `overlaps` array to the JSON), and the experiments
 `--no-peds`, `--no-trams`, `--no-signals` (they patch `traffic.js` by exact text and throw if it changed).
 
 `--ped-rooms` samples pedestrians once a second and reports `ped-s` with `stuck > 0`, grouped by the `roomCause` that
@@ -365,9 +367,10 @@ every frame while speed is below 0.5 m/s, excluding boarding dwells. A long red 
 therefore distinguishable from a tram blocking a switch for over a minute. `tests/traffic-flow.test.mjs` runs the
 benchmark for 5 simulated minutes at Jeżyce and Centrum as a regression test. It uses seed 1: seed 4242's five-minute
 Jeżyce run reaches the separate pedestrian-in-the-box gridlock at `(-2069, -470)` (pedestrian-overlap backlog), which is
-not a car–tram flow regression. A 3-minute seed 4242 Jeżyce run is kept as a bound (`deadlocks <= 1`, longest hold
-under 130 s) so the known cycle cannot hide a new one. The same file runs `tools/audit-tram-overlaps.mjs` on Jeżyce seed
-4242 and requires at most 11 car–tram first contacts (the west expansion's seeded order); the current tree settles at 5,
+not a car–tram flow regression. The first 180 s of a seed 4242 Jeżyce run are kept as a bound (`deadlocks <= 1`,
+longest hold under 130 s) so the known cycle cannot hide a new one; the test evaluates them on the `--snapshot 180`
+row of one five-minute run, whose first 180 s are the old 3-minute run bit for bit. That same run passes `--overlaps`
+and requires at most 11 car–tram first contacts (the west expansion's seeded order); the current tree settles at 5,
 all stopped shared-lane touches. The pre-proxy baseline was eight, all with `tramWait = car`, six in the
 `-2167, -498` cluster.
 
@@ -426,7 +429,8 @@ compares each car and bus's oriented body rectangle against each active tram sec
 an overlap and leaves the default counts unchanged. Pooled IDs may be reused after respawning, so a pair is counted
 once even if those objects meet again. It uses the benchmark's headless scene and omissions described above; it neither
 proves collision-free behavior between frames nor checks the rendered scene. Each seed takes a few minutes for all
-seven districts; `tests/traffic-flow.test.mjs` runs only the five-minute Jeżyce pass at seed 4242 as a bound. Results
+seven districts; `tests/traffic-flow.test.mjs` gets the same contacts from `bench-traffic.mjs --overlaps` on the
+five-minute Jeżyce seed 4242 run it already makes as a bound. Results
 over eight seeds are in [observations/tram-overlaps-2026-11-04.md](observations/tram-overlaps-2026-11-04.md).
 
 ## Pedestrians on carriageways
