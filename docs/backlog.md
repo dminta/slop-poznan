@@ -1,8 +1,37 @@
 # Poznań backlog
 
-Updated 2026-12-02. Only remaining work, open decisions and outstanding browser checks are listed below.
+Updated 2026-12-04. Only remaining work, open decisions and outstanding browser checks are listed below.
 Implementation details and completed measurements live in the [topic docs](../AGENTS.md#docs) and
 [observation records](observations/). Original phase references refer to the [archived port plan](archive/poznan-plan.md).
+
+A task that closes an item removes it from this file in the same commit and moves its history to docs/observations/ (never leave closed items here).
+
+## Decisions waiting for the user
+
+- Road levels and richer road-priority classification; revisit only with a runtime consumer.
+- **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building
+  height source for Poznań — 946 public `.b3dm` tiles with `measuredHeight` and ground/highest/lowest roof elevations,
+  free with attribution; join by EGiB `E_IDG5` (the batch-table `GOOGLE_URL` sits ~160–170 m south and explains the old
+  "position links did not match" failure), re-ground on the local DTM because `measuredHeight` uses minimum terrain,
+  and remember the roof geometry is 2020–2021 (the 2026-04-27 layer update is an attribute refresh). There is no
+  national LoD2 for Poznań (TERYT 3064, archive 404) and the latest dated elevation sheet remains the 2024-09-17
+  LiDAR/NMPT already used, so the rectorate's 16.31 m needs a future post-completion flight or an as-built survey;
+  a city-wide LoD2 crawl stays an optional research tool, not a runtime source.
+  [Record](observations/height-sources-2026-11-19.md).
+- **City-specific buildings and empty land (surveyed 2026-11-25).** Queue, one task at a time, each visual → user
+  approval before merge:
+  1. **Centre landmarks, one per task:** the queue is empty. Heights from the lidar, as for the existing landmarks;
+     recipe in [world](world.md) (landmark pattern).
+     Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
+     demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
+     ([record](observations/palmiarnia-2026-11-27.md)).
+  2. **Blank land without a usable landuse class:** the 2,660 ha of blank land (442 ha of it outside every lot) with no
+     landuse tag (`landfill` 0.1 ha and `vineyard` 0.0 ha omitted; `flowerbed` yields 0 patches >= 400 m² past the
+     kerb inset). `brownfield`, `quarry`, `plant_nursery`, `village_green`, `orchard` and `farmyard` are furnished
+     ([initial record](observations/landuse-2026-11-30.md), [remaining classes](observations/landuse-remaining-2026-12-01.md)).
+- Real-device `?stats=1` reports (phone, integrated-GPU laptop, iPad Safari): see "Performance on older devices", step 1.
+- Whether to move the 199 side-head stop lines on 10-12 m links instead of keeping L17.5: see "Stop lines versus Table 7.2", item (2).
+- Whether to pursue further tram braking tuning: see "Tram braking follow-up".
 
 ## Known gaps and follow-up investigations
 
@@ -50,20 +79,11 @@ Implementation details and completed measurements live in the [topic docs](../AG
   [Centrum ablations](observations/ped-centrum-pairs-2026-11-14.md),
   [2026-11-15 measurements and new mechanisms](observations/ped-twin-lane-standoff-2026-11-15.md),
   [earlier mechanisms](observations/ped-overlap-remnants-2026-11-08.md).
-- **Rataje seed-4 car–tram deadlock (rechecked 2026-11-15):** no longer reproduced at `6bc437f`: both the full
-  and isolated five-minute seed-4 runs give 0 Rataje deadlocks, 16.3 km/h and a 46 s longest hold. Restoring only
-  the two pedestrian curb expressions from before `9798737` recreates the exact historical T300 / 58 s cycle:
-  line 13's committed-car road gate → car 49 inside `(1026, 1671)` → that tram's opposing-lane pad.
-  The queued tram release correctly refuses because the oncoming-inclusive body sweep returns 2.5 m, while the
-  car-side pad release only runs before entry. Extending it to connector following with both 20 s waits,
-  verified rear storage and a connector-only latch clears the historical cycle but adds car 49 / tram 13 contact
-  (0 → 1 pair, 17 frames): the car drives into the stopped nose. **Rejected; no game code changed.** Do not
-  retry that bypass merely with different waits/latching: this opposing run needs actual path clearance, not
-  just space to store the rear. The fresh nine-seed × seven-district baseline has 0 deadlocks, 18 holds >120 s
-  (all Kaponiera) and 48 car–tram pairs; it includes seed 4 and the later curb fix. Measurements and source
-  controls are in the
-  [Rataje investigation](observations/rataje-seed4-deadlock-2026-11-15.md). The original
-  [capacity finding](observations/kaponiera-signal-capacity-2026-11-15.md) predates the curb fix.
+- **Rataje seed-4 car–tram deadlock (rechecked 2026-11-15):** no longer reproduces at HEAD (0 Rataje deadlocks
+  over five minutes, 17.5 km/h, longest wait 40 s; also 0 in the 2026-11-15 nine-seed baseline), see the
+  [Rataje investigation](observations/rataje-seed4-deadlock-2026-11-15.md). **Rejected; no game code changed.**
+  Do not retry the connector-following pad-release bypass merely with different waits/latching: this opposing run
+  needs actual path clearance, not just space to store the rear.
 - **Kaponiera long holds and the last deadlock:** **seed-noise caveat (2026-11-15):** after the curb fix (`9798737`) the eight historical seeds read 15 holds, but 12 fresh seeds read 12 vs 19 pre-fix and all 20 seeds 27 vs 23, with no deadlock increase; the rise is resampling noise, not a rule fault ([record](observations/curb-fix-traffic-2026-11-15.md)). Compare pedestrian-affecting changes on the 20-seed set. **Round 3 baseline (pre-fix random stream):** +12 s at the two local
   signal sites is retained (`SIGNAL_OFFSET_OVERRIDES`), with **4 holds > 120 s**, 0 new deadlocks and **28 car–tram
   pairs** over historical seeds `1 2 3 5 7 11 99 4242` × 7 districts. Holds fall 11 → 4; the worst district mean
@@ -77,7 +97,8 @@ Implementation details and completed measurements live in the [topic docs](../AG
   are signal capacity, not rule faults: seed 1's queue at `(-1136, 127)` (18 s of 65 s green, tram queue) and
   seed 5's 3→2 merge at `(-1497, 198)` into a 16 s / 60 s green. A further gain needs a signal-plan change passing the capacity
   investigation's gates. History:
-  at `8c41595` (8 seeds × 7 districts, 5 min) every hold > 120 s and
+  at `8c41595` (8 seeds × 7 districts, 5 min; historical seeds only: on HEAD, seed 61 has a Jeżyce deadlock at
+  link 4685 (-2069, -470), under diagnosis in bl-gaps-1) every hold > 120 s and
   every deadlock is in Kaponiera: 12.6 km/h, 51.3 % stopped, worst wait 145 s, held > 60 s 133, > 120 s **13**,
   **1** deadlock, 2 box-stuck seeds (from 12.3 km/h, 52.2 %, 155 s, 167 / 21 / 5 / 3 at `3279f75`). `6d70c71` broke
   the tram → car → (car →) own proxy → tram cycles (seeds 1, 7, 99 and one of seed 5's): the tram's road-car gate now
@@ -247,8 +268,11 @@ share are not thinned; [central-density record](observations/central-density-202
      route/collider/guide indexes and shader NodeData (~38 MB) dominate. Use real-device measurements to justify
      further exact packing or geometry deduplication; shader-cache release needs a renderer-supported lifecycle.
      Post-upload attribute release remains unsafe in the pinned three.js; keep GEO/BLOCKS late-reader inputs.
-  4. **Remaining boot work** after thirteen passes: boot part 13 ([record](observations/perf-boot-13-2026-11-19.md))
-     replaces `laneDistance`'s `segmentGrid` (`tram-infra.js`) with a compact CSR typed-array `flatSegmentGrid`,
+  4. **Remaining boot work** after thirteen passes: Current figure (2026-12-04, `b5e2e70`): the headless world
+     build takes 6,608 ms median / 6,518 ms minimum over five runs
+     ([boot profile 14](observations/perf-boot-14-profile-2026-12-04.md)); the 9.68 s below is the part-13 figure from
+     2026-11-19. boot part 13 ([record](observations/perf-boot-13-2026-11-19.md)) replaces `laneDistance`'s
+     `segmentGrid` (`tram-infra.js`) with a compact CSR typed-array `flatSegmentGrid`,
      skips unused curvature/tangent work in `makeCurve`/`curvePoint` (`road-network.js`, `tram-infra.js`,
      `street-details.js`, `traffic.js`), switches `roadClearance` to a flat `GUIDE_FLAT` grid, bakes `±1e-9` slack into
      `sx0`/`sx1` and uses typed-array `fill` (`city-config.js`), adds a detail-box `railFastGrid`, single-pass
@@ -317,27 +341,6 @@ share are not thinned; [central-density record](observations/central-density-202
      per update, 0.50 → 0.05 ms,
      [record](observations/perf-tree-sweep-2026-11-16.md)).
   [Ranked opportunities](observations/perf-older-devices-2026-11-11.md).
-- **City-specific buildings and empty land (surveyed 2026-11-25).** Queue, one task at a time, each visual → user
-  approval before merge:
-  1. **Centre landmarks, one per task:** the queue is empty. Heights from the lidar, as for the existing landmarks;
-     recipe in [world](world.md) (landmark pattern).
-     Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
-     demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
-     ([record](observations/palmiarnia-2026-11-27.md)).
-  2. **Blank land without a usable landuse class:** the 2,660 ha of blank land (442 ha of it outside every lot) with no
-     landuse tag (`landfill` 0.1 ha and `vineyard` 0.0 ha omitted; `flowerbed` yields 0 patches >= 400 m² past the
-     kerb inset). `brownfield`, `quarry`, `plant_nursery`, `village_green`, `orchard` and `farmyard` are furnished
-     ([initial record](observations/landuse-2026-11-30.md), [remaining classes](observations/landuse-remaining-2026-12-01.md)).
-- Road levels and richer road-priority classification; revisit only with a runtime consumer.
-- **Height sources (researched 2026-11-19):** GEOPOZ's LoD2 3D Tiles are the only new machine-readable per-building
-  height source for Poznań — 946 public `.b3dm` tiles with `measuredHeight` and ground/highest/lowest roof elevations,
-  free with attribution; join by EGiB `E_IDG5` (the batch-table `GOOGLE_URL` sits ~160–170 m south and explains the old
-  "position links did not match" failure), re-ground on the local DTM because `measuredHeight` uses minimum terrain,
-  and remember the roof geometry is 2020–2021 (the 2026-04-27 layer update is an attribute refresh). There is no
-  national LoD2 for Poznań (TERYT 3064, archive 404) and the latest dated elevation sheet remains the 2024-09-17
-  LiDAR/NMPT already used, so the rectorate's 16.31 m needs a future post-completion flight or an as-built survey;
-  a city-wide LoD2 crawl stays an optional research tool, not a runtime source.
-  [Record](observations/height-sources-2026-11-19.md).
 
 ## Browser checks still outstanding
 
@@ -381,31 +384,13 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 ### Signals, traffic and audio
 
 - Trace the remaining roadway vehicle–walker overlaps.
-  - **Centrum browser verification:** The local 5958 → 473 fix holds the zebra until the articulated trailer clears
-    its full band. Both seed 151 roadway encounters disappear, and the 20-seed acceptance run passes. Verified in the
-    rendered scene on 2026-12-03 on WebGPU high and WebGL2 low at midday: the walker stays at the curb until the
-    trailer's rear corner has passed the band (trailer rear 0.36 m past the band edge at the last held frame),
-    then crosses.
-    [Furnished replay and acceptance](observations/centrum-furnished-crosswalk-2026-12-03.md#trailer-based-reservation).
-    [Browser check](observations/browser-checks-walker-reservations-2026-12-03.md).
-  - **Jeżyce:** The 5001 → 4697 → 4703 right turn now keeps its incoming-side reservation until the turning body has
-    left the walking line: `configureJezyceTurnCrossing` sweeps that one lane-0 connector with the widest car's body
-    and raises its `crosswalkEnd` from the nominal 6.05 m to 14.95 m. The seed 113/149/157 roadway overlaps at
-    (−2028.8, −531.3) are gone. The general per-turn sweep was rejected (718 connectors lengthened, no acceptance
-    gain; it also re-timed traffic into a turning-body-over-curb encounter at (−2039.9, −596.5) in two seeds, which
-    is a waiting-pedestrian position behind the paint, not a reservation release). Verified in the rendered scene on
-    2026-12-03 on both backends: the far-curb walker is held until release at cs 18.29 m, with the body 1.0 m clear of
-    the walking line and 0.36 m minimum centre-to-body clearance; the audit point at (−2028.8, −531.3) still lies
-    0.42 m inside the body at closest approach, while the held walker stays 0.36 m clear; the (−2039.9, −596.5)
-    waiting-pedestrian reading was confirmed with a pinned probe pedestrian (body 0.85 m over the hold line while the
-    side-2 reservation held).
-    [Record](observations/jezyce-turn-reservation-2026-12-03.md).
-    [Browser check](observations/browser-checks-walker-reservations-2026-12-03.md).
+  - Centrum (e7b0a55) and Jeżyce (02ce0f6) are fixed and browser-verified (5575c49); their history is in [the cleanup
+    record](observations/backlog-history-2026-12-04.md#walker-overlaps-centrum-and-jezyce-fixed). Rejected: the
+    general per-turn connector sweep (718 connectors lengthened, no acceptance gain).
   - **2026-12-03 roadway census:** 4 roadway-only and no mixed encounters remain among 120 road-vehicle overlaps.
-    Poznań Główny seed 73 (18 m bus 207, −1.27 m) is a bus stored across the node 161 zebra: its rear overlaps walkers
-    from 158.73 s at 0 m/s, and the counted overlap begins only when the stored bus pulls away at 160.60 s; the
-    160.67 s tail release is not causal. Its only vehicle-side prevention is the rejected 4660 instantaneous
-    admission guard, so no fix is retained. Wilda seed 79 (bus 201, node 3457, −0.21 m) is a short-link tail release:
+    Poznań Główny seed 73 (18 m bus 207, −1.27 m) is a stored bus across the node 161 zebra; no fix, documented limit
+    (the only vehicle-side prevention is the rejected 4660 instantaneous admission guard). Wilda seed 79 (bus 201,
+    node 3457, −0.21 m) is a short-link tail release:
     the commit to 3171 drops the 3457/1 record with the rear still over the paint, and the candidate is a build-time
     `crosswalkTails` entry only (`buildOccupancy` already tests it in the connector branch). Stare Miasto seed 131
     (car 21, node 1270, −0.16 m) is a straight connector sweeping a third-arm zebra; the candidate is a scoped
@@ -419,16 +404,14 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   ([reconciliation, 2026-12-02](observations/demand-crossings-audit-2026-12-02.md)).
 - **Stop lines versus Table 7.2 (variant L17.5 is in the code; open items below).** Overhead heads now hang 10.7–15 m past the
   line; side-head stop lines move upstream on links of 17.5 m or more (**variant L17.5**, `SIDE_HEAD_MIN_LINK`; 216 of 954 approaches in the
-  audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Open items:
-  (1) every approach has a head (the earlier class-C pair was an audit artifact, fixed); (2) **329 side-head approaches keep a stop line
+  audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Items (1) and (4) are done (2a01b28); see
+  [history](observations/backlog-history-2026-12-04.md#stop-lines-vs-table-72-items-1-and-4). Open items:
+  (2) **329 side-head approaches keep a stop line
   closer than 2.0 m to their head** (2.2 m pole rule): 93 miss by under 2 m, 75 by 2–5 m, 87 by 5–10 m, 74 by more; 199 of them are
   10–12 m links (`streetDetails.stopLines.tooShort`): the user decides whether to move those heads instead; (3) traffic, 20 + 20 seeds
   against feff6af, all within noise: holds > 120 s 32 → 37, deadlocks 2 → 3; the base already deadlocks at Rataje@1026,1671 (seed 211)
   and Jeżyce@−2069,−470 (seed 197, kept). **Open deadlock sites under L17.5:** Wilda@−108,1867;−123,1864;−123,1931;−138,1927 (seed 103)
-  and Kaponiera@−1136,127 (seed 263), both new; (4) **checked 2026-12-01** on both WebGPU high and WebGL2 low (0 console
-  errors/warnings): fixed 30 pole-blocked ground approaches (6 shifted L17.5) with overhead repeaters, cleared procedural street
-  trees from L17.5 lead-car sightlines, and widened all close `< 10 m` overhead spans to `>= 10.23 m`
-  ([record](observations/browser-checks-side-heads-2026-12-01.md)).
+  and Kaponiera@−1136,127 (seed 263), both new.
 - Overhead heads (all 115 checked 2026-11-30; foliage and close-span follow-up checked 2026-12-01): 22 span heads hang 1.5–3.5 m
   off their lane centre (design tolerance of the span search); flagged foliage heads sit in front of far-corner/median trees
   and remain readable; close `< 10 m` spans including heads 58 and 94 were widened to `>= 10.23 m`
@@ -456,12 +439,6 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   Correcting the mapped track spacing at the parallel-track pinches also remains an option, though a driving rule that
   holds one tram back from an adjacent track would add holds for no gain.
   [Braking investigation and re-judgement](observations/tram-braking-2026-11-18.md).
-- **Canopy follow-up (low priority):** Railway mast openings in mapped platform roofs are accepted (36 openings,
-  0 clearance audit hits after polygon decks for overbuilt column-safe canopies including #1 and #19 and edge-graze
-  clearance in `js/tram-infra.js`). #18 (its stored rectangle matches the source ring; track 194 runs elevated under a
-  ground-based soffit 2.0–3.1 m above its ballast) was reviewed on 2026-11-19 and **accepted** as a flat-world
-  approximation — a real fix needs elevated platform decks, not a placement tweak.
-  [Follow-up](observations/canopy-clearance-2026-11-17.md#follow-up-2026-12-01-1-overbuild-and-railway-mast-clearance).
 - Listen to sirens, bells, tram motors/squeal, crossing ticks and the noon show; verify local timing and audible range.
 
 For each fix, record measurements and regression checks in the topic docs or observation records, and state which
