@@ -1873,8 +1873,22 @@ function buildRoadNetwork(sidewalks, obstacles) {
   network.configureCrosswalks = (crosswalks) => {
     configureCompoundCrossings(network, crosswalks);
     configureKaponieraTurnCrossing(crosswalks);
+    configureCentrumBusCrossing(crosswalks);
   };
   return network;
+}
+
+// The short link east of this zebra ends before an articulated bus's trailer clears its paint.
+function configureCentrumBusCrossing(crosswalks) {
+  const crossing = crosswalks.find((c) => Math.hypot(c.node.x + 943.8, c.node.z - 302.65) < 0.1 &&
+    Math.hypot((c.ax + c.bx) / 2 + 936.29, (c.az + c.bz) / 2 - 306.92) < 1);
+  if (!crossing) return;
+  const edge = crossing.node.out.find((e) => e.outSide === crossing.side &&
+    Math.hypot(e.to.x + 924.2, e.to.z - 306.5) < 0.1);
+  if (!edge) return;
+  const limit = Math.max(crossing.ax * edge.dx + crossing.az * edge.dz,
+    crossing.bx * edge.dx + crossing.bz * edge.dz) + crossing.h * Math.abs(crossing.ux * edge.dx + crossing.uz * edge.dz);
+  edge.busTailCrossing = { node: crossing.node, side: crossing.side, dx: edge.dx, dz: edge.dz, limit };
 }
 
 // At the west end of Kaponiera a two-lane turn crosses another junction's zebra. Its inner lane runs through the

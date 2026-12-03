@@ -380,10 +380,15 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- Trace the remaining roadway vehicle–walker overlaps, including the repeat location in Jeżyce. Centrum seed 151’s
-  two long-bus encounters are traced to release of the previous zebra reservation on entry to the next connector;
-  a furnished geometry/controlled-state check and a remedy remain open.
-  [Clearance observations](observations/walker-clearance-residual-2026-12-01.md).
+- Trace the remaining roadway vehicle–walker overlaps.
+  - **Centrum browser verification:** The local 5958 → 473 fix holds the zebra until the articulated trailer clears
+    its full band. Both seed 151 roadway encounters disappear, and the 20-seed acceptance run passes. Verify the
+    trailer and walker at the crossing in the rendered scene. [Furnished replay and acceptance](observations/centrum-furnished-crosswalk-2026-12-03.md#trailer-based-reservation).
+  - **Jeżyce:** In three of 20 seeds, the 5001 → 4697 → 4703 turn drops the incoming-side reservation while the
+    turning car can still overlap the pedestrian track. A controlled replay of seed 113 reproduced the release
+    in the furnished benchmark. A remedy, paired traffic acceptance and browser verification remain open.
+    [Decision trace and replay](observations/jezyce-walker-repeat-2026-12-03.md).
+  - [City-wide clearance observations](observations/walker-clearance-residual-2026-12-01.md).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
   through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.

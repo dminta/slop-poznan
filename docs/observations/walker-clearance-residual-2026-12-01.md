@@ -214,4 +214,5 @@ trailer state at each minimum puts the point 1.13 / 1.14 m inside an oriented 6.
 the trailer (`BUS_18_SPEC.rear` bounds). This is still a rectangular approximation, not a rendered collision.
 No browser replay was performed. `BENCH_FURNISHED=1` with the first command produces no roadway overlaps for this
 seed and district; the furnished world changes trajectories and spawns, so that result does not establish that the
-mechanism is absent there. A furnished geometry/controlled-state check and the other roadway locations remain open.
+mechanism is absent there. A subsequent [controlled furnished replay](centrum-furnished-crosswalk-2026-12-03.md)
+reproduced the reservation release with a scripted bus state in the furnished benchmark geometry.

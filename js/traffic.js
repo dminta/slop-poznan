@@ -772,6 +772,18 @@ function createTrafficSystem(
     for (const v of vehicles) {
       const e = v.edge;
       if (!e) continue;
+      const busTail = v._busTailCrossing;
+      if (busTail) {
+        // Only articulated buses that entered the marked Centrum connector carry this state; use the actual trailer
+        // pose so the reservation survives leave and ends after the whole zebra band is behind its rear corners.
+        const t = v.trailer;
+        const sin = t && Math.sin(t.yaw), cos = t && Math.cos(t.yaw);
+        const rear = t && t.x * busTail.dx + t.z * busTail.dz -
+          3.4 * Math.abs(sin * busTail.dx + cos * busTail.dz) -
+          1.275 * Math.abs(cos * busTail.dx - sin * busTail.dz);
+        if (!t || !t.placed || rear <= busTail.limit) touchNode(busTail.node).crossing[busTail.side]++;
+        else v._busTailCrossing = null;
+      }
       // A short outgoing edge can end before a long vehicle's tail clears the previous crossing. Retain the
       // reservation even when the centre has entered the following connector.
       if (e.crosswalkTails) {
@@ -1676,6 +1688,7 @@ function createTrafficSystem(
     }
     v.cs = v.s - e.len;
     v.conn = connector(e, v.lane, v.move.to, v.out);
+    if (v.articulated && e.busTailCrossing) v._busTailCrossing = e.busTailCrossing;
     claim(v); // at once, so vehicles deciding later this frame know
   }
 
@@ -2512,6 +2525,7 @@ function createTrafficSystem(
   }
 
   function place(v, e, lane, s) {
+    v._busTailCrossing = null;
     v.mergeArrival = Infinity;
     v.released = null;
     v.edge = e;

@@ -563,6 +563,54 @@ test('outgoing occupancy hands a compound crossing reservation to a bus tail bey
   assert.equal(node.crossing[2], 0, 'the next connector releases the previous crossing once the tail clears');
 });
 
+test('a marked articulated bus holds the previous zebra until its trailer clears after leave', () => {
+  const node = { crossing: [0], box: [], boxVehicles: [], touched: false };
+  const crossing = { node, side: 0, dx: 1, dz: 0, limit: 0 };
+  const edge = { from: {}, to: {}, len: 9.54, occ: [[]], outSide: 0, setbackFrom: 0 };
+  const bus = { edge, lane: 0, s: 0, half: 9, conn: { len: 1.37 }, cs: 0,
+    _busTailCrossing: crossing, trailer: { x: 3, z: 0, yaw: Math.PI / 2, placed: true } };
+  const context = {
+    filled: [], poolUsed: 0, touchedNodes: [], touchedEdges: [], vehicles: [bus], tramFrame: 0,
+    PED_COURTESY: 5, occupy: () => {}, straddle: () => 0, occupyTrams: () => {}, claim: () => {},
+    touchNode: (n) => {
+      if (!n.touched) { n.touched = true; context.touchedNodes.push(n); }
+      return n;
+    }
+  };
+  const buildOccupancy = trafficFunction('buildOccupancy', context);
+  buildOccupancy();
+  assert.equal(node.crossing[0], 1, 'the trailer still overlaps the zebra');
+  bus.edge = { from: { crossing: [0] }, to: {}, occ: [[]], outSide: 0, setbackFrom: 0 };
+  bus.conn = null;
+  bus.s = 10;
+  buildOccupancy();
+  assert.equal(node.crossing[0], 1, 'the claim survives the next edge handoff');
+  bus.trailer.x = 3.41;
+  buildOccupancy();
+  assert.equal(node.crossing[0], 0, 'the claim ends when the trailer clears the paint');
+  assert.equal(bus._busTailCrossing, null);
+});
+
+test('only an articulated bus entering the marked connector acquires the tail claim, and recycling clears it', () => {
+  const marker = {};
+  const edge = { len: 10, busTailCrossing: marker, occ: [[]] };
+  const exit = { lanes: [0] };
+  const context = { mayEnter: () => true, connector: () => ({ len: 2 }), claim: () => {},
+    desiredOn: () => 10, locate: (v) => { v.x = v.z = 0; v.tx = 0; v.tz = 1; },
+    chooseMove: () => null, occupy: () => {} };
+  const enter = trafficFunction('enter', context), place = trafficFunction('place', context);
+  for (const articulated of [false, true]) {
+    const v = { edge, move: { to: exit }, lane: 0, out: 0, s: 2, articulated };
+    enter(v);
+    assert.equal(v._busTailCrossing, articulated ? marker : undefined);
+    place(v, edge, 0, 5);
+    assert.equal(v._busTailCrossing, null);
+  }
+  const v = { edge: { len: 10 }, move: { to: exit }, lane: 0, out: 0, s: 2, articulated: true };
+  enter(v);
+  assert.equal(v._busTailCrossing, undefined, 'an unmarked approach does not acquire a claim');
+});
+
 test('entry checks pedestrians for the whole incoming compound crossing span', () => {
   const h = intersectionHarness();
   h.state.phase = 'green';
