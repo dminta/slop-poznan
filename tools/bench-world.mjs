@@ -48,6 +48,7 @@ const { GEO } = await import(pathToFileURL(join(ROOT, 'js/geodata.js')).href);
 // the whole landmark/bridge builders into every benchmark process. Built once per process and shared by all districts.
 let buildingColliders = null;
 let cityBlocksResult = null;
+let barePropColliders = null;
 function loadCityBlocks() {
   if (cityBlocksResult) return cityBlocksResult;
   loadBuildingColliders();
@@ -293,7 +294,13 @@ function buildWorld({ noPeds = false, noTrams = false, noSignals = false, tramSe
     imports: { ...three, './geodata.js': { GEO }, './city-config.js': config, './tsl-materials.js': inert() },
     globals: G, filename: 'tram-infra.js'
   });
-  const tramLayout = layoutTramInfrastructure(traffic.network, cityGrid || grid.buildCityGrid(inert()));
+  // The bare grid is used only for tram keepouts. Its prop placement is deterministic and independent of the
+  // district and seed; retain a private copy and give each layout its own objects, as a fresh grid would.
+  if (!cityGrid && !barePropColliders) barePropColliders = grid.buildCityGrid(inert()).propColliders;
+  const tramGrid = cityGrid || { propColliders: barePropColliders.map((c) => ({
+    ...c, ...(c.obb ? { obb: { ...c.obb } } : {})
+  })) };
+  const tramLayout = layoutTramInfrastructure(traffic.network, tramGrid);
   const { stops } = tramLayout;
   // main.js places the runtime signal heads after the traffic system and before the trams, and always shifts the side
   // heads' stop lines upstream there (road-network.js shiftStopLine); the cars and trams built below follow. The bench
