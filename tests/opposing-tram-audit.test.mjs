@@ -1,18 +1,34 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { buildWorld } from '../tools/bench-world.mjs';
 
 const audit = fileURLToPath(new URL('../tools/audit-tram-opposing-lanes.mjs', import.meta.url));
-// Both geometry checks only read the network, so they can share the expensive world build.
+// The audit (~5.5 s) and the world build for tests 2-3 (~4.9 s) share no state and the audit is a separate OS process,
+// so both start at module load and overlap: the file drops from ~10.9 s to ~6.3 s wall.
+const auditRun = new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [audit, '--compare']);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  child.on('error', reject);
+  child.on('close', (status) => {
+    if (status === 0) resolve(stdout);
+    else reject(new Error(`audit exited with status ${status}: ${stderr}`));
+  });
+});
+// Both geometry checks only read the network, so they can share the expensive world build. Starting it here, right after
+// the child, lets the main thread build while the child process works; node:test runs the tests in a file sequentially.
 let network;
 const getNetwork = () => network || (network = buildWorld({ noPeds: true }).network);
+getNetwork();
 
-test('opposing-lane audit lists used street runs and counts off-street and unused track separately', () => {
-  const result = spawnSync(process.execPath, [audit, '--compare'], { encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  const { used, all } = JSON.parse(result.stdout);
+test('opposing-lane audit lists used street runs and counts off-street and unused track separately', async () => {
+  const { used, all } = JSON.parse(await auditRun);
   const { rows, summary: total } = used;
   assert.equal(total.all, false);
   assert.ok(rows.length > 0, 'the known remaining close runs stay visible');
