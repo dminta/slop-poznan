@@ -380,7 +380,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- Trace the remaining roadway vehicle–walker overlaps, including the repeat locations in Jeżyce and Centrum.
+- Trace the remaining roadway vehicle–walker overlaps, including the repeat location in Jeżyce. Centrum seed 151’s
+  two long-bus encounters are traced to release of the previous zebra reservation on entry to the next connector;
+  a furnished geometry/controlled-state check and a remedy remain open.
   [Clearance observations](observations/walker-clearance-residual-2026-12-01.md).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests

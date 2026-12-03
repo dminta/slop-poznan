@@ -164,3 +164,54 @@ Against `5daaf6c`, the 20 paired acceptance seeds recorded 133 → 124 car and b
 within noise, including passes under 0.5 m (441 → 431), car–tram pairs (52 → 56), holds over 120 s
 (34 → 21), deadlocks (1 → 1) and mean speed (+0.01 km/h). No new deadlock pattern appeared. Kaponiera
 mean speed changed by +0.04 km/h and the other six districts' speeds matched in every paired run.
+
+## Centrum seed 151 decision trace (2026-12-03)
+
+At `1ee1aff`, the default benchmark reproduces both candidates independently:
+
+```sh
+BENCH_FURNISHED=0 node tools/audit-walker-clearance.mjs --only centrum --seed 151 --classify-overlaps --json
+BENCH_FURNISHED=0 node tools/audit-walker-clearance.mjs --only centrum --seed 151 --log -935.5,307.7
+```
+
+Both runs use five minutes, 15 fps, the 20 s warmup, focus (−900, 178), seeded random stream and tram → traffic →
+sample update order. The per-frame log places the minima for bus 201 at 42.47 s (−1.29 m, 1.82 m/s, 25 roadway frames)
+and bus 209 at 120.13 s (−1.30 m, 1.81 m/s, 26 roadway frames); the JSON rounds the times to 42.5 and 120.1 s.
+First/last negative frames are 41.73–43.33 s and
+119.40–121.07 s respectively. Both involve pedestrian **slot 174**; a slot can be reused, so this does not establish
+one continuous individual between the encounters.
+
+For the decision replay, copy the tree to a scratch directory, assign `benchId` by index to all `traffic.peds` at
+world creation, and instrument `mayCross`, `mayEnter` and `refuse` in `js/traffic.js`; use the same audit command and
+world, exposing the loader's normally quiet console. Log arguments, return values, `clock`, node crossing counts,
+approach IDs, vehicle edge/connector and `held`. In `buildOccupancy`, log `v.s` or `e.len + v.cs` and
+`v.half - e.setbackFrom` for the two buses on edge 9261. Also log the post-update walker and bus poses in the audit's
+negative-clearance callback. This preserves the update order: vehicle decisions see the preceding pedestrian update.
+The replay was repeated with these logging-only changes and reproduced the stock minima and counts. The scratch copy
+is not part of the production simulation.
+
+The walker is on side 0 of node 5958, on a 9.85 m track crossing a 5.85 m curb-to-curb zebra from
+(−936.60, 304.01) to (−935.98, 309.82). At each minimum the centre is (−935.45, 307.71), moving at 1.69 m/s,
+`waiting = false`, with an empty `roomCause`; its projection is 3.80 m from the first curb. Both buses go straight
+through 5438 → 5958 → 473 → 474. They enter the connector at 5958 at 36.67 / 114.13 s with `mayEnter` true
+and a commitment already set. Node 5958 side 0 is reserved while each passes. At 40.40 / 118.07 s each committed
+bus enters the next connector at node 473, from edge 9261 (5958 → 473, 9.54 m) towards edge 429. Both
+`mayEnter(v, 0)` calls return true. At the unsignalised zebra, `mayCross` checks side 0 and still returns false on
+the entry frame with `crossing[0] = 1`. At 40.47 / 118.13 s it returns true with the count at zero and no
+`approach[0]`. The walker then enters the roadway while the bus's rear still covers it. At the minima the bus is
+in the next connector (`cs = −3.56 / −3.84 m`).
+
+`buildOccupancy` reserves the previous crossing on an ordinary edge while `v.s < v.half - e.setbackFrom`. At
+the next occupancy rebuild after entry, `e.len + v.cs` is still just 0.67 / 0.69 m on the old edge's scale, below
+the 9 m threshold. With `v.conn` set, the ordinary-edge branch is skipped, and edge 9261 has no `crosswalkTails`
+entry to retain the reservation. Thus the traced release explains why `mayCross` allows the walker despite the bus tail;
+it is distinct from Kaponiera's missing cross-node turn-to-zebra ownership, where the original entry checks never
+consulted the walker's node. Both minima report `held = room` with an empty current `waitReason`; the last actual
+`room` refusals were at 24.33 / 99.47 s on 5440 → 5441, so that stored label is not the event's cause.
+
+The audit's rigid 18 × 2.6 m rectangle is not a rendered mesh. As a secondary pose check, the existing simulated
+trailer state at each minimum puts the point 1.13 / 1.14 m inside an oriented 6.8 × 2.55 m rectangle centred on
+the trailer (`BUS_18_SPEC.rear` bounds). This is still a rectangular approximation, not a rendered collision.
+No browser replay was performed. `BENCH_FURNISHED=1` with the first command produces no roadway overlaps for this
+seed and district; the furnished world changes trajectories and spawns, so that result does not establish that the
+mechanism is absent there. A furnished geometry/controlled-state check and the other roadway locations remain open.
