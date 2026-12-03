@@ -581,14 +581,15 @@ direction-membership classification.
 
 ## Signal head audit
 
-`node tools/audit-signal-heads.mjs` prints JSON lines for the 167 historical strict-unmatched runtime edges and
-A/B/C/D totals; `--before` stops after the earlier existing-pole additions. A includes head along/lateral offsets
+`node tools/audit-signal-heads.mjs` prints JSON lines for the 210 historical strict-unmatched runtime edges and
+A/B/C/D totals; `--before` stops after the earlier existing-pole additions. `--compare` returns both reports in one
+JSON object from a single furnished scene build. A includes head along/lateral offsets
 from the stop line; C reports the failure counts over up to 300 sampled sites and the least-blocked sample. The audit
 and runtime use the same search, including actual lanes, turn samples, crossing landings and locally materialised
 sidewalk, corner and refuge segments. The headless fixture uses live park/plaza data but omits building, landmark and
 bridge colliders. The browser includes them, so candidate sites and counts can differ. The audit checks geometry, not
-visual occlusion, and C does not rule out unsampled sites. `tests/signal-audit.test.cjs` checks before and after counts
-(114/0/43/10, hash `1f83459c...`); `signal-placement.test.cjs` rebuilds the network with the new footprints and compares
+visual occlusion, and C does not rule out unsampled sites. `tests/signal-audit.test.cjs` checks the A/B/C/D counts before
+(21/72/115/2) and after (208/0/0/2); `signal-placement.test.cjs` rebuilds the network with the new footprints and compares
 lanes, crossings and pedestrian segments and their route connections near the new poles, as well as phase equality
 over the full plan cycle (pedestrian plans included), facing, setbacks, reused pole curbside bounds
 (`lateral <= half + 2.6 m`), overhead arm reach (`<= 12 m`), 0.5 m arm/head

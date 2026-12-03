@@ -5,16 +5,11 @@ const { join } = require('node:path');
 const test = require('node:test');
 const { createHash } = require('node:crypto');
 
-function audit(...args) {
-  const output = execFileSync(process.execPath, [join(__dirname, '../tools/audit-signal-heads.mjs'), ...args],
-    { encoding: 'utf8', timeout: 180000 });
-  const rows = output.trim().split('\n').map((line) => JSON.parse(line));
-  return { summary: rows.pop(), rows };
-}
-
 test('the furnished audit classifies historical approaches before and after runtime placement', async () => {
   const config = await import('../js/city-config.js');
-  const before = audit('--before'), after = audit();
+  const output = execFileSync(process.execPath, [join(__dirname, '../tools/audit-signal-heads.mjs'), '--compare'],
+    { encoding: 'utf8', timeout: 180000 });
+  const { before, after } = JSON.parse(output);
   assert.equal(before.rows.length, 210);
   assert.equal(after.rows.length, 210);
   assert.deepEqual(before.summary.counts, { A: 21, B: 72, C: 115, D: 2 });
