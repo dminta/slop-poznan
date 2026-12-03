@@ -6,7 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
-const { loadModule } = require('../tests/helpers/module.cjs');
+const { loadModule: loadIsolatedModule } = require('../tests/helpers/module.cjs');
+// Benchmark modules need the injected references, but do not replace bindings on the supplied globals object.
+const loadModule = (source, options) => loadIsolatedModule(source, { ...options, fastGlobals: true });
 const satellites = await import('../js/satellite-sites.js');
 
 // A stand-in for every three.js / TSL object: any property, call or `new` gives another one

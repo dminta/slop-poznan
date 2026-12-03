@@ -2,7 +2,7 @@ const vm = require('node:vm');
 
 // Keep the existing isolated unit harnesses synchronous. Only the app's static import/export declarations
 // are adapted; dependencies are explicit namespace stubs, and the production function bodies run unchanged.
-function loadModule(source, { imports = {}, globals = {}, filename = 'module.js' } = {}) {
+function loadModule(source, { imports = {}, globals = {}, filename = 'module.js', fastGlobals = false } = {}) {
   const exported = [];
   const names = (list) => list.split(',').map((name) => name.trim()).filter(Boolean).map((name) => {
     const match = /^([\w$]+)(?:\s+as\s+([\w$]+))?$/.exec(name);
@@ -29,11 +29,24 @@ function loadModule(source, { imports = {}, globals = {}, filename = 'module.js'
   const properties = exported.map(([local, name]) => `${JSON.stringify(name)}: ${local}`).join(', ');
   // Capture frequent globals once to avoid costly VM global lookups. Injected values are honored at load time;
   // later property mutations remain visible, but replacing one of these globals after loading does not.
-  const wrapped = `((Math, Number, Object, Array, Map, Set) => (function (imports) { 'use strict';
+  const body = `(function (imports) { 'use strict';
 ${code}
 return { ${properties} };
-}))(Math, Number, Object, Array, Map, Set)`;
-  const evaluate = vm.runInNewContext(wrapped, globals, { filename });
+})`;
+  const wrapped = fastGlobals ? body :
+    `((Math, Number, Object, Array, Map, Set) => ${body})(Math, Number, Object, Array, Map, Set)`;
+  // The fast context snapshots globals; callers that depend on replacing properties of the supplied object or
+  // observing global assignments must retain the default contextified sandbox.
+  let evaluate;
+  if (fastGlobals) {
+    const context = vm.createContext(vm.constants.DONT_CONTEXTIFY);
+    for (const [name, value] of Object.entries(globals)) {
+      if (!Object.hasOwn(context, name) || !Object.is(context[name], value)) context[name] = value;
+    }
+    evaluate = vm.runInContext(wrapped, context, { filename });
+  } else {
+    evaluate = vm.runInNewContext(wrapped, globals, { filename });
+  }
   return evaluate(imports);
 }
 
