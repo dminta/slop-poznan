@@ -539,24 +539,42 @@ function blockFrames(c, poly) {
       const gap = pz < s.z0 ? s.z0 - pz : pz > s.z1 ? pz - s.z1 : 0;
       return { s, gap, gap2: gap * gap, zFromA: pz - s.e.az };
     }).sort((a, b) => a.gap - b.gap);
-    const sourceRow = (c.j0 + j) * W + c.i0, ownerRow = j * w;
+    const sourceRow = (c.j0 + j) * W + c.i0, ownerRow = j * w, n = rowOrder ? rowOrder.length : 0;
+    let lastR = -1;
     for (let i = 0; i < w; i++) {
       if (lab[sourceRow + i] !== c.id) continue;
       if (!rowOrder) { owner[ownerRow + i] = 0; continue; }
       const px = R.x0 + (c.i0 + i + 0.5) * RES;
-      let bd = Infinity, bk = 0;
-      for (const { s, gap2, zFromA } of rowOrder) {
-        if (gap2 >= bd) break;
+      let bd = Infinity, bk = 0, br = 0;
+      // Start from the previous cell's winner instead of Infinity: its distance is almost always the
+      // minimum here too, so the tight bound prunes the row-ordered scan after a few candidates
+      // (7.5 s -> 5.6 s of the build for this loop over the 17 big park/rail blocks).
+      if (lastR >= 0) {
+        const { s, zFromA } = rowOrder[lastR];
+        const { e, dx, dz, length2 } = s;
+        let t = ((px - e.ax) * dx + zFromA * dz) / length2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = e.ax + t * dx - px, ez = e.az + t * dz - pz;
+        bd = ex * ex + ez * ez;
+        bk = e.k;
+        br = lastR;
+      }
+      for (let r = 0; r < n; r++) {
+        const { s, gap2, zFromA } = rowOrder[r];
+        // The seed is an exact distance, so a candidate whose lower bound exceeds it cannot win, but
+        // one equal to it must stay in the scan to keep the original lowest-rank tiebreak.
+        if (gap2 > bd) break;
         const dxb = px < s.x0 ? s.x0 - px : px > s.x1 ? px - s.x1 : 0;
-        if (dxb * dxb + gap2 >= bd) continue;
+        if (dxb * dxb + gap2 > bd) continue;
         const { e, dx, dz, length2 } = s;
         let t = ((px - e.ax) * dx + zFromA * dz) / length2;
         t = t < 0 ? 0 : t > 1 ? 1 : t;
         const ex = e.ax + t * dx - px, ez = e.az + t * dz - pz;
         const d = ex * ex + ez * ez;
-        if (d < bd) { bd = d; bk = e.k; }
+        if (d < bd || (d === bd && r < br)) { bd = d; bk = e.k; br = r; }
       }
       owner[ownerRow + i] = bk;
+      lastR = br;
     }
   }
 
