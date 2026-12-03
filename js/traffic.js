@@ -720,6 +720,8 @@ function createTrafficSystem(
     e.to.boxVehicles.push(v);
     // A shared zebra can meet the incoming arm deeper inside the box than its normal crosswalk band.
     if (!v.conn || v.cs < v.half + (v.conn.crosswalkEnd ?? e.setbackTo + CROSSWALK)) e.to.crossing[e.inSide]++;
+    const crossing = v.move.crossing;
+    if (crossing) touchNode(crossing.node).crossing[crossing.side]++;
     if (v.move.turn !== 'L') touchEdge(e).through++;
     if (!v.yielding) cross(v);
     occupy(f.occ[v.out], v, v.conn ? v.cs - v.conn.len : v.s - e.len - connector(e, v.lane, f, v.out).len);
@@ -742,7 +744,11 @@ function createTrafficSystem(
     const n = v.edge.to;
     if (n.signal) return;
     touchNode(n);
-    if (!v.conn) n.crossing[v.edge.inSide]++;
+    if (!v.conn) {
+      n.crossing[v.edge.inSide]++;
+      const crossing = v.move.crossing;
+      if (crossing) touchNode(crossing.node).crossing[crossing.side]++;
+    }
     n.crossing[v.move.to.outSide]++;
   }
 
@@ -1084,6 +1090,11 @@ function createTrafficSystem(
     return false;
   }
 
+  // This turn sweeps over a different junction's zebra, including the end beside the outer lane. Keep it clear
+  // until the people already crossing have reached the curb, even when the driver has waited for its turn.
+  const turnCrossingOccupied = (crossing, onIt) =>
+    crossing && crossing.node.walkers.some((p) => p.side === crossing.side && (!onIt || !p.waiting));
+
   // Is anyone on the zebra at the end of f, the link v is about to enter, while v, its front bumper dEnd metres before
   // that link's stop line, passes it? Only for a vehicle that could not yet stop for it once its centre is out of the
   // intersection (a bus longer than a 10 m link between a signal and a zebra: Poznań Główny node 4751, an 18 m bus at
@@ -1389,6 +1400,7 @@ function createTrafficSystem(
     // clear the intersection to, taking turns with lanes merging into it
     // (once its turn has come at an unsignalised zebra, people still at the curb wait for it: see courtesy)
     const turn = v.pedWait > PED_COURTESY && !n.signal;
+    if (turnCrossingOccupied(m.crossing, turn)) return refuse(v, 'pedestrian');
     if (pedestrianOn(n, e.inSide, laneCoord(e, v.lane, e.inArm), 0, timeTo(v, d + (e.crosswalkEnd ?? e.setbackTo + CROSSWALK) + 2 * v.half), turn)) return refuse(v, 'pedestrian');
     if (wait < 0 && pedestrianOn(n, f.outSide, laneCoord(f, j, f.outArm), timeTo(v, d + c.len - shortOfZebra(f)), timeTo(v, d + c.len - f.setbackFrom + 2 * v.half), turn)) return refuse(v, 'pedestrian');
     if (zebraBeyond(v, f, j, d + c.len + f.len)) return refuse(v, 'pedestrian');
@@ -1653,7 +1665,7 @@ function createTrafficSystem(
       const f = v.move.to;
       // The old fallback drove Kaponiera bus 200 into tram 1 at 8.4 m/s. A tram still approaching is refused earlier,
       // while the bus can brake off the line; only a body already over the curve reaches this hard stop.
-      if (v.speed < 4 || j < 0 ||
+      if (v.speed < 4 || j < 0 || turnCrossingOccupied(v.move.crossing, true) ||
         (v.held === 'tram' && v.bus && (f.linkLen ?? f.len) < 2 * v.half && tramRefusedClose(v, f, j, TRAM_HARD_REACH))) {
         v.s = e.len - v.half;
         v.speed = 0;

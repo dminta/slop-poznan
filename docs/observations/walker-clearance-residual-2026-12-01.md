@@ -67,10 +67,8 @@ the walker on the roadway portion of the crossing. The pedestrian and vehicle ch
 records even though the car sweeps through the zebra. The pre-commit entry checks already miss that record, and
 the reservations at 155 never reach 3729 in this encounter.
 
-The replay isolates one roadway mechanism in the default headless fixture. Inventory other connector sweeps
-through nearby nodes' zebras, compare their ownership in the furnished world, and measure the roadway and
-curb-extension groups across the acceptance seeds before choosing a rule. The other four samples remain separate
-diagnostic cases.
+The replay isolates one roadway mechanism in the default headless fixture. The [furnished-world check](#kaponiera-in-the-furnished-world-2026-12-02)
+follows the same turn and crossing into the production build. The other four samples remain separate diagnostic cases.
 
 ## Surface classification across the acceptance seeds (2026-12-02)
 
@@ -121,3 +119,48 @@ trace. In Jeżyce, all three roadway-involved encounters had minima within 0.4 m
 of them mixed. In Centrum, both roadway encounters were 18 m buses in seed 151 with minima at the same
 rounded point (−935.5, 307.7). These locations identify candidates for decision replays. Only the seed 61
 Kaponiera trace establishes the ownership mismatch.
+
+## Kaponiera in the furnished world (2026-12-02)
+
+Chrome 158 ran the production boot through tram initialization at WebGPU high with the pinned Three.js import
+map. The probe then called the driver and walker decision functions with scripted actor states. It left the world
+builders and their inputs intact, including landmarks, land use, buildings, canopies, bridges, street furniture,
+the final road network, runtime signal heads, road paint and tram infrastructure. Both the stock and patched runs
+reported zero console warnings, errors or exceptions during the probe.
+
+The incoming link starts at (−1702.45, 67.25), turns at (−1688.10, 56.20) and exits towards (−1654.57, 47.85).
+The active zebra runs from (−1695.22, 50.93) to (−1685.30, 59.03), owned on side 0 of (−1682.50, 43.10).
+The production `RoadMarkings` mesh has a 4 m deep zebra strip with these same endpoints and a 1 m paint period.
+No vehicle approach is registered on side 0. The turn and crossing coordinates match the reduced fixture even
+though the generated approach ID on the owner's other side changes from 7131 to 7139.
+
+The inner lane centre enters the 12.8 m curb-to-curb band 2.36 m into the connector and leaves at 6.60 m.
+A 4.46 × 1.79 m rectangle sampled on connector tangents every 0.02 m reaches roadway track centres in both lanes.
+The deepest sample is −0.895 m in the inner lane and −0.226 m in the outer lane, which passes beside the far end
+of the zebra. The recorded walker position is 9.93 m along the roadway band and 0.75 m off its centreline.
+
+A separate scan in the furnished benchmark checked 51 zebras with midpoints within 380 m of the Kaponiera
+focus and 487 legal lane connectors whose turn nodes were within 460 m. With 0.1 m samples along the connectors and roadway
+tracks and the same tangent-aligned car box, these two lanes were the only intersections with tracks owned by
+a different junction. This scan excludes curb extensions and uses a single car size.
+
+With the seed 61 walker position and car speed of 8.07 m/s, the stock driver committed in both lanes at 6.17 m
+from the line, entered with the walker present and never reserved that zebra. Its exit-side and downstream zebra
+checks returned false. The fix links this one movement to the existing crossing record. Both lanes now refuse
+entry for the walker at 6.17 m and at the line. With the crossing clear, the same car commits and reserves the
+zebra, so the walker waits. The claim stays through the turn and while the vehicle centre is less than half
+its length along the exit link. A headless replay of the production car and bus poses, including the articulated
+trailer, found at least 3.10 m clearance to roadway track centres at the hold line and 0.74 m from release onward
+in both lanes. The regression test also checks that a driver waiting its turn still yields to someone already
+crossing and that the owner's other side does not hold this turn.
+
+The five-minute Kaponiera benchmark was rerun on seeds 61, 83, 101, 131 and 151, which previously had
+roadway overlap minima within 1.7 m of the seed 61 location. After the change none of the five has an
+overlap minimum within 4 m of (−1688, 58). Elsewhere in the district the same runs count one roadway
+and two curb-extension road-vehicle overlaps, plus three roadway tram overlaps.
+
+Against `5daaf6c`, the 20 paired acceptance seeds recorded 133 → 124 car and bus overlaps with walkers
+(−0.45 per seed, 95% CI [−0.70, −0.20]). This aggregate includes the curb extensions. Every other gate was
+within noise, including passes under 0.5 m (441 → 431), car–tram pairs (52 → 56), holds over 120 s
+(34 → 21), deadlocks (1 → 1) and mean speed (+0.01 km/h). No new deadlock pattern appeared. Kaponiera
+mean speed changed by +0.04 km/h and the other six districts' speeds matched in every paired run.

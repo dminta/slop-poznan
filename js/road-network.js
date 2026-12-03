@@ -1870,8 +1870,29 @@ function buildRoadNetwork(sidewalks, obstacles) {
   }
   const network = { nodes, edges, paintEdges, connector, curvePoint, laneOffset, laneShiftAt, walkable, isRoadClear,
     shiftStopLine };
-  network.configureCrosswalks = (crosswalks) => configureCompoundCrossings(network, crosswalks);
+  network.configureCrosswalks = (crosswalks) => {
+    configureCompoundCrossings(network, crosswalks);
+    configureKaponieraTurnCrossing(crosswalks);
+  };
   return network;
+}
+
+// At the west end of Kaponiera a two-lane turn crosses another junction's zebra. Its inner lane runs through the
+// paint and the outer lane's vehicles can swing over the far end. Link the turn to the actual crossing record.
+function configureKaponieraTurnCrossing(crosswalks) {
+  const at = (n, x, z) => Math.hypot(n.x - x, n.z - z) < 0.1;
+  const crossing = crosswalks.find((c) => at(c.node, -1682.5, 43.1) &&
+    Math.hypot((c.ax + c.bx) / 2 + 1690.26, (c.az + c.bz) / 2 - 54.98) < 1);
+  if (!crossing) return;
+  const exit = crossing.node.in.find((e) => at(e.from, -1654.57, 47.85))?.from;
+  const out = exit?.in.find((e) => at(e.from, -1688.1, 56.2));
+  const approach = out?.from.in.find((e) => at(e.from, -1702.45, 67.25));
+  const move = approach?.moves.find((m) => m.to === out);
+  if (!move) return;
+  const { node, side } = crossing;
+  move.crossing = { node, side };
+  // This is the only approach to the exit lanes. Hold the zebra until the tail is out of the entire turn.
+  (out.crosswalkTails ||= []).push({ node, side, end: 0 });
 }
 
 // A compound zebra can cross an incoming arm well inside its connector. Reserve that arm until the actual curve

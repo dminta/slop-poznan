@@ -16,6 +16,9 @@ function trafficFunction(name, context) {
   return vm.runInNewContext(`(${match[0].trim()})`, context);
 }
 
+const turnCrossingSource = source.match(/  const turnCrossingOccupied = [^]*?;\n/)[0];
+const turnCrossingOccupied = vm.runInNewContext(`${turnCrossingSource}turnCrossingOccupied`);
+
 function intersectionHarness() {
   const n = { signal: true, in: [] };
   const exit = { lanes: [0], outSide: 1, setbackFrom: 1.75 };
@@ -37,6 +40,7 @@ function intersectionHarness() {
     connector: () => ({ len: 20 }),
     yieldToCrossTraffic: () => state.conflict,
     pedestrianOn: () => state.pedestrians,
+    turnCrossingOccupied,
     laneCoord: () => 0,
     timeTo: () => 1,
     room: () => state.space,
@@ -568,6 +572,23 @@ test('entry checks pedestrians for the whole incoming compound crossing span', (
   h.context.pedestrianOn = (...args) => { calls.push(args); return false; };
   assert.equal(h.mayEnter(h.car, 18), true);
   assert.equal(calls[0][4], 18 + 25 + 2 * h.car.half, 'a peer walker arriving after the nominal zebra still conflicts');
+});
+
+test('a turn yields to the zebra it crosses at another junction', () => {
+  const { car, state, mayEnter } = intersectionHarness();
+  car.edge.to.signal = false;
+  state.phase = 'green';
+  const walker = { side: 0, waiting: true };
+  const otherJunction = { walkers: [{ side: 1, waiting: false }, walker] };
+  car.move.crossing = { node: otherJunction, side: 0 };
+  assert.equal(mayEnter(car, 6), false);
+  assert.equal(car.held, 'pedestrian');
+  car.pedWait = 6;
+  assert.equal(mayEnter(car, 6), true, 'courtesy allows the turn while the walker is still at the curb');
+  walker.waiting = false;
+  assert.equal(mayEnter(car, 6), false, 'courtesy cannot take priority over a walker already crossing');
+  otherJunction.walkers.pop();
+  assert.equal(mayEnter(car, 6), true, 'a walker on the other side of the junction does not hold the turn');
 });
 
 // Poznań Główny node 4751 (seed 4242, 71 s): an 18 m bus left the signal at (-1580, 532) at 9 m/s onto the 10 m link whose
@@ -1242,7 +1263,8 @@ test('a driver kept waiting at an unsignalised zebra gets its turn: people still
     LOOKAHEAD: 70, CROSSWALK: 4.3, PED_COURTESY: 5, SHORT_SIGNAL_LINK: 12, BOX_WAIT_EXIT: 17.5,
     shortOfZebra: () => 6.55, phaseOf: () => 'green', canStopBefore: () => true,
     stopAt: () => -3, boxBusy: () => false, ahead: () => null, connector: () => ({ len: 20 }), yieldToCrossTraffic: () => false,
-    pedestrianOn: (n, side, coord, t0, t1, onIt) => (calls.push(onIt), !onIt), laneCoord: () => 0, timeTo: () => 1, room: () => true,
+    pedestrianOn: (n, side, coord, t0, t1, onIt) => (calls.push(onIt), !onIt), turnCrossingOccupied,
+    laneCoord: () => 0, timeTo: () => 1, room: () => true,
     alongside: () => false, mergingAhead: () => null, tramBlocks: () => false, shortLinkTramBlocked: () => false, reservationRefused: () => false,
     zebraBeyond: () => false, refuse: (v, why) => ((v.held = why), false)
   });
