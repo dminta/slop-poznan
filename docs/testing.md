@@ -222,7 +222,7 @@ Behaviour to know when writing a test:
 
 ## Shelter–raised-ground audit
 
-`node tools/audit-shelter-roadway.mjs [--before] [--json] [--top N] [--near x,z,r]` builds the furnished headless
+`node tools/audit-shelter-roadway.mjs [--before|--compare] [--json] [--top N] [--near x,z,r]` builds the furnished headless
 network (street details' own road graph, as `tests/tram-infra.test.cjs` does) and measures every tram stop shelter's
 real 4.6 × 1.6 m roof and advert footprint against the raised ground it stands on: each stop platform's rendered 3 m
 box rectangles (`platformPieceRects`) and the raised sidewalk blocks (`blockAt`, underpass sidewalks included). The
@@ -240,8 +240,9 @@ dropped 3 (all already dropped) and restored 7 the old roadway test had dropped,
 overlaps; the browser build matched (38 moved, 3 dropped, 225 shelters). The Rondo Kaponiera north island shelter at
 (−1455.6, 4.1) led the raised-ground cases with a **0.08 m** roof corner past the platform pieces; it moved to
 (−1458.8, 4.3). `tests/shelter-roadway.test.cjs` runs the after audit, checks both Rondo Kaponiera north stops were
-moved, and runs the `--before` audit to check the new predicate still catches the pre-fix 0.08 m overhang and the
-pole shelter. The audit uses the headless fixture, not the browser's full collider set.
+moved, and checks the pre-fix 0.08 m overhang and the pole shelter. `--compare` returns both reports as JSON from one
+road network build and sets the exit status from the current layout. The audit uses the headless fixture, not the
+browser's full collider set.
 
 ## Industrial structure collider audit
 
@@ -599,6 +600,7 @@ over the full plan cycle (pedestrian plans included), facing, setbacks, reused p
 rail clearance (`>= 2.22 m`), the 8 m/10.5 m visibility bands, foot rail clearance (`>= 3.1 m`), colliders and audio
 registrations. It also builds the tram/rail catenary layouts and checks every overhead arm, foot and head against
 every pole and mast (`>= 0.5 m`).
+`tests/signal-geometry.test.mjs` shares the full-collider scene between the signal sightline and span clearance checks.
 
 ## Balcony span audit
 

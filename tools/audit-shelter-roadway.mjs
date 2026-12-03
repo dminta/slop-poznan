@@ -4,7 +4,7 @@
 // Rondo Kaponiera report (2026-11-12) came from a roof corner over a platform-piece notch at a bend, which the old
 // "not inside a road rectangle" test could not see.
 //
-//   node tools/audit-shelter-roadway.mjs [--before] [--json] [--top N] [--near x,z,r]
+//   node tools/audit-shelter-roadway.mjs [--before|--compare] [--json] [--top N] [--near x,z,r]
 //
 // --before loads js/tram-infra.js from de70d64 (the pre-fix placement) so the count can be recorded. The raised-ground
 // predicate is always the current module's, so the old layout is judged by the current standard.
@@ -22,6 +22,7 @@ const satellites = await import('../js/satellite-sites.js');
 const args = process.argv.slice(2);
 const jsonMode = args.includes('--json');
 const before = args.includes('--before');
+const compare = args.includes('--compare');
 const topIndex = args.indexOf('--top');
 const top = topIndex >= 0 ? Number(args[topIndex + 1]) : 20;
 const nearIndex = args.indexOf('--near');
@@ -93,11 +94,7 @@ const tramImports = {
   filename: 'tram-infra.js'
 };
 const tram = loadModule(source('tram-infra'), tramImports);
-const layoutSource = before
-  ? execFileSync('git', ['show', 'de70d64:js/tram-infra.js'], { cwd: root, encoding: 'utf8' })
-  : source('tram-infra');
-const { layoutTramInfrastructure } = before ? loadModule(layoutSource, tramImports) : tram;
-const layout = layoutTramInfrastructure(network, grid.buildCityGrid(inert()));
+const builtGrid = grid.buildCityGrid(inert());
 const { platformPieceRects, shelterRect, shelterSamples, shelterRaisedAt, poleInShelterRect } = tram;
 const TRACK_KEEP = 1.75;
 const LANE_HALF = 1.8;
@@ -119,9 +116,9 @@ function pointAt(tr, s) {
   };
 }
 
-function platformMixed(stop) {
+function platformMixed(stop, tracks) {
   if (!stop.platform) return false;
-  const tr = layout.tracks.find((t) => t.railIndex === stop.railIndex);
+  const tr = tracks.find((t) => t.railIndex === stop.railIndex);
   let blocks = 0, samples = 0;
   for (let s = stop.platform.s0; s <= stop.platform.s1 + 1e-6; s += 1) {
     const p = pointAt(tr, s);
@@ -176,90 +173,101 @@ const rectDistance = (r, x, z) => {
   return a <= 0 && b <= 0 ? Math.max(a, b) : Math.hypot(Math.max(0, a), Math.max(0, b));
 };
 
-const rows = [];
-const poleShelters = [];
-const raisedShelters = [];
-let stopCount = 0, shelterCount = 0;
-for (const stop of layout.stops) {
-  if (near && Math.hypot(stop.x - near[0], stop.z - near[1]) > (near[2] || 250)) continue;
-  stopCount++;
-  if (!stop.shelter) continue;
-  shelterCount++;
-  const shelter = stop.shelter;
-  const rect = shelterRect(shelter.x, shelter.z, shelter.yaw, shelter.len);
-  const pieces = platformPieceRects(layout.tracks.find((t) => t.railIndex === stop.railIndex), stop.platform);
-  const pts = shelterSamples(rect);
-  let lane = Infinity, track = Infinity, blockMiss = 0, raisedMiss = 0;
-  let raisedDepth = 0;
-  for (const [x, z] of pts) {
-    lane = Math.min(lane, layout.laneDist(x, z, 6));
-    track = Math.min(track, layout.trackDist(x, z, 4));
-    const block = config.blockAt(x, z);
-    if (!block) blockMiss++;
-    if (!shelterRaisedAt(x, z, pieces)) {
-      raisedMiss++;
-      let depth = 0.05;
-      if (pieces.length) {
-        depth = Infinity;
-        for (const piece of pieces) depth = Math.min(depth, rectDistance(piece, x, z));
+function buildReport(before) {
+  const layoutSource = before
+    ? execFileSync('git', ['show', 'de70d64:js/tram-infra.js'], { cwd: root, encoding: 'utf8' })
+    : null;
+  const { layoutTramInfrastructure } = before ? loadModule(layoutSource, tramImports) : tram;
+  const layout = layoutTramInfrastructure(network, builtGrid);
+  const rows = [];
+  const poleShelters = [];
+  const raisedShelters = [];
+  let stopCount = 0, shelterCount = 0;
+  for (const stop of layout.stops) {
+    if (near && Math.hypot(stop.x - near[0], stop.z - near[1]) > (near[2] || 250)) continue;
+    stopCount++;
+    if (!stop.shelter) continue;
+    shelterCount++;
+    const shelter = stop.shelter;
+    const rect = shelterRect(shelter.x, shelter.z, shelter.yaw, shelter.len);
+    const pieces = platformPieceRects(layout.tracks.find((t) => t.railIndex === stop.railIndex), stop.platform);
+    const pts = shelterSamples(rect);
+    let lane = Infinity, track = Infinity, blockMiss = 0, raisedMiss = 0;
+    let raisedDepth = 0;
+    for (const [x, z] of pts) {
+      lane = Math.min(lane, layout.laneDist(x, z, 6));
+      track = Math.min(track, layout.trackDist(x, z, 4));
+      const block = config.blockAt(x, z);
+      if (!block) blockMiss++;
+      if (!shelterRaisedAt(x, z, pieces)) {
+        raisedMiss++;
+        let depth = 0.05;
+        if (pieces.length) {
+          depth = Infinity;
+          for (const piece of pieces) depth = Math.min(depth, rectDistance(piece, x, z));
+        }
+        raisedDepth = Math.max(raisedDepth, depth);
       }
-      raisedDepth = Math.max(raisedDepth, depth);
     }
+    const poles = layout.poles.filter((p) => poleInShelterRect(rect, p)).length;
+    const mixed = platformMixed(stop, layout.tracks);
+    const needBlock = stop.kind === 'curb' || mixed;
+    const laneDeficit = Math.max(0, LANE_HALF - lane);
+    const trackDeficit = Math.max(0, TRACK_KEEP - track);
+    const reasons = [];
+    if (laneDeficit > 1e-6) reasons.push('lane');
+    if (trackDeficit > 1e-6) reasons.push('track');
+    if (raisedMiss > 0) reasons.push('raised-ground');
+    if (poles > 0) reasons.push('pole');
+    if (needBlock && blockMiss > 0) reasons.push(stop.kind === 'curb' ? 'curb' : 'mixed-platform');
+    if (raisedMiss > 0) raisedShelters.push({
+      name: stop.name, x: +stop.x.toFixed(1), z: +stop.z.toFixed(1), kind: stop.kind,
+      shelter: [+shelter.x.toFixed(1), +shelter.z.toFixed(1)], missed: raisedMiss, depth: +raisedDepth.toFixed(2)
+    });
+    if (poles > 0) poleShelters.push({
+      name: stop.name, x: +stop.x.toFixed(1), z: +stop.z.toFixed(1), kind: stop.kind,
+      shelter: [+shelter.x.toFixed(1), +shelter.z.toFixed(1)], poles
+    });
+    if (!reasons.length) continue;
+    const road = roadDepth(rect, true);
+    const fullRoad = roadDepth(rect, false);
+    const depth = Math.max(road, mixed ? fullRoad : 0, laneDeficit, trackDeficit, raisedDepth, poles > 0 ? 0.15 : 0,
+      blockMiss > 0 ? 0.05 : 0);
+    rows.push({
+      name: stop.name, x: +stop.x.toFixed(1), z: +stop.z.toFixed(1), kind: stop.kind,
+      shelter: [+shelter.x.toFixed(1), +shelter.z.toFixed(1)],
+      depth: +depth.toFixed(2), reasons,
+      lane: +lane.toFixed(2), track: +track.toFixed(2), roadway: +road.toFixed(2), fullRoadway: +fullRoad.toFixed(2),
+      raisedMiss, raisedDepth: +raisedDepth.toFixed(2), poles, blockMiss, mixed
+    });
   }
-  const poles = layout.poles.filter((p) => poleInShelterRect(rect, p)).length;
-  const mixed = platformMixed(stop);
-  const needBlock = stop.kind === 'curb' || mixed;
-  const laneDeficit = Math.max(0, LANE_HALF - lane);
-  const trackDeficit = Math.max(0, TRACK_KEEP - track);
-  const reasons = [];
-  if (laneDeficit > 1e-6) reasons.push('lane');
-  if (trackDeficit > 1e-6) reasons.push('track');
-  if (raisedMiss > 0) reasons.push('raised-ground');
-  if (poles > 0) reasons.push('pole');
-  if (needBlock && blockMiss > 0) reasons.push(stop.kind === 'curb' ? 'curb' : 'mixed-platform');
-  if (raisedMiss > 0) raisedShelters.push({
-    name: stop.name, x: +stop.x.toFixed(1), z: +stop.z.toFixed(1), kind: stop.kind,
-    shelter: [+shelter.x.toFixed(1), +shelter.z.toFixed(1)], missed: raisedMiss, depth: +raisedDepth.toFixed(2)
-  });
-  if (poles > 0) poleShelters.push({
-    name: stop.name, x: +stop.x.toFixed(1), z: +stop.z.toFixed(1), kind: stop.kind,
-    shelter: [+shelter.x.toFixed(1), +shelter.z.toFixed(1)], poles
-  });
-  if (!reasons.length) continue;
-  const road = roadDepth(rect, true);
-  const fullRoad = roadDepth(rect, false);
-  const depth = Math.max(road, mixed ? fullRoad : 0, laneDeficit, trackDeficit, raisedDepth, poles > 0 ? 0.15 : 0,
-    blockMiss > 0 ? 0.05 : 0);
-  rows.push({
-    name: stop.name, x: +stop.x.toFixed(1), z: +stop.z.toFixed(1), kind: stop.kind,
-    shelter: [+shelter.x.toFixed(1), +shelter.z.toFixed(1)],
-    depth: +depth.toFixed(2), reasons,
-    lane: +lane.toFixed(2), track: +track.toFixed(2), roadway: +road.toFixed(2), fullRoadway: +fullRoad.toFixed(2),
-    raisedMiss, raisedDepth: +raisedDepth.toFixed(2), poles, blockMiss, mixed
-  });
+  rows.sort((a, b) => b.depth - a.depth);
+  return {
+    label: before ? 'before' : 'after',
+    stops: stopCount,
+    shelters: shelterCount,
+    overlaps: rows.length,
+    raisedOverlaps: raisedShelters.length,
+    poleOverlaps: poleShelters.length,
+    moved: layout.sheltersMoved?.length ?? null,
+    dropped: layout.sheltersDropped?.length ?? null,
+    movedShelters: layout.sheltersMoved?.map((s) => ({
+      name: s.name, x: +s.x.toFixed(1), z: +s.z.toFixed(1),
+      shelter: [+s.shelterX.toFixed(1), +s.shelterZ.toFixed(1)]
+    })) ?? null,
+    droppedShelters: layout.sheltersDropped?.map((s) => ({
+      name: s.name, x: +s.x.toFixed(1), z: +s.z.toFixed(1)
+    })) ?? null,
+    raisedShelters,
+    poleShelters,
+    rows: rows.slice(0, top)
+  };
 }
-rows.sort((a, b) => b.depth - a.depth);
-const summary = {
-  label: before ? 'before' : 'after',
-  stops: stopCount,
-  shelters: shelterCount,
-  overlaps: rows.length,
-  raisedOverlaps: raisedShelters.length,
-  poleOverlaps: poleShelters.length,
-  moved: layout.sheltersMoved?.length ?? null,
-  dropped: layout.sheltersDropped?.length ?? null,
-  movedShelters: layout.sheltersMoved?.map((s) => ({
-    name: s.name, x: +s.x.toFixed(1), z: +s.z.toFixed(1),
-    shelter: [+s.shelterX.toFixed(1), +s.shelterZ.toFixed(1)]
-  })) ?? null,
-  droppedShelters: layout.sheltersDropped?.map((s) => ({
-    name: s.name, x: +s.x.toFixed(1), z: +s.z.toFixed(1)
-  })) ?? null,
-  raisedShelters,
-  poleShelters,
-  rows: rows.slice(0, top)
-};
-if (jsonMode) {
+
+const summary = buildReport(before && !compare);
+if (compare) {
+  console.log(JSON.stringify({ before: buildReport(true), after: summary }, null, 2));
+} else if (jsonMode) {
   console.log(JSON.stringify(summary, null, 2));
 } else {
   console.log(`=== Tram shelter / raised-ground audit (${summary.label}) ===`);
@@ -273,4 +281,4 @@ if (jsonMode) {
       `raised ${r.raisedMiss}/${r.raisedDepth.toFixed(2)} m, poles ${r.poles}, block miss ${r.blockMiss}`);
   }
 }
-if (rows.length) process.exitCode = 1;
+if (summary.overlaps) process.exitCode = 1;

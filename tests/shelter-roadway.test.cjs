@@ -9,10 +9,11 @@ const test = require('node:test');
 // tools/audit-shelter-roadway.mjs is the same predicate; on the `23c5a05` layout before this raised-ground fix it found
 // 17 shelters (4 over asphalt, 13 with a pole through the roof), including the Rondo Kaponiera roof corner at
 // (-1455.6, 4.1).
-function audit(...args) {
-  const r = spawnSync(process.execPath, [join(__dirname, '../tools/audit-shelter-roadway.mjs'), '--json', ...args],
+function audit() {
+  const r = spawnSync(process.execPath, [join(__dirname, '../tools/audit-shelter-roadway.mjs'), '--compare'],
     { encoding: 'utf8', timeout: 180000 });
-  if (!r.stdout) throw new Error(r.stderr || `audit exited ${r.status}`);
+  assert.ifError(r.error);
+  assert.equal(r.status, 0, r.stderr || r.stdout);
   return JSON.parse(r.stdout);
 }
 
@@ -20,7 +21,7 @@ let cached;
 const report = () => (cached ??= audit());
 
 test('no tram shelter footprint leaves raised ground', () => {
-  const r = report();
+  const { after: r } = report();
   assert.equal(r.label, 'after');
   assert.equal(r.stops, 232);
   // Shelter clearance (2026-11-17): margin (0.3 m) and open-front access zone (1.2 m) move 16 more shelters
@@ -35,7 +36,7 @@ test('no tram shelter footprint leaves raised ground', () => {
 });
 
 test('the Rondo Kaponiera shelters move off the roadway and the pole', () => {
-  const r = report();
+  const { after: r } = report();
   const kaponiera = r.movedShelters.filter((s) => s.name === 'Rondo Kaponiera');
   assert.ok(kaponiera.some((s) => Math.abs(s.x + 1455.6) < 0.2 && Math.abs(s.z - 4.1) < 0.2),
     'the north island shelter moves off its 8 cm roadway overhang');
@@ -45,7 +46,8 @@ test('the Rondo Kaponiera shelters move off the roadway and the pole', () => {
 });
 
 test('the raised-ground predicate catches the pre-fix Kaponiera overhang', () => {
-  const before = audit('--before');
+  const { before } = report();
+  assert.equal(before.label, 'before');
   assert.ok(before.raisedShelters.some((s) => s.name === 'Rondo Kaponiera' && Math.abs(s.shelter[0] + 1458.3) < 1));
   assert.ok(before.poleShelters.some((s) => s.name === 'Rondo Kaponiera' && Math.abs(s.x + 1443.5) < 1));
 });
