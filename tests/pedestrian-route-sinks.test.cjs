@@ -142,14 +142,42 @@ test('the named tram-island landings reach a legal kerb track', async () => {
     return Math.abs((x - e.sx) * e.rx + (z - e.sz) * e.rz) < e.half + 0.8;
   });
   const goals = [[-2000, -1200], [0, 0], [1800, 1400], [-3541, 1448], [1000, 1000], [-800, 1600]];
+  // File each expanded footprint into every cell it can touch. Preserve insertion order and the exact point tests.
+  const buildingMargin = 0.4;
+  const cellSize = 32;
+  const buildingCells = new Map();
+  for (const c of buildings) {
+    if ((c.minY ?? 0) >= 1.9) continue;
+    let minX, maxX, minZ, maxZ;
+    if (c.obb) {
+      const { cx, cz, hx, hz, cs, sn } = c.obb;
+      const scale = cs * cs + sn * sn;
+      // Invert the point test's rotation and pad for roundoff at cell boundaries.
+      const rx = (Math.abs(cs) * (hx + buildingMargin) + Math.abs(sn) * (hz + buildingMargin)) / scale + 1e-8;
+      const rz = (Math.abs(sn) * (hx + buildingMargin) + Math.abs(cs) * (hz + buildingMargin)) / scale + 1e-8;
+      minX = cx - rx; maxX = cx + rx; minZ = cz - rz; maxZ = cz + rz;
+    } else {
+      minX = c.minX - buildingMargin; maxX = c.maxX + buildingMargin;
+      minZ = c.minZ - buildingMargin; maxZ = c.maxZ + buildingMargin;
+    }
+    for (let ix = Math.floor(minX / cellSize); ix <= Math.floor(maxX / cellSize); ix++) {
+      for (let iz = Math.floor(minZ / cellSize); iz <= Math.floor(maxZ / cellSize); iz++) {
+        const key = `${ix},${iz}`;
+        if (!buildingCells.has(key)) buildingCells.set(key, []);
+        buildingCells.get(key).push(c);
+      }
+    }
+  }
   const hitsBuilding = (x, z) => {
-    for (const c of buildings) {
-      if ((c.minY ?? 0) >= 1.9) continue;
+    const candidates = buildingCells.get(`${Math.floor(x / cellSize)},${Math.floor(z / cellSize)}`) || [];
+    for (const c of candidates) {
       if (c.obb) {
         const { cx, cz, hx, hz, cs, sn } = c.obb;
         const dx = x - cx, dz = z - cz;
-        if (Math.abs(dx * cs - dz * sn) <= hx + 0.4 && Math.abs(dx * sn + dz * cs) <= hz + 0.4) return true;
-      } else if (x >= c.minX - 0.4 && x <= c.maxX + 0.4 && z >= c.minZ - 0.4 && z <= c.maxZ + 0.4) {
+        if (Math.abs(dx * cs - dz * sn) <= hx + buildingMargin &&
+            Math.abs(dx * sn + dz * cs) <= hz + buildingMargin) return true;
+      } else if (x >= c.minX - buildingMargin && x <= c.maxX + buildingMargin &&
+          z >= c.minZ - buildingMargin && z <= c.maxZ + buildingMargin) {
         return true;
       }
     }
