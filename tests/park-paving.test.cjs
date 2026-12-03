@@ -144,14 +144,32 @@ function triangulate(m) {
   return tris;
 }
 
-// Scanline raster over a block's bounds (cell centres, row-major): `op` applies to every span inside `ring` by
-// even-odd ('set' marks, 'add' counts triangle cover); fillWinding instead adds each span's winding number.
+// Scanline raster over a block's bounds (cell centres, row-major). `fillRing` writes `val` (1 to mark, 0 to clear) over
+// every span inside a ring by even-odd; `fillWinding` writes the two reference flags of a cell straight from the span's
+// winding number (bit 0: wound the outline's own way, bit 1: odd cover); `fillTriangle` counts triangle cover. Every
+// fill also widens the touched column range of each row it visits (`lo`/`hi`), so the per-cell passes below walk the
+// park outline and its meshes instead of the whole block box: only 43% of the 100.3 M cells measured on 2026-12-03 lie
+// inside the outlines.
+function sampleRaster(x0, z0, nx, nz, step) {
+  return {
+    x0, z0, nx, nz, step, rows: Array.from({ length: nz }, () => []),
+    lo: new Int32Array(nz).fill(nx), hi: new Int32Array(nz).fill(-1)
+  };
+}
 function makeRaster(b, step) {
   const x0 = b.minX - 1, z0 = b.minZ - 1;
-  const nx = Math.ceil((b.maxX - b.minX + 2) / step), nz = Math.ceil((b.maxZ - b.minZ + 2) / step);
-  return { x0, z0, nx, nz, step, rows: Array.from({ length: nz }, () => []) };
+  return sampleRaster(x0, z0, Math.ceil((b.maxX - b.minX + 2) / step), Math.ceil((b.maxZ - b.minZ + 2) / step), step);
 }
-function fillRing(g, mask, ring, op) {
+function resetBounds(g) {
+  g.lo.fill(g.nx);
+  g.hi.fill(-1);
+}
+function touch(g, iz, s, e) {
+  if (s > e) return;
+  if (s < g.lo[iz]) g.lo[iz] = s;
+  if (e > g.hi[iz]) g.hi[iz] = e;
+}
+function fillRing(g, mask, ring, val) {
   const { x0, z0, nx, nz, step, rows } = g;
   let r0 = nz, r1 = -1;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -174,16 +192,16 @@ function fillRing(g, mask, ring, op) {
       const s = Math.max(0, Math.ceil((xs[k] - x0) / step - 0.5));
       const e = Math.min(nx - 1, Math.ceil((xs[k + 1] - x0) / step - 0.5) - 1);
       const row = iz * nx;
-      for (let ix = s; ix <= e; ix++) {
-        if (op === 'set') mask[row + ix] = 1;
-        else if (mask[row + ix] < 255) mask[row + ix]++;
-      }
+      for (let ix = s; ix <= e; ix++) mask[row + ix] = val;
+      touch(g, iz, s, e);
     }
     xs.length = 0;
   }
 }
 
-function fillWinding(g, mask, ring) {
+// The winding fill writes the two reference flags directly instead of a winding raster plus a per-cell comparison pass
+// (600 ms of the 3.6 s raster). A positive shoelace area winds its inside to -1 with these crossing directions.
+function fillWinding(g, mask, ring, positive) {
   const { x0, z0, nx, nz, step } = g;
   const rows = new Map();
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -205,8 +223,49 @@ function fillWinding(g, mask, ring) {
       if (!w) continue;
       const s = Math.max(0, Math.ceil((xs[k][0] - x0) / step - 0.5));
       const e = Math.min(nx - 1, Math.ceil((xs[k + 1][0] - x0) / step - 0.5) - 1);
-      for (let ix = s; ix <= e; ix++) mask[iz * nx + ix] += w;
+      const f = ((w > 0) === positive ? 0 : 1) | ((w & 1) << 1);
+      for (let ix = s; ix <= e; ix++) mask[iz * nx + ix] = f;
+      touch(g, iz, s, e);
     }
+  }
+}
+
+// One real triangle into the cover mask, exactly as a fillRing span pass would do it (same edges start-to-end, same
+// crossing x, same cell span, same 255 saturation) but without the per-row crossing list and sort, which cost 820 ms of
+// the 3.6 s coverage raster. A row meets a closed boundary an even number of times, so a triangle yields 0 or 2
+// crossings per row.
+const _tx = new Float64Array(3), _tz = new Float64Array(3), _cx = new Float64Array(3), _cz = new Float64Array(3);
+const _s = new Int32Array(3), _e = new Int32Array(3);
+function fillTriangle(g, mask, tr) {
+  const { x0, z0, nx, nz, step } = g;
+  let r0 = nz, r1 = -1;
+  for (let k = 0; k < 3; k++) {
+    const a = tr[k], c = tr[k === 2 ? 0 : k + 1];
+    _tx[k] = a.x; _tz[k] = a.z; _cx[k] = c.x; _cz[k] = c.z;
+    _s[k] = 1; _e[k] = 0;
+    if (a.z === c.z) continue;
+    const lo = Math.min(a.z, c.z), hi = Math.max(a.z, c.z);
+    const s = Math.max(0, Math.ceil((lo - z0) / step - 0.5)), e = Math.min(nz - 1, Math.ceil((hi - z0) / step - 0.5) - 1);
+    _s[k] = s; _e[k] = e;
+    if (s < r0) r0 = s;
+    if (e > r1) r1 = e;
+  }
+  for (let iz = r0; iz <= r1; iz++) {
+    const zc = z0 + (iz + 0.5) * step;
+    let xa = 0, xb = 0, n = 0;
+    for (let k = 0; k < 3; k++) {
+      if (iz < _s[k] || iz > _e[k]) continue;
+      const x = _tx[k] + ((zc - _tz[k]) * (_cx[k] - _tx[k])) / (_cz[k] - _tz[k]);
+      if (n === 0) xa = x; else xb = x;
+      n++;
+    }
+    if (n !== 2) continue;
+    if (xb < xa) { const t = xa; xa = xb; xb = t; }
+    const s = Math.max(0, Math.ceil((xa - x0) / step - 0.5));
+    const e = Math.min(nx - 1, Math.ceil((xb - x0) / step - 0.5) - 1);
+    const row = iz * nx;
+    for (let ix = s; ix <= e; ix++) if (mask[row + ix] < 255) mask[row + ix]++;
+    touch(g, iz, s, e);
   }
 }
 
@@ -228,11 +287,19 @@ function surfaceCoverage() {
     if (!isParkBlock(b) || !b.buildings) continue;
     blocks++;
     const g = makeRaster(b, STEP);
-    const n = g.nx * g.nz;
-    const fp = new Uint8Array(n);
+    const { nx, nz } = g;
+    const n = nx * nz;
+    // The masks are reused by all four kinds and cleared in place: block 0 alone spans 17.2 M cells (5724 × 3007), so
+    // fresh 17-34 MB allocations per kind cost more in page faults than the comparisons they hold.
+    const fp = new Uint8Array(n), flags = new Uint8Array(n), cov = new Uint8Array(n);
     const bHoles = cityBlocks.footprintsByBlock.get(b.id) || [];
-    for (const h of bHoles) fillRing(g, fp, h, 'set');
-    for (let i = 0; i < n; i++) footprint += fp[i] * A;
+    for (const h of bHoles) fillRing(g, fp, h, 1);
+    let fpCount = 0;
+    for (let iz = 0, base = 0; iz < nz; iz++, base += nx) {
+      for (let i = base + g.lo[iz], end = base + g.hi[iz]; i <= end; i++) fpCount += fp[i];
+    }
+    footprint += fpCount * A;
+    resetBounds(g);
     // Open-air enclosed courtyards inside perimeter buildings are deliberately re-emitted by city-grid.js as curb
     // and paving slabs (not granite beds or park lawns), so exclude them from expected granite/lawn coverage.
     const courtyards = bHoles.length > 0 ? (helpers.unionPolygons(bHoles).courtyards || []) : [];
@@ -254,39 +321,51 @@ function surfaceCoverage() {
     const meshes = recordedMeshes.filter((m) => m.blockId === b.id);
     const row = { id: b.id };
     for (const k of KINDS) {
-      const want = new Uint8Array(n), eo = new Uint8Array(n);
       const [outline, holes] = outlines[k];
+      flags.fill(0, 0, n);
+      cov.fill(0, 0, n);
+      resetBounds(g);
       if (outline) {
-        const w = new Int16Array(n), hole = new Uint8Array(n);
-        fillWinding(g, w, outline);
-        for (const h of holes) fillRing(g, hole, h, 'set');
-        // a positive shoelace area winds its inside to -1 with fillWinding's crossing directions
-        const own = helpers.polygonCentroidArea(outline) > 0 ? -1 : 1;
-        for (let i = 0; i < n; i++) {
-          if (hole[i] || !w[i]) continue;
-          if (Math.sign(w[i]) === own) want[i] = 1;
-          if (w[i] % 2) eo[i] = 1;
-        }
+        fillWinding(g, flags, outline, helpers.polygonCentroidArea(outline) > 0);
+        for (const h of holes) fillRing(g, flags, h, 0);
       }
-      // cutSlab removes each corridor quad: the segment lengthened and widened by its half width
+      // cutSlab removes each corridor quad: the segment lengthened and widened by its half width. Every cell it can
+      // clear lies inside the quad's bounds, so each cut walks only those rows and columns.
       for (const [ax, az, bx, bz, half] of roadCuts || []) {
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-        for (let i = 0; i < n; i++) {
-          if (!want[i] && !eo[i]) continue;
-          const x = g.x0 + ((i % g.nx) + 0.5) * STEP - ax, z = g.z0 + (Math.floor(i / g.nx) + 0.5) * STEP - az;
-          const t = x * ux + z * uz;
-          if (t > -half && t < len + half && Math.abs(x * uz - z * ux) < half) want[i] = eo[i] = 0;
+        const e0x = ax - ux * half, e0z = az - uz * half, e1x = bx + ux * half, e1z = bz + uz * half;
+        const hx = uz * half, hz = -ux * half;
+        const minX = Math.min(e0x - hx, e0x + hx, e1x - hx, e1x + hx);
+        const maxX = Math.max(e0x - hx, e0x + hx, e1x - hx, e1x + hx);
+        const minZ = Math.min(e0z - hz, e0z + hz, e1z - hz, e1z + hz);
+        const maxZ = Math.max(e0z - hz, e0z + hz, e1z - hz, e1z + hz);
+        const ix0 = Math.max(0, Math.floor((minX - g.x0) / STEP));
+        const ix1 = Math.min(nx - 1, Math.ceil((maxX - g.x0) / STEP));
+        const iz0 = Math.max(0, Math.floor((minZ - g.z0) / STEP));
+        const iz1 = Math.min(nz - 1, Math.ceil((maxZ - g.z0) / STEP));
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const z = g.z0 + (iz + 0.5) * STEP - az;
+          for (let ix = ix0, i = iz * nx + ix0; ix <= ix1; ix++, i++) {
+            if (!flags[i]) continue;
+            const x = g.x0 + (ix + 0.5) * STEP - ax;
+            const t = x * ux + z * uz;
+            if (t > -half && t < len + half && Math.abs(x * uz - z * ux) < half) flags[i] = 0;
+          }
         }
       }
-      const cov = new Uint8Array(n);
-      for (const m of meshes) if (SURFACE_KIND(m) === k) for (const tr of triangulate(m)) fillRing(g, cov, tr, 'add');
-      const r = { underFp: 0, missing: 0, extra: 0, multi: 0 };
-      for (let i = 0; i < n; i++) {
-        if (cov[i] > 1) r.multi += A;
-        if (fp[i]) { if (cov[i]) r.underFp += A; continue; }
-        if (want[i] && !cov[i]) r.missing += A;
-        if (!eo[i] && cov[i]) r.extra += A;
+      for (const m of meshes) if (SURFACE_KIND(m) === k) for (const tr of triangulate(m)) fillTriangle(g, cov, tr);
+      // cells × A is exact (A = 0.25), so counting and scaling once matches adding A per cell
+      let underFp = 0, missing = 0, extra = 0, multi = 0;
+      for (let iz = 0, base = 0; iz < nz; iz++, base += nx) {
+        for (let i = base + g.lo[iz], end = base + g.hi[iz]; i <= end; i++) {
+          const c = cov[i], f = flags[i];
+          if (c > 1) multi++;
+          if (fp[i]) { if (c) underFp++; continue; }
+          if (!c) { if (f & 1) missing++; continue; }
+          if (!(f & 2)) extra++;
+        }
       }
+      const r = { underFp: underFp * A, missing: missing * A, extra: extra * A, multi: multi * A };
       for (const f of Object.keys(r)) tot[k][f] += r[f];
       row[k] = r;
     }
@@ -345,12 +424,19 @@ test('real triangulation: every park surface mesh of the 42 blocks triangulates 
     if (!parkBlocks.has(m.blockId) || !SURFACE_KIND(m)) continue;
     checked++;
     const id = m.blockId;
+    // Hole boxes, also used by the sampling below: a vertex outside the other hole's box cannot be inside it, so the
+    // pairwise ray tests only run for the few holes whose boxes meet
+    const hb = m.holes.map((h) => [
+      Math.min(...h.map((p) => p.x)), Math.max(...h.map((p) => p.x)),
+      Math.min(...h.map((p) => p.z)), Math.max(...h.map((p) => p.z))
+    ]);
+    const inBox = (b, p) => p.x >= b[0] && p.x <= b[1] && p.z >= b[2] && p.z <= b[3];
     // 1. Disjoint holes: zero overlapping/touching hole pairs
     for (let i = 0; i < m.holes.length; i++) {
       for (let j = i + 1; j < m.holes.length; j++) {
         const a = m.holes[i], bH = m.holes[j];
-        const overlap = a.some((p) => helpers.pointInPolygonXZ(bH, p.x, p.z)) ||
-                        bH.some((p) => helpers.pointInPolygonXZ(a, p.x, p.z));
+        const overlap = a.some((p) => inBox(hb[j], p) && helpers.pointInPolygonXZ(bH, p.x, p.z)) ||
+                        bH.some((p) => inBox(hb[i], p) && helpers.pointInPolygonXZ(a, p.x, p.z));
         assert.equal(overlap, false, `Block ${id} mesh holes must not overlap or touch`);
       }
     }
@@ -382,12 +468,20 @@ test('real triangulation: every park surface mesh of the 42 blocks triangulates 
     });
     const STEP = 1.0;
     let inHoles = 0;
-    for (const h of m.holes) {
-      const minX = Math.min(...h.map((p) => p.x)), maxX = Math.max(...h.map((p) => p.x));
-      const minZ = Math.min(...h.map((p) => p.z)), maxZ = Math.max(...h.map((p) => p.z));
-      for (let x = minX + STEP * 0.5; x < maxX; x += STEP) {
-        for (let z = minZ + STEP * 0.5; z < maxZ; z += STEP) {
-          if (!helpers.pointInPolygonXZ(h, x, z)) continue;
+    for (const [hi, h] of m.holes.entries()) {
+      const [minX, maxX, minZ, maxZ] = hb[hi];
+      // A hole's sample box can hold thousands of points and the ray test walks every edge of the hole; mark the
+      // samples the scanline raster puts inside the hole and keep the exact test for those only (pointInPolygonXZ was
+      // 1.5 s of the file's 8.9 s). A sample lying on the ring may be marked where the ray test rejects it, never the
+      // other way round, so the cells counted below are unchanged.
+      const g = sampleRaster(minX, minZ, Math.ceil((maxX - minX) / STEP), Math.ceil((maxZ - minZ) / STEP), STEP);
+      const marked = new Uint8Array(g.nx * g.nz);
+      fillRing(g, marked, h, 1);
+      let ix = 0;
+      for (let x = minX + STEP * 0.5; x < maxX; x += STEP, ix++) {
+        let iz = 0;
+        for (let z = minZ + STEP * 0.5; z < maxZ; z += STEP, iz++) {
+          if (!marked[iz * g.nx + ix] || !helpers.pointInPolygonXZ(h, x, z)) continue;
           const ck = Math.floor(x / 8) * 1e6 + Math.floor(z / 8);
           for (const i of TI.get(ck) || []) {
             const bb = tb[i];
@@ -427,20 +521,33 @@ test('pond coverage: Park Sołacki ponds have 0 m² park paving coverage', () =>
     }
   }
 
-  // Raster verification: sample across the 3 ponds (0.5 m raster)
+  // Raster verification: sample across the 3 ponds (0.5 m raster). The pond, the paving outline and its holes are
+  // marked on each pond's own sample lattice first, so the ray tests run only on the samples that pass the marks (a
+  // sample on a ring may be marked where the ray test rejects it, never the other way round, so the area is unchanged).
   const RASTER = 0.5;
   let pondPavingArea = 0;
   for (const pond of solackiPonds) {
     const minX = Math.min(...pond.map((p) => p.x)), maxX = Math.max(...pond.map((p) => p.x));
     const minZ = Math.min(...pond.map((p) => p.z)), maxZ = Math.max(...pond.map((p) => p.z));
-    for (let x = minX + RASTER * 0.5; x < maxX; x += RASTER) {
-      for (let z = minZ + RASTER * 0.5; z < maxZ; z += RASTER) {
-        if (!helpers.pointInPolygonXZ(pond, x, z)) continue;
-        for (const m of solackiPaving) {
-          if (helpers.pointInPolygonXZ(m.pts, x, z)) {
-            const inHole = m.holes.some((h) => helpers.pointInPolygonXZ(h, x, z));
-            if (!inHole) pondPavingArea += RASTER * RASTER;
-          }
+    const g = sampleRaster(minX, minZ, Math.ceil((maxX - minX) / RASTER), Math.ceil((maxZ - minZ) / RASTER), RASTER);
+    const inPond = new Uint8Array(g.nx * g.nz);
+    fillRing(g, inPond, pond, 1);
+    const covers = solackiPaving.map((m) => {
+      const cover = new Uint8Array(g.nx * g.nz), cut = new Uint8Array(g.nx * g.nz);
+      fillRing(g, cover, m.pts, 1);
+      for (const h of m.holes) fillRing(g, cut, h, 1);
+      return { m, cover, cut };
+    });
+    let ix = 0;
+    for (let x = minX + RASTER * 0.5; x < maxX; x += RASTER, ix++) {
+      let iz = 0;
+      for (let z = minZ + RASTER * 0.5; z < maxZ; z += RASTER, iz++) {
+        const i = iz * g.nx + ix;
+        if (!inPond[i] || !helpers.pointInPolygonXZ(pond, x, z)) continue;
+        for (const { m, cover, cut } of covers) {
+          if (!cover[i] || cut[i] || !helpers.pointInPolygonXZ(m.pts, x, z)) continue;
+          if (m.holes.some((h) => helpers.pointInPolygonXZ(h, x, z))) continue;
+          pondPavingArea += RASTER * RASTER;
         }
       }
     }
