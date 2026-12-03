@@ -76,6 +76,34 @@ test('polygon deck audit checks pts instead of the overbuilt bounding rectangle'
   assert.equal(ctx.segmentHits(tapered, { ax: 5, az: -4, bx: 5, bz: 0 }), true, 'arm crossing tapered deck');
 });
 
+test('canopy bounds retain circles touching rotated and polygon decks', () => {
+  const { readFileSync } = require('node:fs');
+  const vm = require('node:vm');
+  const source = readFileSync(join(__dirname, '../tools/audit-canopy-clearance.mjs'), 'utf8');
+  const geom = source.slice(source.indexOf('function circleHits('), source.indexOf('// Match the generator'));
+  const bounds = source.slice(source.indexOf('function canopyBounds('), source.indexOf('const hits = []'));
+  const context = { Math };
+  vm.runInNewContext(geom + bounds, context);
+  const decks = [
+    { cx: 0, cz: 0, w: 10, d: 4, ang: Math.PI / 4 },
+    { cx: 0, cz: 0, w: 2, d: 2, ang: 0, pts: [-10, -5, 10, -2, 10, 5, -10, 5] }
+  ];
+  for (const c of decks) {
+    const b = context.canopyBounds(c);
+    for (const [x, z, r] of [[0, 0, 0.1], [b.maxX + 0.1, 0, 0.1], [30, 30, 0.2]]) {
+      assert.ok(!context.circleHits(c, x, z, r) || context.circleMayHitBounds(b, x, z, r));
+    }
+    assert.ok(context.circleMayHitBounds(b, b.maxX + 0.1, 0, 0.1));
+    assert.ok(!context.circleMayHitBounds(b, 30, 30, 0.2));
+  }
+  const [rotated] = decks;
+  const x = (5 + 2) * Math.SQRT1_2 + 0.09, z = (5 - 2) * Math.SQRT1_2;
+  assert.ok(context.circleHits(rotated, x, z, 0.1));
+  assert.ok(context.circleMayHitBounds(context.canopyBounds(rotated), x, z, 0.1));
+  assert.ok(context.circleMayHitBounds(context.canopyBounds(decks[1]), 9.9, 0, 0.2));
+  assert.ok(context.circleHits(decks[1], 9.9, 0, 0.2));
+});
+
 test('railway opening acceptance respects source rings and the track-free fallback', () => {
   const { readFileSync } = require('node:fs');
   const vm = require('node:vm');

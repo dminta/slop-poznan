@@ -298,10 +298,31 @@ for (const p of details.footprints) if (p.kind === 'signal') objects.push({ kind
   top: 4.1 });
 for (const st of tramLayout.stops) if (st.shelter) objects.push({ kind: 'shelter', x: st.shelter.x,
   z: st.shelter.z, r: 0.1, top: 2.8 });
+// Bounds enclose the actual deck, including polygon vertices outside the stored rectangle.
+function canopyBounds(c) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  if (c.pts?.length) {
+    for (let i = 0; i < c.pts.length; i += 2) {
+      minX = Math.min(minX, c.pts[i]); maxX = Math.max(maxX, c.pts[i]);
+      minZ = Math.min(minZ, c.pts[i + 1]); maxZ = Math.max(maxZ, c.pts[i + 1]);
+    }
+  } else {
+    const cs = Math.abs(Math.cos(c.ang)), sn = Math.abs(Math.sin(c.ang));
+    const rx = (cs * c.w + sn * c.d) / 2, rz = (sn * c.w + cs * c.d) / 2;
+    minX = c.cx - rx; maxX = c.cx + rx; minZ = c.cz - rz; maxZ = c.cz + rz;
+  }
+  return { minX, maxX, minZ, maxZ };
+}
+function circleMayHitBounds(b, x, z, r) {
+  return x + r + 1e-9 >= b.minX && x - r - 1e-9 <= b.maxX &&
+    z + r + 1e-9 >= b.minZ && z - r - 1e-9 <= b.maxZ;
+}
 const hits = [];
 const acceptedRoofOpenings = [];
 for (const [index, c] of GEO.canopies.entries()) {
-  for (const o of objects) if (o.top > c.clearance && circleHits(c, o.x, o.z, o.r)) {
+  const bounds = canopyBounds(c);
+  for (const o of objects) if (o.top > c.clearance && circleMayHitBounds(bounds, o.x, o.z, o.r) &&
+    circleHits(c, o.x, o.z, o.r)) {
     const hit = { index, canopyKind: c.kind, cx: c.cx, cz: c.cz, clearance: c.clearance, ...o,
       top: Number.isFinite(o.top) ? o.top : null };
     if ((c.kind === 'platform' || c.kind === 'roof') && o.kind === 'rail-mast' && acceptedRoofOpening(index, c, o)) {
