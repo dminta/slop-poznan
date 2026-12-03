@@ -56,6 +56,45 @@ function findBySite(group, siteName) {
   return best;
 }
 
+// Five landmark tests build the generic city from the same inert three.js/material/DOM proxy and the same empty
+// city-grid inputs. One build costs ~1.8 s of this file's 10.6 s, so build lazily once and share it; no test mutates
+// the returned city, its colliders, blocks or per-block footprints.
+let cityBlocks = null;
+
+function createInertStub() {
+  const fn = function () {};
+  const proxy = new Proxy(fn, {
+    get(_t, key) {
+      if (key === Symbol.toPrimitive) return () => 0;
+      if (key === Symbol.iterator || key === 'then') return undefined;
+      return proxy;
+    },
+    set: () => true, apply: () => proxy, construct: () => proxy
+  });
+  return proxy;
+}
+
+function getCityBlocks() {
+  if (cityBlocks) return cityBlocks;
+  const stub = createInertStub();
+  const { GEO } = require('../js/geodata.js');
+  const { buildCityBlocks } = loadModule(readFileSync(join(__dirname, '../js/buildings.js'), 'utf8'), {
+    imports: {
+      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
+      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
+      './city-config.js': cityConfig, './geodata.js': { GEO },
+      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
+    },
+    globals: {
+      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
+      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
+    },
+    filename: 'buildings.js'
+  });
+  cityBlocks = buildCityBlocks(stub);
+  return cityBlocks;
+}
+
 test('Brama Poznania ICHOT: height corrected to 16.3 m from AD Artis architectural project', () => {
   const heritageSource = readFileSync(join(__dirname, '../js/landmarks-heritage.js'), 'utf8');
   const heritage = loadModule(heritageSource, {
@@ -2312,35 +2351,7 @@ test('Hala Arena: 32.6 m LiDAR height, zero inner rotation, tight OBB colliders,
   // Verify generic building suppression: zero generic colliders on Hala Arena, while other arena-kind blocks (50, 215)
   // match their exact efb7299 baseline digests byte-for-byte.
   const { createHash } = require('node:crypto');
-  const inert = () => {
-    const fn = function () {};
-    const proxy = new Proxy(fn, {
-      get(_t, key) {
-        if (key === Symbol.toPrimitive) return () => 0;
-        if (key === Symbol.iterator || key === 'then') return undefined;
-        return proxy;
-      },
-      set: () => true, apply: () => proxy, construct: () => proxy
-    });
-    return proxy;
-  };
-  const stub = inert();
-  const { GEO } = require('../js/geodata.js');
-  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
-  const { buildCityBlocks } = loadModule(bldSrc, {
-    imports: {
-      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
-      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
-      './city-config.js': cityConfig, './geodata.js': { GEO },
-      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
-    },
-    globals: {
-      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
-      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
-    },
-    filename: 'buildings.js'
-  });
-  const city = buildCityBlocks(stub);
+  const city = getCityBlocks();
   assert.equal(city.colliders.length, 51626, 'exact city-wide generic collider count (51,668 -> 51,626: 24 removed inside Termy Maltańskie on block 612, 7 inside Kościół Wszystkich Świętych on block 607 and 11 inside Kościół Matki Boskiej Bolesnej on block 1137, 0 reshaped)');
   const nearArena = city.colliders.filter((c) => Math.hypot((c.minX + c.maxX) * 0.5 - s.x, (c.minZ + c.maxZ) * 0.5 - s.z) < 70);
   assert.equal(nearArena.length, 0, 'no generic arenaBlock/facilityBlock colliders remain inside Hala Arena');
@@ -2604,35 +2615,7 @@ test('Palmiarnia Poznańska: 18.7 m LiDAR height, zero inner rotation, tight OBB
   // Post-subdivision reserve check: zero spillover on block 886 (44/44 byte-identical to b1220ec) and untouched
   // street frontages preserved on block 867 with zero generic colliders inside Palmiarnia's footprint/vestibule/bay
   const { createHash } = require('node:crypto');
-  const inert = () => {
-    const fn = function () {};
-    const proxy = new Proxy(fn, {
-      get(_t, key) {
-        if (key === Symbol.toPrimitive) return () => 0;
-        if (key === Symbol.iterator || key === 'then') return undefined;
-        return proxy;
-      },
-      set: () => true, apply: () => proxy, construct: () => proxy
-    });
-    return proxy;
-  };
-  const stub = inert();
-  const { GEO } = require('../js/geodata.js');
-  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
-  const { buildCityBlocks } = loadModule(bldSrc, {
-    imports: {
-      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
-      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
-      './city-config.js': cityConfig, './geodata.js': { GEO },
-      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
-    },
-    globals: {
-      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
-      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
-    },
-    filename: 'buildings.js'
-  });
-  const city = buildCityBlocks(stub);
+  const city = getCityBlocks();
   const fp886 = city.footprintsByBlock.get(886) || [];
   assert.equal(fp886.length, 44, 'Block 886 keeps all 44 baseline footprints');
   assert.equal(createHash('sha256').update(JSON.stringify(fp886)).digest('hex').slice(0, 16), 'e23e841106f74359',
@@ -2886,35 +2869,7 @@ test('Domy Towarowe Alfa: 55.6 m LiDAR height, all five 12-storey towers, walkab
   // Post-subdivision reserve check: pin exact block 687 retained footprints (49/49, 29 removed, 0 added) and
   // neighbouring blocks 751 (12/12) and 768 (194/194) byte-identical to c785974 baseline.
   const { createHash } = require('node:crypto');
-  const inert = () => {
-    const fn = function () {};
-    const proxy = new Proxy(fn, {
-      get(_t, key) {
-        if (key === Symbol.toPrimitive) return () => 0;
-        if (key === Symbol.iterator || key === 'then') return undefined;
-        return proxy;
-      },
-      set: () => true, apply: () => proxy, construct: () => proxy
-    });
-    return proxy;
-  };
-  const stub = inert();
-  const { GEO } = require('../js/geodata.js');
-  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
-  const { buildCityBlocks } = loadModule(bldSrc, {
-    imports: {
-      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
-      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
-      './city-config.js': cityConfig, './geodata.js': { GEO },
-      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
-    },
-    globals: {
-      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
-      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
-    },
-    filename: 'buildings.js'
-  });
-  const city = buildCityBlocks(stub);
+  const city = getCityBlocks();
   const fp687 = city.footprintsByBlock.get(687) || [];
   assert.equal(fp687.length, 49, 'Block 687 retains exact 49 non-Alfa footprints (78 -> 49: 29 removed, 0 added)');
   assert.equal(createHash('sha256').update(JSON.stringify(fp687)).digest('hex').slice(0, 16), '432f03c0db0a4a86',
@@ -3216,35 +3171,7 @@ test('Kościół św. Jana Jerozolimskiego (Komandoria): 18.2 m LiDAR height, NW
 
   // Post-subdivision reserve preservation on block 612 (byte-identical to 489f935 baseline)
   const { createHash } = require('node:crypto');
-  const inert = () => {
-    const fn = function () {};
-    const proxy = new Proxy(fn, {
-      get(_t, key) {
-        if (key === Symbol.toPrimitive) return () => 0;
-        if (key === Symbol.iterator || key === 'then') return undefined;
-        return proxy;
-      },
-      set: () => true, apply: () => proxy, construct: () => proxy
-    });
-    return proxy;
-  };
-  const stub = inert();
-  const { GEO } = require('../js/geodata.js');
-  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
-  const { buildCityBlocks } = loadModule(bldSrc, {
-    imports: {
-      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
-      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
-      './city-config.js': cityConfig, './geodata.js': { GEO },
-      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
-    },
-    globals: {
-      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
-      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
-    },
-    filename: 'buildings.js'
-  });
-  const city = buildCityBlocks(stub);
+  const city = getCityBlocks();
   const fp612 = city.footprintsByBlock.get(612) || [];
   assert.equal(fp612.length, 218, 'Block 612 retains all 218 non-Termy baseline footprints (240 -> 218: 17 inside way/158699450 + 1 on entrance landing way/519931862 + 4 suburban villas cleared from the surveyed Termy grounds)');
   assert.equal(createHash('sha256').update(JSON.stringify(fp612)).digest('hex').slice(0, 16), '73f372c9d1cb84d8',
@@ -4519,35 +4446,7 @@ test('Termy Maltańskie: forecourt path butts on the block 612 park-walk edge wi
 
 test('Termy Maltańskie: generic houses cleared from the surveyed grounds with every other block byte-identical', () => {
   const { createHash } = require('node:crypto');
-  const inert = () => {
-    const fn = function () {};
-    const proxy = new Proxy(fn, {
-      get(_t, key) {
-        if (key === Symbol.toPrimitive) return () => 0;
-        if (key === Symbol.iterator || key === 'then') return undefined;
-        return proxy;
-      },
-      set: () => true, apply: () => proxy, construct: () => proxy
-    });
-    return proxy;
-  };
-  const stub = inert();
-  const { GEO } = require('../js/geodata.js');
-  const bldSrc = readFileSync(join(__dirname, '../js/buildings.js'), 'utf8');
-  const { buildCityBlocks } = loadModule(bldSrc, {
-    imports: {
-      'three/webgpu': stub, 'three/addons/utils/BufferGeometryUtils.js': stub, 'three/tsl': stub,
-      './balconies.js': stub, './tsl-materials.js': stub, './roofs.js': stub,
-      './city-config.js': cityConfig, './geodata.js': { GEO },
-      './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, railRectClear: () => true, sidewalkBlocks: [] }
-    },
-    globals: {
-      console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
-      Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
-    },
-    filename: 'buildings.js'
-  });
-  const city = buildCityBlocks(stub);
+  const city = getCityBlocks();
   const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
   assert.equal(city.colliders.length, 51626,
     'exact city-wide generic collider count (24 removed inside Termy Maltańskie, 7 inside Kościół Wszystkich Świętych, 11 inside Kościół Matki Boskiej Bolesnej, 0 reshaped)');
