@@ -528,29 +528,35 @@ function blockFrames(c, poly) {
   // Island cells -> cluster of the nearest outline edge
   const w = c.i1 - c.i0 + 1, h = c.j1 - c.j0 + 1;
   const owner = new Int8Array(w * h).fill(-1);
-  const sorted = edges.map((e) => ({ e, x0: Math.min(e.ax, e.bx), x1: Math.max(e.ax, e.bx), z0: Math.min(e.az, e.bz), z1: Math.max(e.az, e.bz) }));
+  const candidates = clusters.length === 1 ? null : edges.map((e) => ({
+    e, x0: Math.min(e.ax, e.bx), x1: Math.max(e.ax, e.bx), z0: Math.min(e.az, e.bz), z1: Math.max(e.az, e.bz),
+    dx: e.bx - e.ax, dz: e.bz - e.az, length2: e.L * e.L
+  }));
   for (let j = 0; j < h; j++) {
     const pz = R.z0 + (c.j0 + j + 0.5) * RES;
-    // edges by their z-distance from this row: a lower bound on the distance from any cell of the row
-    const rowOrder = sorted.map((s) => ({ s, dz: pz < s.z0 ? s.z0 - pz : pz > s.z1 ? pz - s.z1 : 0 })).sort((a, b) => a.dz - b.dz);
+    // A single frame owns every island cell. Other rows reuse the same edge bounds for each cell in their scan.
+    const rowOrder = candidates && candidates.map((s) => {
+      const gap = pz < s.z0 ? s.z0 - pz : pz > s.z1 ? pz - s.z1 : 0;
+      return { s, gap, gap2: gap * gap, zFromA: pz - s.e.az };
+    }).sort((a, b) => a.gap - b.gap);
+    const sourceRow = (c.j0 + j) * W + c.i0, ownerRow = j * w;
     for (let i = 0; i < w; i++) {
-      if (lab[(c.j0 + j) * W + c.i0 + i] !== c.id) continue;
-      if (clusters.length === 1) { owner[j * w + i] = 0; continue; }
+      if (lab[sourceRow + i] !== c.id) continue;
+      if (!rowOrder) { owner[ownerRow + i] = 0; continue; }
       const px = R.x0 + (c.i0 + i + 0.5) * RES;
       let bd = Infinity, bk = 0;
-      for (const { s, dz } of rowOrder) {
-        if (dz * dz >= bd) break;
+      for (const { s, gap2, zFromA } of rowOrder) {
+        if (gap2 >= bd) break;
         const dxb = px < s.x0 ? s.x0 - px : px > s.x1 ? px - s.x1 : 0;
-        if (dxb * dxb + dz * dz >= bd) continue;
-        const e = s.e;
-        const dx = e.bx - e.ax, dzz = e.bz - e.az;
-        let t = ((px - e.ax) * dx + (pz - e.az) * dzz) / (e.L * e.L);
+        if (dxb * dxb + gap2 >= bd) continue;
+        const { e, dx, dz, length2 } = s;
+        let t = ((px - e.ax) * dx + zFromA * dz) / length2;
         t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const ex = e.ax + t * dx - px, ez = e.az + t * dzz - pz;
+        const ex = e.ax + t * dx - px, ez = e.az + t * dz - pz;
         const d = ex * ex + ez * ez;
         if (d < bd) { bd = d; bk = e.k; }
       }
-      owner[j * w + i] = bk;
+      owner[ownerRow + i] = bk;
     }
   }
 
@@ -585,17 +591,17 @@ function blockFrames(c, poly) {
       }
     }
     const tmp = new Uint8Array(lw * lh);
+    const left = new Int32Array(lw);
     for (let j = 0; j < lh; j++) {
       let run = 0;
-      const left = new Int32Array(lw);
       for (let i = 0; i < lw; i++) { run = isl[j * lw + i] ? run + 1 : 0; left[i] = run; }
       run = 0;
       for (let i = lw - 1; i >= 0; i--) { run = isl[j * lw + i] ? run + 1 : 0; tmp[j * lw + i] = left[i] > ER && run > ER ? 1 : 0; }
     }
     const vprop = new Uint8Array(lw * lh);
+    const up = new Int32Array(lh);
     for (let i = 0; i < lw; i++) {
       let run = 0;
-      const up = new Int32Array(lh);
       for (let j = 0; j < lh; j++) { run = isl[j * lw + i] ? run + 1 : 0; up[j] = run; }
       run = 0;
       for (let j = lh - 1; j >= 0; j--) {
