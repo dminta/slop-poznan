@@ -392,6 +392,15 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
     is a waiting-pedestrian position behind the paint, not a reservation release). Browser verification of the
     rendered turn and walker remains open.
     [Record](observations/jezyce-turn-reservation-2026-12-03.md).
+  - **2026-12-03 roadway census:** 4 roadway-only and no mixed encounters remain among 120 road-vehicle overlaps.
+    Poznań Główny seed 73 (18 m bus 207, −1.27 m) is a bus stored across the node 161 zebra: its rear overlaps walkers
+    from 158.73 s at 0 m/s, and the counted overlap begins only when the stored bus pulls away at 160.60 s; the
+    160.67 s tail release is not causal. Its only vehicle-side prevention is the rejected 4660 instantaneous
+    admission guard, so no fix is retained. Wilda seed 79 (bus 201, node 3457, −0.21 m) is a short-link tail release:
+    the commit to 3171 drops the 3457/1 record with the rear still over the paint, and the candidate is a build-time
+    `crosswalkTails` entry only (`buildOccupancy` already tests it in the connector branch). Stare Miasto seed 131
+    (car 21, node 1270, −0.16 m) is a straight connector sweeping a third-arm zebra; the candidate is a scoped
+    connector sweep. None is implemented. [Record](observations/walker-roadway-survey-2026-12-03.md).
   - [City-wide clearance observations](observations/walker-clearance-residual-2026-12-01.md).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
