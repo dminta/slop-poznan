@@ -441,6 +441,8 @@ test('runtime poles preserve the furnished network and nearby pedestrian routes'
     assert.equal(localRoutes(rebuiltRoutes, p), localRoutes(routes, p),
       `pedestrian tracks and connections near ${p.x}, ${p.z} are unchanged`);
   }
+  // The next test needs the same independently rebuilt, unshifted network. Keep it only while its inputs match.
+  world.rebuiltNetwork = { network: rebuilt, inputs: JSON.stringify([grid.sidewalks, grid.footprints, street.footprints]) };
 });
 
 // Table 7.2 (załącznik 3): the front face of an overhead head is at least 10.5 m past the stop line, of a side head at
@@ -462,7 +464,9 @@ test('overhead heads stand 10.5 m past their stop line and shifted side-head sto
   const stopLines = street.stopLines;
   assert.ok(stopLines.shifted.length > 200, `side-head stop lines moved (${stopLines.shifted.length})`);
   assert.ok(stopLines.tooShort.length > 100, 'approaches with less than 5.5 m to give, or on links under 17.5 m, keep their stop line');
-  const rebuilt = road.buildRoadNetwork(grid.sidewalks, [...grid.footprints, ...street.footprints]);
+  const cached = world.rebuiltNetwork;
+  const rebuilt = cached && cached.inputs === JSON.stringify([grid.sidewalks, grid.footprints, street.footprints]) ? cached.network :
+    road.buildRoadNetwork(grid.sidewalks, [...grid.footprints, ...street.footprints]);
   const original = new Map(rebuilt.edges.map((e) => [e.id, e]));
   for (const row of stopLines.shifted) {
     const e = row.edge, x = e.sx + e.dx * e.len, z = e.sz + e.dz * e.len;
