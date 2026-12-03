@@ -10,13 +10,7 @@ const { loadModule } = require('./helpers/module.cjs');
 // other (docs/observations/ped-overlaps-2026-11-05.md).
 test('pedestrian routes do not U-turn over a crossing line or cross into a dead end', async () => {
   const config = await import('../js/city-config.js');
-  const { GEO } = await import('../js/geodata.js');
-  const quiet = { info() {}, log() {}, warn() {} };
-  const road = loadModule(readFileSync(join(__dirname, '../js/road-network.js'), 'utf8'), {
-    imports: { './city-config.js': config, './geodata.js': { GEO } },
-    globals: { console: quiet },
-    filename: 'road-network.js'
-  });
+  const road = await import('../js/road-network.js');
   const { createPedestrianRoutes } = loadModule(
     readFileSync(join(__dirname, '../js/pedestrian-routes.js'), 'utf8').replace(
       'return { along, across, next, crosswalks, segments, segmentsNear, ways: wayTracks, waysNear };',
