@@ -145,24 +145,29 @@ function auditCityLamps({ root = join(__dirname, '../..'), before = false } = {}
   };
 
   const N = 48;
+  // Every lamp uses the same radial probes. Evaluate the directions once without changing their order.
+  const directions = Array.from({ length: N }, (_, k) => {
+    const a = (k / N) * 2 * Math.PI;
+    return { dx: Math.cos(a), dz: Math.sin(a) };
+  });
   const curbDist = (x, z) => {
     if (!raised(x, z)) return 0;
     let prev = 0;
     for (let r = 0.05; r <= 3.0001; r += 0.05) {
       let hit = -1;
       for (let k = 0; k < N; k++) {
-        const a = (k / N) * 2 * Math.PI;
-        if (!raised(x + Math.cos(a) * r, z + Math.sin(a) * r)) {
+        const { dx, dz } = directions[k];
+        if (!raised(x + dx * r, z + dz * r)) {
           hit = k;
           break;
         }
       }
       if (hit >= 0) {
         let lo = prev, hi = r;
-        const a = (hit / N) * 2 * Math.PI;
+        const { dx, dz } = directions[hit];
         for (let it = 0; it < 8; it++) {
           const m = (lo + hi) / 2;
-          if (raised(x + Math.cos(a) * m, z + Math.sin(a) * m)) lo = m;
+          if (raised(x + dx * m, z + dz * m)) lo = m;
           else hi = m;
         }
         return hi;

@@ -50,11 +50,7 @@ function furnished(config, GEO) {
   return { network, pedRoutes, details };
 }
 
-test('all furnished regular crossings clear the last WALK entrant at their design speed before conflicting green', async () => {
-  const config = await import('../js/city-config.js');
-  const { GEO } = await import('../js/geodata.js');
-  config.resetSignalPlans();
-  const first = furnished(config, GEO);
+function assertRegularCrossings(config, first) {
   const disabled = first.network.nodes.filter((n) => n.signalTiming?.disabled);
   assert.ok(disabled.length > 0);
   for (const n of disabled) {
@@ -105,25 +101,15 @@ test('all furnished regular crossings clear the last WALK entrant at their desig
     const phaseTime = ((p.distance / (40 / 3.6) + shift - p.offset) % p.cycle + p.cycle) % p.cycle;
     assert.ok(Math.abs(phaseTime - (p.corridorGroup === 0 ? 0 : p.start1)) < 1e-8 || Math.abs(phaseTime - p.cycle) < 1e-8);
   }
-  const plans = () => config.SIGNAL_PLANS.map((p) => [p.cycle, p.green0, p.green1, p.offset, p.disabled]);
-  const initial = plans();
-  const second = furnished(config, GEO);
-  assert.equal(second.details.footprints.length, first.details.footprints.length,
-    'disabled heads retain identical static furniture on the next rebuild');
-  assert.equal(second.details.audioSignals.length, first.details.audioSignals.length);
-  assert.equal(second.network.edges.length, first.network.edges.length);
-  assert.deepEqual(plans(), initial, 'width and demand adjustments never accumulate between graph builds');
-});
+}
 
-test('Kaponiera site offsets shift only the two measured plans and survive graph rebuilds', async () => {
-  const { GEO } = await import('../js/geodata.js');
+function assertLocalOffsets(config, GEO) {
   const source = read('city-config.js');
   const table = source.match(/const SIGNAL_OFFSET_OVERRIDES = \[[^]*?\n\];/);
   assert.ok(table, 'the measured exceptions remain an explicit per-site table');
-  const load = (text) => loadModule(text, { imports: { './geodata.js': { GEO } } });
-  const config = load(source);
-  const control = load(source.replace(table[0], 'const SIGNAL_OFFSET_OVERRIDES = [];'));
-  furnished(config, GEO);
+  const control = loadModule(source.replace(table[0], 'const SIGNAL_OFFSET_OVERRIDES = [];'), {
+    imports: { './geodata.js': { GEO } }
+  });
   furnished(control, GEO);
   const overrides = new Map();
   for (const [x, z, offset] of [[-1134.8, 118.4, 12], [-1496.1, 232.3, 12]]) {
@@ -144,10 +130,31 @@ test('Kaponiera site offsets shift only the two measured plans and survive graph
     }
     assert.deepEqual(after, before, `plan ${p.index}: only the two local offsets may change`);
   }
-  // Furniture can leave stale cached display states until the next signal update; compare the rebuilt schedule.
-  const schedules = () => config.SIGNAL_PLANS.map((p) =>
-    [p.cycle, p.green0, p.start1, p.green1, p.offset, p.distance, p.walkSpeed, p.disabled]);
-  const initial = schedules();
-  furnished(config, GEO);
-  assert.deepEqual(schedules(), initial, 'local shifts never accumulate on rebuild');
+}
+
+test('furnished signal clearance and Kaponiera offsets', async (t) => {
+  const config = await import('../js/city-config.js');
+  const { GEO } = await import('../js/geodata.js');
+  config.resetSignalPlans();
+  const first = furnished(config, GEO);
+
+  // Compare pristine plans before the clearance probes update their cached display state.
+  await t.test('Kaponiera site offsets shift only the two measured plans', () => {
+    assertLocalOffsets(config, GEO);
+  });
+  await t.test('all regular crossings clear the last WALK entrant before conflicting green', () => {
+    assertRegularCrossings(config, first);
+  });
+  await t.test('signal adjustments and furniture remain stable after a graph rebuild', () => {
+    // Both checks can use the same rebuild. Compare schedules because furniture can leave stale display states.
+    const schedules = () => config.SIGNAL_PLANS.map((p) =>
+      [p.cycle, p.green0, p.start1, p.green1, p.offset, p.distance, p.walkSpeed, p.disabled]);
+    const initial = schedules();
+    const second = furnished(config, GEO);
+    assert.equal(second.details.footprints.length, first.details.footprints.length,
+      'disabled heads retain identical static furniture on the next rebuild');
+    assert.equal(second.details.audioSignals.length, first.details.audioSignals.length);
+    assert.equal(second.network.edges.length, first.network.edges.length);
+    assert.deepEqual(schedules(), initial, 'width, demand and offset adjustments never accumulate between graph builds');
+  });
 });
