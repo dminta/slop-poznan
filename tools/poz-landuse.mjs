@@ -129,8 +129,34 @@ const landuse = Object.fromEntries(OUT_KEYS.map((k) => [k, []]));
 const areas = Object.fromEntries(OUT_KEYS.map((k) => [k, 0]));
 for (const key of OUT_KEYS) {
   const ids = CLASSES.map((c, k) => (c.out === key ? k + 1 : 0)).filter(Boolean);
-  const m = new Raster(BX0, BZ0, BX1, BZ1, RES);
-  for (let i = 0; i < m.d.length; i++) m.d[i] = eligible[i] && !taken.d[i] && ids.includes(cls.d[i]) ? 1 : 0;
+  const wanted = new Uint8Array(CLASSES.length + 1);
+  for (const id of ids) wanted[id] = 1;
+  const selected = (i) => eligible[i] === 1 && taken.d[i] === 0 && wanted[cls.d[i]] === 1;
+  // A class's cells are a small part of the full detail box, so find their bbox first and open and trace only that box
+  // grown by two cells (the opening's reach, in cells). The cropped raster starts on the same world cell edge, so the
+  // traced rings keep their coordinates; outside it both masks are zero, exactly as in the full box.
+  let bi0 = cls.w, bi1 = -1, bj0 = cls.h, bj1 = -1;
+  for (let j = 0; j < cls.h; j++) {
+    const row = j * cls.w;
+    for (let i = 0; i < cls.w; i++) if (selected(row + i)) {
+      if (i < bi0) bi0 = i;
+      if (i > bi1) bi1 = i;
+      if (j < bj0) bj0 = j;
+      if (j > bj1) bj1 = j;
+    }
+  }
+  // No cell for this class: an all-zero mask, which traces to no components, so skip the empty raster entirely.
+  if (bi1 < 0) continue;
+  const m = new Raster(cls.x0 + (bi0 - 2) * RES, cls.z0 + (bj0 - 2) * RES,
+    cls.x0 + (bi1 + 2) * RES, cls.z0 + (bj1 + 2) * RES, RES);
+  for (let j = 0; j < m.h; j++) {
+    const gj = bj0 - 2 + j;
+    if (gj < 0 || gj >= cls.h) continue;
+    for (let i = 0; i < m.w; i++) {
+      const gi = bi0 - 2 + i;
+      if (gi >= 0 && gi < cls.w) m.d[j * m.w + i] = selected(gj * cls.w + gi) ? 1 : 0;
+    }
+  }
   m.open(2);
   const { components } = traceComponents(m, { minCells: MIN_CELLS, minHoleCells: MIN_HOLE_CELLS });
   for (const comp of components) {

@@ -441,7 +441,9 @@ The build reads only the committed `poz_*.json` snapshots. The current output co
     landmark site boxes grown 3 m (`GEO.landmarks` plus the Enea Stadion fallback of `city-config.js`) and every `water`
     ring grown 2 m (ponds inside a block are not holes of the block raster; an allotment patch lay over one). It opens the mask
     by 2 m, drops components under 400 m² and holes under 100 m², traces the rest (`traceComponents`), simplifies at 1 m
-    and stores the dominant edge direction as `ang`. Output on the 2026-11-30 snapshot: 114 allotment patches (382 ha, one with the pond cut out as a hole),
+    and stores the dominant edge direction as `ang`. Each class's mask, opening and tracing use only that class's bounding
+    box grown by two cells (the 2 m opening's reach), which gives the same output as the full detail box. Output on the
+    2026-11-30 snapshot: 114 allotment patches (382 ha, one with the pond cut out as a hole),
     22 garage (7 ha), 83 construction (65 ha), 165 meadow (225 ha), 9 farmland (13 ha), +95 KB. `tools/audit-landuse.mjs`
     measures the blank land per class and block ([record](observations/landuse-2026-11-30.md)).
   - `poz-roadgraph.mjs`: `buildRoadGraph(pieces, signalNodes, { service })`, called by the build script.
