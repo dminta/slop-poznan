@@ -399,30 +399,51 @@ const prop = new Uint8Array(W * H);
 // --- Greedy axis-aligned lot rects (largest rectangle in a histogram) ----------------------------------------------
 function maskRects(m, w, h, maxRects = 8, minSide = 8) {
   let total = 0;
-  for (let k = 0; k < w * h; k++) total += m[k];
+  const starts = new Int32Array(h);
+  const ends = new Int32Array(h);
+  for (let j = 0; j < h; j++) {
+    const row = j * w;
+    let start = w, end = 0;
+    for (let i = 0; i < w; i++) {
+      if (!m[row + i]) continue;
+      if (start === w) start = i;
+      end = i + 1;
+      total += m[row + i];
+    }
+    starts[j] = start;
+    ends[j] = end;
+  }
   const rects = [];
   const hist = new Int32Array(w);
-  const stack = new Int32Array(w + 1);
+  const stack = new Int32Array(w);
   let covered = 0;
   for (let it = 0; it < maxRects; it++) {
     hist.fill(0);
     let best = 0, bi0 = 0, bi1 = 0, bj0 = 0, bj1 = 0;
+    let prevStart = 0, prevEnd = 0;
     for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) hist[i] = m[j * w + i] ? hist[i] + 1 : 0;
-      let sp = 0;
-      for (let i = 0; i <= w; i++) {
-        const hh = i < w ? hist[i] : 0;
+      const start = starts[j], end = ends[j], row = j * w;
+      // Columns outside this row's occupied span break the histogram, even though we skip their stack entries.
+      if (start > prevStart) hist.fill(0, prevStart, Math.min(start, prevEnd));
+      if (end < prevEnd) hist.fill(0, Math.max(end, prevStart), prevEnd);
+      prevStart = start;
+      prevEnd = end;
+      let sp = 0, runStart = start;
+      for (let i = start; i <= end; i++) {
+        const hh = i < end ? (hist[i] = m[row + i] ? hist[i] + 1 : 0) : 0;
         while (sp && hist[stack[sp - 1]] >= hh) {
           const top = stack[--sp];
           const height = hist[top];
-          const left = sp ? stack[sp - 1] + 1 : 0;
+          const left = sp ? stack[sp - 1] + 1 : runStart;
           const width = i - left;
           if (height >= minSide && width >= minSide) {
             const area = height * width;
             if (area > best) { best = area; bi0 = left; bi1 = i - 1; bj0 = j - height + 1; bj1 = j; }
           }
         }
-        stack[sp++] = i;
+        // A zero marks where the next run starts. Only positive bars can contribute a rectangle.
+        if (hh) stack[sp++] = i;
+        else runStart = i + 1;
       }
     }
     // 2% (it was 6%): with the higher caps below, the deep holes of the big irregular blocks shrank from 115 k to
@@ -430,7 +451,17 @@ function maskRects(m, w, h, maxRects = 8, minSide = 8) {
     if (best < 120 || (rects.length && best < total * 0.02)) break;
     rects.push([bi0, bi1, bj0, bj1]);
     covered += best;
-    for (let j = bj0; j <= bj1; j++) for (let i = bi0; i <= bi1; i++) m[j * w + i] = 0;
+    for (let j = bj0; j <= bj1; j++) {
+      const row = j * w;
+      m.fill(0, row + bi0, row + bi1 + 1);
+      // Only a rectangle reaching an occupied margin can move that margin inward.
+      if (bi0 === starts[j]) {
+        while (starts[j] < ends[j] && !m[row + starts[j]]) starts[j]++;
+      }
+      if (bi1 + 1 === ends[j]) {
+        while (ends[j] > starts[j] && !m[row + ends[j] - 1]) ends[j]--;
+      }
+    }
     if (covered > total * 0.93) break;
   }
   return { rects, total, covered };

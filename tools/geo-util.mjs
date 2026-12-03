@@ -111,8 +111,9 @@ class Raster {
     const out = new Float32Array(w * h);
     const v = new Int32Array(Math.max(w, h));
     const zz = new Float64Array(Math.max(w, h) + 1);
-    const dt1 = (n, get, set) => {
-      for (let q = 0; q < n; q++) f[q] = get(q);
+    // Both passes use the same transform over a strided row or column of the output raster.
+    const dt1 = (n, start, stride) => {
+      for (let q = 0, i = start; q < n; q++, i += stride) f[q] = out[i];
       let k = 0;
       v[0] = 0;
       zz[0] = -INF;
@@ -129,14 +130,15 @@ class Raster {
         zz[k + 1] = INF;
       }
       k = 0;
-      for (let q = 0; q < n; q++) {
+      for (let q = 0, i = start; q < n; q++, i += stride) {
         while (zz[k + 1] < q) k++;
-        set(q, (q - v[k]) * (q - v[k]) + f[v[k]]);
+        const delta = q - v[k];
+        out[i] = delta * delta + f[v[k]];
       }
     };
     for (let i = 0; i < w * h; i++) out[i] = isSource(d[i]) ? 0 : INF;
-    for (let i = 0; i < w; i++) dt1(h, (q) => out[q * w + i], (q, val) => (out[q * w + i] = val));
-    for (let j = 0; j < h; j++) dt1(w, (q) => out[j * w + q], (q, val) => (out[j * w + q] = val));
+    for (let i = 0; i < w; i++) dt1(h, i, w);
+    for (let j = 0; j < h; j++) dt1(w, j * w, 1);
     return out;
   }
   // Morphological opening of the 1-cells with a disc of radius r metres
