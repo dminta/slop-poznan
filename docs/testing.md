@@ -1,16 +1,26 @@
 # Testing and local development
 
 No package.json or npm install is needed. The tests use only Node built-ins (`node:test`, `node:assert/strict`, `node:vm`);
-the browser loads three.js from the CDN. Verified on Node v26.12.1. Node 22+ is needed because importing `js/*.js`
-as ESM without a package.json depends on Node's automatic module-syntax detection.
+the browser loads three.js from the CDN. Node 22.12+ is needed for automatic module-syntax detection and synchronous
+`require()` of ES modules without a package.json.
 
 ## Commands (verified)
 
-- Full suite: `node --test tests/`. 598 tests, about 124 s under concurrent traffic audits (2026-11-12). Most time is spent in `tests/geodata.test.mjs`, which runs the full `tools/build-poznan.mjs` in a temp copy of the repo with `--max-old-space-size=8192`, the five-minute traffic-flow regression, and the signal-head and pedestrian-route audits.
-- Quick loop that skips the geodata rebuild: `node --test tests/*.cjs` (about 9 s, most of it `road-network`, `tram-infra` and `tram-clearance` building the network and the street furniture on the real Poznań graph, and `buildings-density` running `buildCityBlocks` twice).
+- During iteration, run the affected test files, for example `node --test tests/cameras.test.cjs`. Use the source and
+  fixture descriptions below to select related tests; the full suite remains necessary for broad validation.
+- Full suite: `node --test --test-concurrency=2 "tests/**/*.test.{cjs,mjs}"`. The limit runs at most two test files at
+  once, reducing contention; individual tests can start child processes. Change the limit to suit the machine. The suite
+  includes `tests/geodata.test.mjs`, which runs the
+  full `tools/build-poznan.mjs` in a temp copy with `--max-old-space-size=8192`, the five-minute traffic-flow regression,
+  and signal-head and pedestrian-route audits. Omitting the concurrency limit can run many expensive
+  world builds concurrently and can finish substantially sooner at higher CPU and memory load: on one machine the
+  two-file run took 400 s versus 135 s with Node's default concurrency. The quoted glob works on Node 22, whose test
+  runner does not accept a directory argument.
+- To skip the geodata rebuild when it is unrelated, `node --test --test-concurrency=2 "tests/**/*.test.cjs"` runs the CommonJS
+  tests. This also skips all other `.mjs` tests, including traffic and pedestrian audits, so it is not a full-suite substitute.
 - `tests/tree-sweep.test.cjs` runs `createLevelSweep` (`js/trees.js`) against a verbatim copy of the old full level loop (`tests/helpers/tree-sweep.cjs`) over recorded-style camera paths and both tree profiles, asserting identical `lod[]` and change lists (ids, order, transitions) after every update; `node tools/bench-tree-sweep.mjs [trees.json]` times both.
 - One file: `node --test tests/cameras.test.cjs`. Running `node tests/cameras.test.cjs` directly also works.
-- By test name: `node --test --test-name-pattern="police" tests/`
+- By test name: `node --test --test-name-pattern="police" tests/traffic.test.cjs`
 - Serve the app: `python3 -m http.server 8000` from the repo root, then open `http://localhost:8000/`. Any static server works. There is no build step, and `.js` is served as `text/javascript`. Three.js loads from jsDelivr (`three@dev`) through the import map in `index.html`, so the page needs network access. `localhost` counts as a secure context, which WebGPU requires.
 - `.gitignore` contains only `.DS_Store`. Nothing is generated except `js/geodata.js`, which is committed.
 
@@ -192,7 +202,7 @@ Behaviour to know when writing a test:
 
 ## Writing a new test
 
-- Name it `tests/<area>.test.cjs` so `node --test tests/` picks it up. Use `require('node:test')` and `require('node:assert/strict')`. Read the source with `readFileSync(join(__dirname, '../js/x.js'), 'utf8')` and pass it to `loadModule`. Model it on `tests/vehicle-lights.test.cjs` (a tiny `SpotLight`/`Vector3` stub for `'three/webgpu'`) or `tests/cameras.test.cjs` (`window`/`document` globals with event-target fakes).
+- Name it `tests/<area>.test.cjs` so the full-suite glob picks it up. Use `require('node:test')` and `require('node:assert/strict')`. Read the source with `readFileSync(join(__dirname, '../js/x.js'), 'utf8')` and pass it to `loadModule`. Model it on `tests/vehicle-lights.test.cjs` (a tiny `SpotLight`/`Vector3` stub for `'three/webgpu'`) or `tests/cameras.test.cjs` (`window`/`document` globals with event-target fakes).
 - Stub only the Three.js surface the path touches, as small classes. Do not try to load real three.js in tests, because the repo has no local copy.
 - Use `.mjs` only when you need real ESM or child processes (`import.meta.url`, `spawnSync`, `await import`), as `geodata.test.mjs` and `overpass.test.mjs` do. `overpass.test.mjs` tests `tools/overpass.sh` with a fake `curl` on `PATH` in a temp dir. Tests write only to `os.tmpdir()`, never into the repo.
 

@@ -14,7 +14,9 @@ There is no build or npm install. The page needs network access for three.js (a 
 commit through jsDelivr) and fonts.
 Explore on foot, drive, cycle or fly using the mode buttons; the map provides search, destinations and teleports.
 
-Run the tests with Node 22+: `node --test tests/`. See [testing and local development](docs/testing.md) for focused
+Run the full suite with Node 22.12+: `node --test --test-concurrency=2 "tests/**/*.test.{cjs,mjs}"`.
+The two-file limit reduces contention but can increase elapsed time; adjust it to suit your machine.
+See [testing and local development](docs/testing.md) for focused
 commands and browser verification.
 
 ## Development docs

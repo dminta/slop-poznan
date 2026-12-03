@@ -5,6 +5,9 @@ import test from 'node:test';
 import { buildWorld } from '../tools/bench-world.mjs';
 
 const audit = fileURLToPath(new URL('../tools/audit-tram-opposing-lanes.mjs', import.meta.url));
+// Both geometry checks only read the network, so they can share the expensive world build.
+let network;
+const getNetwork = () => network || (network = buildWorld({ noPeds: true }).network);
 
 test('opposing-lane audit lists used street runs and counts off-street and unused track separately', () => {
   const result = spawnSync(process.execPath, [audit], { encoding: 'utf8' });
@@ -49,7 +52,7 @@ test('opposing-lane audit lists used street runs and counts off-street and unuse
 });
 
 test('a station profile shifts the Głogowska 4257 lane smoothly across the bend', () => {
-  const { network } = buildWorld({ noPeds: true });
+  const network = getNetwork();
   const edge = network.edges.find((e) => Math.hypot(e.sx + 2987, e.sz - 2474.8) < 2);
   assert.ok(edge && edge.laneShift, 'edge 4584 carries a station profile');
   const max = Math.max(...edge.laneShift.map((p) => Math.abs(p.d)));
@@ -67,7 +70,7 @@ test('a station profile shifts the Głogowska 4257 lane smoothly across the bend
 });
 
 test('the strip pass clears the two constant-shift lanes without losing a lane', () => {
-  const { network } = buildWorld({ noPeds: true });
+  const network = getNetwork();
   const strzelecka = network.edges.find((e) => Math.hypot(e.sx + 35.3, e.sz - 519.9) < 1);
   const wierzbiecice = network.edges.find((e) => Math.hypot(e.sx + 865, e.sz - 977.5) < 1);
   assert.ok(strzelecka, 'the Strzelecka stub stays in the graph');

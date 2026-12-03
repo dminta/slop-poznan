@@ -9,7 +9,9 @@ decisions and measurements are preserved in `docs/archive/poznan-plan.md`. Legac
 migration paths; check `docs/architecture.md` before changing them.
 
 ## Commands
-- Tests: `node --test tests/` (~34 s, mostly the geodata rebuild and traffic regression); quick loop: `node --test tests/*.cjs` (~9 s). Node 22+.
+- Tests: run the affected test files during iteration, e.g. `node --test tests/cameras.test.cjs`. For a full suite use
+  `node --test --test-concurrency=2 "tests/**/*.test.{cjs,mjs}"` to limit concurrent test files; it includes the expensive
+  geodata rebuild and traffic and pedestrian audits. Node 22.12+. See `docs/testing.md` for choosing checks.
 - Traffic or pedestrian-behaviour changes: judge them with `node tools/accept-traffic.mjs --base <ref>` (20 fresh seeds, paired
   CIs; `docs/testing.md` "Accepting traffic changes"), never on the eight historical seeds alone.
 - Serve: `python3 -m http.server 8000` from the repo root, then open `http://localhost:8000/` in a WebGPU browser (needs network
