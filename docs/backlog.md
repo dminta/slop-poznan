@@ -382,16 +382,25 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 - Trace the remaining roadway vehicle–walker overlaps.
   - **Centrum browser verification:** The local 5958 → 473 fix holds the zebra until the articulated trailer clears
-    its full band. Both seed 151 roadway encounters disappear, and the 20-seed acceptance run passes. Verify the
-    trailer and walker at the crossing in the rendered scene. [Furnished replay and acceptance](observations/centrum-furnished-crosswalk-2026-12-03.md#trailer-based-reservation).
+    its full band. Both seed 151 roadway encounters disappear, and the 20-seed acceptance run passes. Verified in the
+    rendered scene on 2026-12-03 on WebGPU high and WebGL2 low at midday: the walker stays at the curb until the
+    trailer's rear corner has passed the band (trailer rear 0.36 m past the band edge at the last held frame),
+    then crosses.
+    [Furnished replay and acceptance](observations/centrum-furnished-crosswalk-2026-12-03.md#trailer-based-reservation).
+    [Browser check](observations/browser-checks-walker-reservations-2026-12-03.md).
   - **Jeżyce:** The 5001 → 4697 → 4703 right turn now keeps its incoming-side reservation until the turning body has
     left the walking line: `configureJezyceTurnCrossing` sweeps that one lane-0 connector with the widest car's body
     and raises its `crosswalkEnd` from the nominal 6.05 m to 14.95 m. The seed 113/149/157 roadway overlaps at
     (−2028.8, −531.3) are gone. The general per-turn sweep was rejected (718 connectors lengthened, no acceptance
     gain; it also re-timed traffic into a turning-body-over-curb encounter at (−2039.9, −596.5) in two seeds, which
-    is a waiting-pedestrian position behind the paint, not a reservation release). Browser verification of the
-    rendered turn and walker remains open.
+    is a waiting-pedestrian position behind the paint, not a reservation release). Verified in the rendered scene on
+    2026-12-03 on both backends: the far-curb walker is held until release at cs 18.29 m, with the body 1.0 m clear of
+    the walking line and 0.36 m minimum centre-to-body clearance; the audit point at (−2028.8, −531.3) still lies
+    0.42 m inside the body at closest approach, while the held walker stays 0.36 m clear; the (−2039.9, −596.5)
+    waiting-pedestrian reading was confirmed with a pinned probe pedestrian (body 0.85 m over the hold line while the
+    side-2 reservation held).
     [Record](observations/jezyce-turn-reservation-2026-12-03.md).
+    [Browser check](observations/browser-checks-walker-reservations-2026-12-03.md).
   - **2026-12-03 roadway census:** 4 roadway-only and no mixed encounters remain among 120 road-vehicle overlaps.
     Poznań Główny seed 73 (18 m bus 207, −1.27 m) is a bus stored across the node 161 zebra: its rear overlaps walkers
     from 158.73 s at 0 m/s, and the counted overlap begins only when the stored bus pulls away at 160.60 s; the
