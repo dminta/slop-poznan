@@ -598,7 +598,7 @@ test('the land raster near-water block skip reproduces the full chamfer on every
   let compared = 0, water = 0;
   for (let k = 0; k < D.length; k++) {
     const expected = LAND_CODE[k] === 2 ? 255 : Math.min(255, Math.round(D[k]));
-    assert.equal(LAND_DIST[k], expected, `land distance at cell ${k}`);
+    if (!Object.is(LAND_DIST[k], expected)) assert.equal(LAND_DIST[k], expected, `land distance at cell ${k}`);
     if (LAND_CODE[k] === 0) water++;
     compared++;
   }
