@@ -657,13 +657,35 @@ test('the Jezyce turn holds its incoming zebra while the rear corners still swee
   assert.equal(other.crosswalkEnd, undefined, 'only this junction gets the wider sweep');
 });
 
-test('only the Jezyce turn connector is widened in the reduced benchmark network', async () => {
+let crossingWorld;
+async function buildCrossingWorld() {
   const { buildWorld } = await import('../tools/bench-world.mjs');
+  return crossingWorld ??= buildWorld({ noPeds: true, noTrams: true });
+}
+
+test('the Stare Miasto straight connector reserves the third-arm zebra it sweeps', async () => {
+  const { network, traffic } = await buildCrossingWorld();
+  const node = network.nodes.find((n) => Math.hypot(n.x + 53.07, n.z + 294.87) < 0.1);
+  const crossing = traffic.crosswalks.find((c) => c.node === node && c.side === 0);
+  assert.ok(crossing, 'node 1270 has a side-0 zebra');
+  const edge = node.arms.find((arm) => arm.side === 1).in;
+  const move = edge.moves.find((m) => m.turn === 'S');
+  assert.equal(move.crossing.node, node, 'the move is linked to the third arm\'s crossing');
+  assert.equal(move.crossing.side, 0, 'entry now asks the side the straight connector sweeps');
+  assert.equal(edge.moves.find((m) => m.turn === 'R').crossing, undefined, 'the right turn is not linked');
+  // The 18.18 m connector's body leaves the side-0 tracks at 15.25 m, less a van's 2.8 m half length.
+  const curve = network.connector(edge, 0, move.to, move.out[0]);
+  assert.ok(Math.abs(curve.crosswalkEnd - 12.7) < 0.01, `${curve.crosswalkEnd}`);
+});
+
+test('only the Jezyce turn connector is widened in the reduced benchmark network', async () => {
   const { loadModule } = require('./helpers/module.cjs');
   const { configureCompoundCrossings, configureJezyceTurnCrossing } = loadModule(
     readFileSync(join(__dirname, '../js/road-network.js'), 'utf8'),
     { imports: { './city-config.js': {}, './geodata.js': { GEO: {} } } });
-  const { network, traffic } = buildWorld({ noPeds: true, noTrams: true });
+  const { network, traffic } = await buildCrossingWorld();
+  // The before-control reconfigures the graph in place. Drop the cache before running it.
+  crossingWorld = undefined;
   const connectors = [];
   for (const edge of network.edges) {
     for (const move of edge.moves) {
