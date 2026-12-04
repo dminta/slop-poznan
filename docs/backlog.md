@@ -98,7 +98,7 @@ A task that closes an item removes it from this file in the same commit and move
   seed 5's 3→2 merge at `(-1497, 198)` into a 16 s / 60 s green. A further gain needs a signal-plan change passing the capacity
   investigation's gates. History:
   at `8c41595` (8 seeds × 7 districts, 5 min; historical seeds only: on HEAD, seed 61 has a Jeżyce deadlock at
-  link 4685 (-2069, -470), under diagnosis in bl-gaps-1) every hold > 120 s and
+  link 4685 (-2069, -470), [traced 2026-12-04](observations/jezyce-seed61-deadlock-2026-12-04.md)) every hold > 120 s and
   every deadlock is in Kaponiera: 12.6 km/h, 51.3 % stopped, worst wait 145 s, held > 60 s 133, > 120 s **13**,
   **1** deadlock, 2 box-stuck seeds (from 12.3 km/h, 52.2 %, 155 s, 167 / 21 / 5 / 3 at `3279f75`). `6d70c71` broke
   the tram → car → (car →) own proxy → tram cycles (seeds 1, 7, 99 and one of seed 5's): the tram's road-car gate now
@@ -154,6 +154,10 @@ A task that closes an item removes it from this file in the same commit and move
   [2026-11-08 trace and rejected variants](observations/kaponiera-traffic-2026-11-08.md),
   [Centrum trace](observations/merge-starvation-2026-11-07.md),
   [per-second left-turn/tram trace](observations/left-turn-tram-2026-11-04.md).
+- **Jeżyce seed 61 deadlock correction (2026-12-04):** the "every hold > 120 s and every deadlock is in Kaponiera"
+  statement above is an eight-historical-seed result; on the 20 fresh acceptance seeds the only deadlock is seed 61's
+  **89 s** Jeżyce cycle at (-2069, -470), a car → in-box left-turner → bus → tram loop that ends only when the blocked
+  tram is retired for standing 90 s. [Record](observations/jezyce-seed61-deadlock-2026-12-04.md).
 - **Car–tram body overlaps:** **seed-noise caveat (2026-11-15):** the curb fix (`9798737`) reads 44 pairs on the eight historical seeds but 46 vs 56 pre-fix on twelve fresh seeds (all 20: 90 vs 84, 4.5 vs 4.2 per seed); it is resampling noise, no rule change ([record](observations/curb-fix-traffic-2026-11-15.md)). **Round 3 baseline (pre-fix random stream): 28 pairs** over eight historical seeds
   (Jeżyce 16, Kaponiera 7, Centrum 2, Rataje 2, Stare Miasto 1). The user accepts the extra pair from the two
   Kaponiera +12 s signal offsets (27 → 28) in exchange for reducing long holds 11 → 4 without new deadlocks.
