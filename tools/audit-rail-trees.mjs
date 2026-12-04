@@ -8,9 +8,10 @@ import { runAudit } from './audit-tree-clearance.mjs';
 const NISKA = { minX: -1451, maxX: -1191, minZ: -963, maxZ: -573 };
 const nearNiska = (t) => t.x >= NISKA.minX && t.x <= NISKA.maxX && t.z >= NISKA.minZ && t.z <= NISKA.maxZ;
 
-async function runRailTreeAudit({ before = false } = {}) {
+async function runRailTreeAudit({ before = false, world = null } = {}) {
+  if (before && world) throw new Error('The historical audit must build its own world');
   const oldSource = (name) => execFileSync('git', ['show', `eed1a16:js/${name}.js`], { encoding: 'utf8' });
-  const world = await runAudit({ worldOnly: true, ...(before ? {
+  world ??= await runAudit({ worldOnly: true, ...(before ? {
     gridSource: oldSource('city-grid'), streetSource: oldSource('street-details'), buildingSource: oldSource('buildings')
   } : {}) });
   const { sites, GEO, config, treesMod } = world;

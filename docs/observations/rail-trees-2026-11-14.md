@@ -113,16 +113,17 @@ separately so those conservative cases are not claimed as visible ballast overla
 ```sh
 node tools/audit-rail-trees.mjs --before
 node tools/audit-rail-trees.mjs
-node --test tests/rail-trees.test.cjs
-node --test tests/
+node --test --test-name-pattern='all tree placers|historical rail-tree audit' \
+  tests/signal-geometry.test.mjs tests/rail-trees.test.cjs
+node --test --test-concurrency=2 'tests/**/*.test.{cjs,mjs}'
 ```
 
 The audit emits every offending tree's coordinates, source, centreline distance, canopy radius, penetration,
 trunk/canopy flags, rail index and Niska membership. `--sites output.json` additionally writes the collected site
 records without collider objects, for exact record comparison. A nonzero overlap count exits with status 1.
-`tests/rail-trees.test.cjs` pins zero overlaps after the fix and verifies the baseline catches Niska, mapped trees,
-park trees and the conservative trunk-envelope case. Existing distribution/collider pins are re-derived from their own reduced fixture;
-its omissions and build order differ from this audit, so its totals are not substituted for full-world counts.
+`tests/signal-geometry.test.mjs` pins zero overlaps after the fix. `tests/rail-trees.test.cjs` verifies the baseline
+catches Niska, mapped trees, park trees and the conservative trunk-envelope case. The distribution and collider checks
+use a reduced fixture with its own inputs and build order.
 
 ## Existing test pins
 

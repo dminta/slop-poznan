@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { auditSignalSpans, buildSignalAuditWorld } from '../tools/audit-signal-spans.mjs';
 import { runAudit } from '../tools/audit-tree-clearance.mjs';
+import { runRailTreeAudit } from '../tools/audit-rail-trees.mjs';
 
 let world, treeWorld;
 function signalWorld() {
@@ -22,6 +23,18 @@ test('tree clearance audit: zero trunks inside colliders and zero crown-wall ove
   assert.equal(result.citySummary.inside, 0, 'zero trunks inside building/landmark/bridge colliders');
   assert.equal(result.citySummary.crownIntersects, 0, 'zero crown-wall overlaps under clearance rule');
   treeWorld = result.world;
+});
+
+// Run before signal placement mutates the shared world; a focused run builds its own current world.
+test('all tree placers keep trunks and instance-scaled canopy envelopes off mainline ballast', async () => {
+  const after = await runRailTreeAudit({ world: treeWorld });
+  assert.equal(after.halfBed, 2.5, 'use the renderer’s shared 5 m ballast foot');
+  assert.ok(after.trees > 100000, 'audit the full furnished world');
+  assert.ok(after.niskaTrees > 50, 'retain trees in the reported neighbourhood');
+  assert.equal(after.count, 0, 'no trunk or crown envelope reaches a mainline corridor');
+  assert.equal(after.renderedCount, 0, 'no trunk or crown envelope reaches rendered ballast');
+  assert.equal(after.renderedTrunkCount, 0, 'no square trunk collider intersects a rendered bed');
+  assert.equal(after.niskaCount, 0, 'Niska is clear');
 });
 
 // Regression checks for the 2026-12-01 L17.5 side-head and overhead-head visual fixes on the full-collider world:
