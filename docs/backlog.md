@@ -272,7 +272,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
-  through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.
+  through the real plan; all 26 road heads were also sampled on WebGL2 low on 2026-12-04 (forced red, all visible,
+  [record](observations/demand-crossings-webgl2-2026-12-04.md)); natural requests and all approaches remain only
+  partially sampled.
   The standalone audit now matches all 26 recorded browser nodes. The 23-node list dates to 2026-11-15.
   The current bare fixture has 25 because a signal pole blocks node 4178's zebra landing.
   ([reconciliation, 2026-12-02](observations/demand-crossings-audit-2026-12-02.md)).
