@@ -50,9 +50,15 @@ async function buildCity() {
       console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
       Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
     },
-    filename: 'buildings.js'
+    filename: 'buildings.js',
+    fastGlobals: true
   });
-  built = { config, city: buildCityBlocks(stub), GEO, shopFrontBoxes, shopFrontsOverlap };
+  const city = buildCityBlocks(stub);
+  let generated;
+  built = {
+    config, city, GEO, shopFrontBoxes, shopFrontsOverlap,
+    get generated() { return generated ??= generatedByBlock(config, city); }
+  };
   return built;
 }
 
@@ -353,8 +359,7 @@ function districtShares(config, gen, district) {
 }
 
 test('villa districts, Chartowo and the hospital campuses come out near their real built share', async () => {
-  const { config, city } = await buildCity();
-  const gen = generatedByBlock(config, city);
+  const { config, generated: gen } = await buildCity();
   // Measured (generated / real, buildable blocks): Sołacz 6.2 / 6.4 %, Winiary 17.8 / 17.0, Ogrody 16.2 / 16.0,
   // Grunwald Południe 18.3 / 16.7, Warszawskie-Pomet-Maltańskie 13.8 / 11.2, Chartowo 14.0 / 12.5. The 1.25 ceiling
   // (it was 1.2) leaves room for the restored mapped objects and fallback frontages: block objects are now reserved
@@ -698,16 +703,14 @@ test('every courtyard slab stays inside its block, off the pavement and clear of
 });
 
 test('a block with no mapped building stays empty', async () => {
-  const { config, city } = await buildCity();
-  const gen = generatedByBlock(config, city);
+  const { config, generated: gen } = await buildCity();
   const naramowice = config.BLOCKS.filter((b) => b.district === 'Naramowice' && !b.buildings && b.area > 100000);
   assert.ok(naramowice.length >= 1);
   for (const b of naramowice) assert.equal(gen.get(b.id) || 0, 0);
 });
 
 test('park blocks with mapped buildings are built while unmapped park blocks stay empty', async () => {
-  const { config, city } = await buildCity();
-  const gen = generatedByBlock(config, city);
+  const { config, generated: gen } = await buildCity();
   const parkWithBldgs = config.BLOCKS.filter((b) => b.park > 0.6 && !b.median && b.buildings > 0);
   const parkWithoutBldgs = config.BLOCKS.filter((b) => b.park > 0.6 && !b.median && !b.buildings);
   assert.ok(parkWithBldgs.length > 0);
