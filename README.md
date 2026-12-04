@@ -15,7 +15,7 @@ commit through jsDelivr) and fonts.
 Explore on foot, drive, cycle or fly using the mode buttons; the map provides search, destinations and teleports.
 
 Run the full suite with Node 22.12+: `node --test --test-concurrency=2 "tests/**/*.test.{cjs,mjs}"`.
-The two-file limit reduces contention but can increase elapsed time; adjust it to suit your machine.
+On a machine with spare CPU and memory, try `--test-concurrency=6` to run the same suite sooner.
 See [testing and local development](docs/testing.md) for focused
 commands and browser verification.
 

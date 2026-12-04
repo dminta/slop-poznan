@@ -9,13 +9,14 @@ the browser loads three.js from the CDN. Node 22.12+ is needed for automatic mod
 - During iteration, run the affected test files, for example `node --test tests/cameras.test.cjs`. Use the source and
   fixture descriptions below to select related tests; the full suite remains necessary for broad validation.
 - Full suite: `node --test --test-concurrency=2 "tests/**/*.test.{cjs,mjs}"`. The limit runs at most two test files at
-  once, reducing contention; individual tests can start child processes. Change the limit to suit the machine. The suite
-  includes `tests/geodata.test.mjs`, which runs the
-  full `tools/build-poznan.mjs` in a temp copy with `--max-old-space-size=8192`, the five-minute traffic-flow regression,
-  and signal-head and pedestrian-route audits. Omitting the concurrency limit can run many expensive
-  world builds concurrently and can finish substantially sooner at higher CPU and memory load: on one machine the
-  two-file run took 400 s versus 135 s with Node's default concurrency. The quoted glob works on Node 22, whose test
-  runner does not accept a directory argument.
+  once, reducing contention. The suite includes `tests/geodata.test.mjs`, which runs the
+  full `tools/build-poznan.mjs` in a temp copy with `--max-old-space-size=8192`. It also includes the traffic-flow
+  regression covering five simulated minutes and the signal-head and pedestrian-route audits. The quoted glob works on
+  Node 22, whose test runner does not accept a directory argument.
+- Faster full suite on machines with spare CPU and memory: `node --test --test-concurrency=6 "tests/**/*.test.{cjs,mjs}"`.
+  On a Mac with 18 available CPUs, 48 GB RAM and Node 26.14.0, all 789 tests passed in 73 s at concurrency 6 and 176 s
+  at concurrency 2 in single runs while other benchmarks were active. The limit counts test files. Individual files can
+  also spawn child processes, so keep the two-file limit when CPU or memory is tight.
 - To skip the geodata rebuild when it is unrelated, `node --test --test-concurrency=2 "tests/**/*.test.cjs"` runs the CommonJS
   tests. This also skips all other `.mjs` tests, including traffic and pedestrian audits, so it is not a full-suite substitute.
 - `tests/tree-sweep.test.cjs` runs `createLevelSweep` (`js/trees.js`) against a verbatim copy of the old full level loop (`tests/helpers/tree-sweep.cjs`) over recorded-style camera paths and both tree profiles, asserting identical `lod[]` and change lists (ids, order, transitions) after every update; `node tools/bench-tree-sweep.mjs [trees.json]` times both.
