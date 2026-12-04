@@ -36,7 +36,6 @@ A task that closes an item removes it from this file in the same commit and move
      landuse tag (`landfill` 0.1 ha and `vineyard` 0.0 ha omitted; `flowerbed` yields 0 patches >= 400 m² past the
      kerb inset). `brownfield`, `quarry`, `plant_nursery`, `village_green`, `orchard` and `farmyard` are furnished
      ([initial record](observations/landuse-2026-11-30.md), [remaining classes](observations/landuse-remaining-2026-12-01.md)).
-- Real-device `?stats=1` reports (phone, integrated-GPU laptop, iPad Safari): see "Performance on older devices", step 1.
 - Whether to move the 199 side-head stop lines on 10-12 m links instead of keeping L17.5: see "Stop lines versus Table 7.2", item (2).
 - Whether to pursue further tram braking tuning: see "Tram braking follow-up".
 
@@ -257,8 +256,8 @@ share are not thinned; [central-density record](observations/central-density-202
   ([record](observations/perf-trees-2026-11-11.md): the Centrum drone drops 488 of 1,879 draws and 72 % of tree
   triangles; Rynek −85 draws at street level; high is pixel-identical), and draw-call batching (roofs merged per
   piece, lamp mast + housing merged, cheap-prop culling cells, merged prop shadow stand-ins on high only; see
-  [record](observations/perf-draw-calls-2026-11-11.md) for the rebased ablation). Not yet measured on a real phone or
-  integrated GPU; `?stats=1` shows a copyable report for that.
+  [record](observations/perf-draw-calls-2026-11-11.md) for the rebased ablation). Real-device measurement with
+  `?stats=1` was dropped by the user on 2026-12-04.
   Retained JS heap after GC is now ~843 MB high / ~780 MB low: after the first captured-scope release
   (−104 MB, [record](observations/perf-heap-2026-11-11.md)), the second pass releases local building/tree/road staging
   and packs immutable footprint queries (a further ~43 MiB per tier, with equivalent graph hashes and unchanged frame
@@ -280,13 +279,12 @@ share are not thinned; [central-density record](observations/central-density-202
   Cached per-pass chunk boxes reduce submitted triangles by up to 10% with fewer draws and unchanged programs;
   GPU-time savings remain unproven ([record](observations/perf-culling-2026-11-12.md)).
   Next steps, in order:
-  1. **Measure real devices** with `?stats=1` (a phone in the default low tier, an integrated-GPU laptop, an iPad in
-     Safari where the GPU model is masked) and let those reports pick the next target; extend the GPU table in
-     `graphics-quality.js` from them.
-  2. **Scene shader compile** still takes ~1 s on this Mac; use real-device reports to justify further material
+  1. ~~Measure real devices with `?stats=1`~~ dropped by the user (2026-12-04); the steps below start only if the user
+     asks for more performance work.
+  2. **Scene shader compile** still takes ~1 s on this Mac; only on request: further material
      consolidation, and keep the full warm-up until deferred first-use hitches can be ruled out.
   3. **JS heap** (~843 MB high / ~780 MB low retained): runtime land rasters, scene/geometry buffers, remaining
-     route/collider/guide indexes and shader NodeData (~38 MB) dominate. Use real-device measurements to justify
+     route/collider/guide indexes and shader NodeData (~38 MB) dominate. On request only:
      further exact packing or geometry deduplication; shader-cache release needs a renderer-supported lifecycle.
      Post-upload attribute release remains unsafe in the pinned three.js; keep GEO/BLOCKS late-reader inputs.
   4. **Remaining boot work** after thirteen passes: Current figure (2026-12-04, `b5e2e70`): the headless world
@@ -335,7 +333,7 @@ share are not thinned; [central-density record](observations/central-density-202
      `x`-range branches in `pointInPolyIndexed`, a separate `_mainlineCells` map in `railWithin`, or lower-bound binary
      search in `curvePoint`.
      Workers or deferral would need
-     pure layout/buffer boundaries (cityGrid + traffic: 17.64 s upper-bound budget), justified by real-device reports.
+     pure layout/buffer boundaries (cityGrid + traffic: 17.64 s upper-bound budget), only on request.
      The [worker boundary study](observations/perf-workers-2026-11-12.md) stopped at Stage 1: production remains
      synchronous and there is no `?workers=0` or worker path. The large phases are mostly pure logic, but a worker
      on the current chain can overlap only the next independent branch. Runtime signal heads (5.56 s) model
@@ -347,9 +345,9 @@ share are not thinned; [central-density record](observations/central-density-202
      modules returning flat typed-array records, and a multi-stage pipeline measured under worker throttling and a
      process-peak budget. The raw cyclic network is not a cloneable boundary.
   5. **Remaining off-screen instances:** masts, local gas lanterns and members of intersecting chunks still dominate;
-     use real-device reports to justify a conservative hierarchy/range approach, measuring per-pass CPU and buffer
+     a conservative hierarchy/range approach, only on request, measuring per-pass CPU and buffer
      uploads. Smaller heavy-mesh cells added 52–232 draws for only 0.7–2.6% extra triangle savings and were rejected.
-  6. Tree LOD / draw distance for the high tier (low already has its own profile), only if real devices need it.
+  6. Tree LOD / draw distance for the high tier (low already has its own profile), only on request.
   7. **High-altitude panoramic vistas** were the draw peak (Winogrady `wp5`: 2,039 scene draws on High / 1,584 on Low from
      chunk accumulation across 3–8 km of city). Done: a far-block merge for the 1 km static chunks and per-landmark steel/gold
      batching (−34 % high / −44 % low on WebGPU and WebGL2, merge on/off bit-identical,
