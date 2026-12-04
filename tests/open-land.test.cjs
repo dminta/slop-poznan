@@ -250,7 +250,7 @@ function openGroundWorld() {
     globals: { Math, Map, Set, Object, Array, Number, Float32Array },
     filename: 'landuse.js'
   });
-  return { buildOpenGround: m.buildOpenGround, mats };
+  return { buildOpenGround: m.buildOpenGround, placeOpenTrees: m.placeOpenTrees, mats };
 }
 
 test('buildOpenGround merges patches per 512 m cell at y 0.262 on one lawn material', () => {
@@ -275,4 +275,39 @@ test('buildOpenGround merges patches per 512 m cell at y 0.262 on one lawn mater
   assert.equal(mats.length, 1, 'one lawn material instance for every cell');
   assert.ok(new Set([...r.cells.values()].map((mesh) => mesh.material)).size === 1);
   assert.equal(JSON.stringify(buildOpenGround([]).stats), JSON.stringify({ patches: 0, cells: 0, tris: 0, ha: 0 }));
+});
+
+test('placeOpenTrees: sparse deterministic tier-1 trees keep out of holes, blockers and other trees', () => {
+  const { placeOpenTrees } = openGroundWorld();
+  const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
+  const patches = [[0, box(0, 600, 0, 600), box(200, 400, 200, 400)]]; // 36 ha - 4 ha = 32 ha
+  const fp = [[{ x: 100, z: 100 }, { x: 110, z: 100 }, { x: 110, z: 110 }, { x: 100, z: 110 }]];
+  const run = (extra = {}) => {
+    const treeSites = [{ x: 50, y: 0.2, z: 50, scale: 1, species: 0, tier: 1 }], propColliders = [];
+    const sites = placeOpenTrees(patches, { footprints: new Map([[0, fp]]), colliders: [{ minX: 300, maxX: 310, minZ: 50, maxZ: 60 }],
+      treeSites, propColliders, ...extra });
+    return { sites, treeSites, propColliders };
+  };
+  const a = run(), b = run();
+  assert.deepEqual(a.sites, b.sites, 'deterministic');
+  const perHa = a.sites.length / 32;
+  // A synthetic patch loses nothing to the city's clearances (the real city keeps about half: 0.8 per ha), so 25 % of a 36 m grid
+  assert.ok(perHa >= 0.5 && perHa <= 2, `${a.sites.length} trees, ${perHa.toFixed(2)} per ha`);
+  assert.equal(a.treeSites.length, 1 + a.sites.length, 'sites are appended to treeSites');
+  assert.equal(a.propColliders.length, a.sites.length, 'one trunk collider each');
+  const all = [{ x: 50, z: 50 }, ...a.sites];
+  for (const t of a.sites) {
+    assert.equal(t.tier, 1);
+    assert.ok(t.collider && t.collider.isTrunk && a.propColliders.includes(t.collider));
+    assert.ok(!(t.x > 200 && t.x < 400 && t.z > 200 && t.z < 400), 'not in the hole');
+    assert.ok(t.x > 4 && t.x < 596 && t.z > 4 && t.z < 596, 'inset from the outline');
+    assert.ok(Math.hypot(t.x - 50, t.z - 50) >= 2.5, 'clear of the OSM-like tree');
+    assert.ok(!(t.x > 99 && t.x < 111 && t.z > 99 && t.z < 111), 'clear of the footprint');
+    assert.ok(!(t.x > 299 && t.x < 311 && t.z > 49 && t.z < 61), 'clear of the collider');
+    for (const o of all) if (o !== t) assert.ok(Math.hypot(t.x - o.x, t.z - o.z) >= 2.5);
+  }
+  const none = run({ isClearOfWalls: () => false }), norail = run({ clearOfRails: () => false });
+  assert.equal(none.sites.length, 0);
+  assert.equal(norail.sites.length, 0);
+  assert.equal(placeOpenTrees([], {}).length, 0);
 });
