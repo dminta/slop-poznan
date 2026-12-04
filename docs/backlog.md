@@ -49,9 +49,11 @@ A task that closes an item removes it from this file in the same commit and move
   storey-derived LoD1 mass ([height sources](observations/height-sources-2026-11-19.md)). See [world](world.md#piotrowo-campus-landmarks-2026-11-12-round-2) and
   [height evidence](geodata.md#piotrowo-campus-snapshot-2026-11-12).
 
-- **Pedestrian overlap residual:** **current (`637105e`, 2026-11-15 remeasurement):** eight districts,
-  3 min, seeds 4242/77: **0 clusters**, **5.56875 pairs/s**, **106.35625 crosswalk entries/min**; longest pair
-  **19 s in each seed**. Seven-district `--ped-rooms`: **24,958 / 23,264 ped-s** (Centrum **15,158 / 12,326**).
+- **Pedestrian overlap residual:** **current (`46961e9`, 2026-12-04 remeasurement):** eight districts,
+  3 min, seeds 4242/77: **0 clusters**, **5.80000 pairs/s**, **104.65625 crosswalk entries/min**; longest pair
+  **21 s / 27 s**. Seven-district `--ped-rooms`: **25,189 / 22,948 ped-s** (Centrum **14,808 / 12,946**).
+  The longer pair is consistent with the `462cd6f` pedestrian-route rewrite; the seed-77 Centrum room rise,
+  with `e7b0a55`'s zebra hold.
   The historical 24 s Poznańskie Krzyże pair does not recur; Św. Marcin, Dworzec U-turns and separate curb/approach
   pairs remain. The isolated 4.78 m split sidewalk at `(-1558, 575)` has its two lane lines joined by 1.1 m
   U-turns at both ends; the 2026-11-10 scan found 332 closed twin tracks (249 split, 83 full; 67 under 6 m).
