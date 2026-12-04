@@ -749,4 +749,48 @@ function buildLandUse(opts = {}) {
   return { group, stats };
 }
 
-export { buildLandUse };
+// ---- open ground --------------------------------------------------------------------------------------------------
+const OPEN_GROUND_TINT = 0xd2d8b4; // multiplies the lawn: a drier, unmown green than the yard lawns beside it
+
+// Ground meshes for traced bare-land patches (open-land.js `tracePatches`: [ang, ring, hole...]): the same patchGeometry and
+// park lawn material as the meadow, merged per 512 m cell and kept out of `LandUseProps` (298,392 of its 300,000
+// triangle proxy cap). Returns { group, cells: Map('cx,cz' -> mesh), stats: { patches, cells, tris, ha } }; the cell key
+// is the culling handle, floor(centre / 512) as the meadow's lawn cells.
+function buildOpenGround(patches) {
+  const group = new THREE.Group();
+  group.name = 'OpenGround';
+  const stats = { patches: 0, cells: 0, tris: 0, ha: 0 };
+  const cells = new Map();
+  const byCell = new Map();
+  for (const rec of patches || []) {
+    const p = preparePatch(rec);
+    if (p.ring.length < 6) continue;
+    const geo = patchGeometry(p, OPEN_GROUND_TINT, GROUND_Y);
+    const key = `${Math.floor((p.x0 + p.x1) / 2 / CELL)},${Math.floor((p.z0 + p.z1) / 2 / CELL)}`;
+    const list = byCell.get(key);
+    if (list) list.push(geo);
+    else byCell.set(key, [geo]);
+    let a = p.area;
+    for (const h of p.holes) a -= preparePatch([0, h]).area;
+    stats.ha += a / 1e4;
+    stats.patches++;
+  }
+  if (!byCell.size) return { group, cells, stats };
+  const mat = createParkLawnMaterial(false);
+  mat.vertexColors = true; // the tint; no second material or program family beyond this lawn instance
+  for (const [key, geos] of byCell) {
+    const geo = mergeGeometries(geos, false);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = `OpenGround${key}`;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    cells.set(key, mesh);
+    stats.tris += geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
+    for (const g of geos) g.dispose();
+  }
+  stats.cells = cells.size;
+  stats.ha = Math.round(stats.ha * 10) / 10;
+  return { group, cells, stats };
+}
+
+export { buildLandUse, buildOpenGround };
