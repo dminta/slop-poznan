@@ -448,7 +448,7 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   within `0.1` m of the `−0.5` m gate offset, still ≥ 0.4 m before the stop line).
   **Open:** investigate the remaining abrupt braking (156 car-bound cap episodes remain after the comfortable road scan;
   signal caps are red arrivals after the green tail or interior complex heads, not amber: judging amber by the upstream
-  gate was measured and rejected), and note the `complexStopGate` quirk (`entry <= entered + 0.2` pulls gates up to
+  gate was measured and rejected), and note the `complexStopGate` quirk (dropping the behind-front pull was tried and rejected 2026-12-04: occupied-switch overruns 0 → 161, [record](observations/tram-overrun-audit-2026-11-19.md#rejected-dropping-the-behind-front-pull-in-complexstopgate-2026-12-04-bl-chk-4); `entry <= entered + 0.2` pulls gates up to
   `0.29 m` behind `u`) plus the `seed 139` same-exit merge foul overshoot if further braking tuning is attempted.
   Correcting the mapped track spacing at the parallel-track pinches also remains an option, though a driving rule that
   holds one tram back from an adjacent track would add holds for no gain.

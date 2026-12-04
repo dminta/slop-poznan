@@ -105,3 +105,18 @@ Seeds: `61 67 71 73 79 83 89 97 101 103 107 109 113 127 131 137 139 149 151 157`
    - `nodeSwitch:behind` (3): Jeżyce seed 61 tram `#13` at `245.3 s`, `(-2048.63, -458.7)` (`3.3 -> 2.85 m/s`, `dPre -5.605 m`, blocker `#1`); Kaponiera seed 83 tram `#11` at `270.95 s`, `(-1469.79, 111.82)` (`0.46 -> 0.01 m/s`, `dPre -2.498 m`, blocker `#22`); Centrum seed 127 tram `#6` at `138.1 s`, `(-1518.83, 226.81)` (`0 -> 0 m/s`, `dPre -10.374 m`, blocker `#12`). All 3 stopped clear of the switch node.
    - `block:behind` (6): Rataje seeds `73, 83, 109, 127, 151, 157` tram `#8` at `252.05 s`, `(1288.9, 1040.37)` (`block:11`, `2.27 -> 1.82 m/s`, `dPre -1.895 m`, blocker `#21`), all stopping clear of the block.
 5. **Road-car and complex gates dominate remaining non-creep crossings:** `road:behind` (113) + `road:forward` (42) and `complex:forward` (147) + `complex:behind` (38) account for 340 of the 507 non-creep crossings. Kaponiera alone accounts for 203 of 507 non-creep crossings (especially `-1117.13, 132.17` and `-1373.18, -213.7`). Also note a `complexStopGate` quirk in `js/trams.js`: `if (entry <= entered + 0.2 ...)` sets `gate = entry - 0.5`, which pulls `complex` gates up to `0.29 m` behind `u` whenever `0.2 < entry - u < 0.5`.
+
+## Rejected: dropping the behind-front pull in `complexStopGate` (2026-12-04, `bl-chk-4`)
+
+Tried the one-line change `entry - 0.5 <= entered || entry - 0.5 >= gate` (skip any zone whose pulled gate would lie
+behind the front) in `js/trams.js` and committed nothing. On the then-current HEAD the baseline did not reproduce the
+figures above (2 true red overruns at seeds 107 Kaponiera and 127 Centrum, 0 occupied-switch overruns, 486 non-creep
+crossings, 254.10 tram-hours), so this record's numbers are older than the tree. With the change: 2/34 of
+`tests/trams.test.cjs` failed (the exit-room hold before a protected complex and the short switch pair reserved as one
+complex: the pull is what keeps the tram out of those synthetic complexes, and once the front creeps past the pulled gate
+the whole complex constraint is dropped), occupied-switch overruns 0 → 161, closed-gate crossings 8,201 → 11,821 (+44 %),
+non-creep 486 → 749, committed signal clearings 121 → 172, true red 2 → 1. Cap-level braking (seed 4242, 7 districts) improved
+(≤ −8.5 m/s² 2.05 → 1.57 per tram-hour) but not enough to offset the switch regression; `accept-traffic` was not run.
+**Do not retry** the skip; a clamp (`gate = max(entry - 0.5, entered)`) that keeps the hold at zero distance is untested
+and its expected effect is tiny.
+
