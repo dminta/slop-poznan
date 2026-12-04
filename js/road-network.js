@@ -1873,6 +1873,7 @@ function buildRoadNetwork(sidewalks, obstacles) {
   network.configureCrosswalks = (crosswalks) => {
     configureCompoundCrossings(network, crosswalks);
     configureJezyceTurnCrossing(network, crosswalks);
+    configureStareMiastoStraightCrossing(network, crosswalks);
     configureKaponieraTurnCrossing(crosswalks);
     configureCentrumBusCrossing(crosswalks);
   };
@@ -1976,6 +1977,52 @@ function configureJezyceTurnCrossing(network, crosswalks) {
   const point = {};
   // Does the walking line `track` meet the body rectangle at the curve point? Separate the segment from the box on the
   // box's two axes and on the segment's normal: all three must overlap for a contact.
+  const touches = (track, x, z, fx, fz, hl, hw) => {
+    const ax = track.ax - x, az = track.az - z;
+    const bx = ax + track.ux * track.len, bz = az + track.uz * track.len;
+    const f0 = ax * fx + az * fz, f1 = bx * fx + bz * fz;
+    if (Math.min(f0, f1) > hl || Math.max(f0, f1) < -hl) return false;
+    const r0 = ax * fz - az * fx, r1 = bx * fz - bz * fx;
+    if (Math.min(r0, r1) > hw || Math.max(r0, r1) < -hw) return false;
+    const dx = bx - ax, dz = bz - az;
+    const n = Math.hypot(dx, dz) || 1;
+    const nx = -dz / n, nz = dx / n;
+    const offset = ax * nx + az * nz;
+    const reach = hl * Math.abs(fx * nx + fz * nz) + hw * Math.abs(fz * nx - fx * nz);
+    return Math.abs(offset) <= reach;
+  };
+  const curve = network.connector(edge, 0, move.to, move.out[0]);
+  let end = -Infinity;
+  const samples = Math.ceil(curve.len / step);
+  for (let i = 0; i <= samples; i++) {
+    const s = Math.min(curve.len, i * step);
+    network.curvePoint(curve, s, point, true);
+    if (crossing.tracks.some((track) => touches(track, point.x, point.z, point.dx, point.dz,
+      halfLength + walker, halfWidth + walker))) end = Math.min(curve.len, s + step);
+  }
+  if (!Number.isFinite(end)) return;
+  const limit = end - halfLength;
+  if (limit > (curve.crosswalkEnd ?? edge.setbackTo + CROSSWALK)) curve.crosswalkEnd = limit;
+}
+
+// The straight 3238 -> 1270 -> 4513 move sweeps node 1270's side-0 zebra diagonally. `mayEnter` consults only the
+// incoming (side 1) and outgoing (side 2) arms, so the 25.27 s commitment missed walker 290 on that track and passed
+// 0.16 m through them at 10.19 m/s (docs/observations/walker-roadway-survey-2026-12-03.md). Link this one move to that
+// crossing, as the Kaponiera turn is linked, and sweep its connector against the side-0 tracks as the Jezyce turn does.
+function configureStareMiastoStraightCrossing(network, crosswalks) {
+  const at = (p, x, z) => Math.hypot(p.x - x, p.z - z) < 0.1;
+  const crossing = crosswalks.find((c) => c.side === 0 && at(c.node, -53.07, -294.87));
+  if (!crossing) return;
+  const edge = crossing.node.arms.find((arm) => arm.side === 1)?.in;
+  const move = edge?.moves.find((m) => m.turn === 'S' && m.to.outSide === 2 && m.out[0] >= 0);
+  if (!move) return;
+  const { node } = crossing;
+  move.crossing = { node, side: 0 };
+  const step = 0.25;
+  const halfLength = 2.8; // a van, the longest car; buses are longer still and keep the reservation longer by claim()
+  const halfWidth = 1.01; // the widest car/van body
+  const walker = 0.3; // the audit measures a walker's centre; keep half a person clear of the walking line
+  const point = {};
   const touches = (track, x, z, fx, fz, hl, hw) => {
     const ax = track.ax - x, az = track.az - z;
     const bx = ax + track.ux * track.len, bz = az + track.uz * track.len;
