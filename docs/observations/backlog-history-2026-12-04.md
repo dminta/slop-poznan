@@ -83,3 +83,12 @@ Closed/stale because: Kaponiera claim stale, seed 61 Jeżyce deadlock link 4685.
 
 at `8c41595` (8 seeds × 7 districts, 5 min) every hold > 120 s and
 every deadlock is in Kaponiera:
+
+## Stop lines versus Table 7.2, item (3): L17.5 deadlock sites
+
+Closed 2026-12-04: does not reproduce at HEAD, see [record](l175-deadlock-sites-2026-12-04.md).
+
+(3) traffic, 20 + 20 seeds
+  against feff6af, all within noise: holds > 120 s 32 → 37, deadlocks 2 → 3; the base already deadlocks at Rataje@1026,1671 (seed 211)
+  and Jeżyce@−2069,−470 (seed 197, kept). **Open deadlock sites under L17.5:** Wilda@−108,1867;−123,1864;−123,1931;−138,1927 (seed 103)
+  and Kaponiera@−1136,127 (seed 263), both new.

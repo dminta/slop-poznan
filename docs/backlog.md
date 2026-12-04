@@ -406,16 +406,15 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   The standalone audit now matches all 26 recorded browser nodes. The 23-node list dates to 2026-11-15.
   The current bare fixture has 25 because a signal pole blocks node 4178's zebra landing.
   ([reconciliation, 2026-12-02](observations/demand-crossings-audit-2026-12-02.md)).
-- **Stop lines versus Table 7.2 (variant L17.5 is in the code; open items below).** Overhead heads now hang 10.7–15 m past the
+- **Stop lines versus Table 7.2 (variant L17.5 is in the code; open item below).** Overhead heads now hang 10.7–15 m past the
   line; side-head stop lines move upstream on links of 17.5 m or more (**variant L17.5**, `SIDE_HEAD_MIN_LINK`; 216 of 954 approaches in the
   audit fixture) ([record](observations/signal-stopline-2026-11-17.md)). Items (1) and (4) are done (2a01b28); see
-  [history](observations/backlog-history-2026-12-04.md#stop-lines-vs-table-72-items-1-and-4). Open items:
+  [history](observations/backlog-history-2026-12-04.md#stop-lines-vs-table-72-items-1-and-4). Open item:
   (2) **329 side-head approaches keep a stop line
   closer than 2.0 m to their head** (2.2 m pole rule): 93 miss by under 2 m, 75 by 2–5 m, 87 by 5–10 m, 74 by more; 199 of them are
-  10–12 m links (`streetDetails.stopLines.tooShort`): the user decides whether to move those heads instead; (3) traffic, 20 + 20 seeds
-  against feff6af, all within noise: holds > 120 s 32 → 37, deadlocks 2 → 3; the base already deadlocks at Rataje@1026,1671 (seed 211)
-  and Jeżyce@−2069,−470 (seed 197, kept). **Open deadlock sites under L17.5:** Wilda@−108,1867;−123,1864;−123,1931;−138,1927 (seed 103)
-  and Kaponiera@−1136,127 (seed 263), both new.
+  10–12 m links (`streetDetails.stopLines.tooShort`): the user decides whether to move those heads instead.
+  (item (3), the L17.5 deadlock sites, closed 2026-12-04:
+  [record](observations/l175-deadlock-sites-2026-12-04.md)).
 - Overhead heads (all 115 checked 2026-11-30; foliage and close-span follow-up checked 2026-12-01): 22 span heads hang 1.5–3.5 m
   off their lane centre (design tolerance of the span search); flagged foliage heads sit in front of far-corner/median trees
   and remain readable; close `< 10 m` spans including heads 58 and 94 were widened to `>= 10.23 m`
