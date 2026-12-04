@@ -450,6 +450,9 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   `0.29 m` behind `u`) plus the `seed 139` same-exit merge foul overshoot if further braking tuning is attempted.
   Correcting the mapped track spacing at the parallel-track pinches also remains an option, though a driving rule that
   holds one tram back from an adjacent track would add holds for no gain.
+  Seed 4242 cap-cause survey (2026-12-04, 26 episodes, 2.05 per tram-hour): car/road gates are the largest named class
+  (8 of 26), "other" also 8; 5 of the 8 show the `complexStopGate` pull; an untested change in `drive()` could touch up
+  to 5 ([record](observations/tram-braking-cap-causes-2026-12-04.md)).
   [Braking investigation and re-judgement](observations/tram-braking-2026-11-18.md).
 - Listen to sirens, bells, tram motors/squeal, crossing ticks and the noon show; verify local timing and audible range.
 
