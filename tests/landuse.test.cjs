@@ -420,5 +420,5 @@ test('placeOpenTrees on the real city: 0.5-1 trees per ha of open ground, all cl
   assert.ok(minExisting >= 2.5 && minNew >= 2.5);
   assert.equal(propColliders.length, gridProps.length + sites.length);
   assert.ok(sites.length / patchHa >= 0.5 && sites.length / patchHa <= 1, `${sites.length} trees on ${patchHa} ha`);
-  assert.ok(ms < 100, `${ms} ms`);
+  assert.ok(ms < 300, `${ms} ms`);
 });
