@@ -793,45 +793,4 @@ function buildOpenGround(patches) {
   return { group, cells, stats };
 }
 
-// ---- open-ground trees --------------------------------------------------------------------------------------------------
-const OPEN_TREE_PITCH = 36, OPEN_TREE_KEEP = 0.25, OPEN_TREE_INSET = 4; // the meadow's 36 m grid at 25 % (30 %): ~0.8 per ha after clearances
-
-// Sparse trees for traced open-ground patches: the meadow's jittered grid, seeded hash, species mix, tier 1, trunk collider
-// and clearances (blocked index, walls, rails, 2.5 m from OSM and earlier trees, water), at about 0.5-1 trees per ha. The
-// sites and trunk colliders are appended to `treeSites` and `propColliders` as buildLandUse does, and the new sites are returned.
-function placeOpenTrees(patches, opts = {}) {
-  const {
-    footprints = null, colliders = [], treeSites = [], propColliders = [],
-    clearOfRails = () => true, isClearOfWalls = () => true
-  } = opts;
-  const sites = [];
-  const obbBlocked = createBlockedIndex(footprints, colliders, propColliders, treeSites);
-  const trees = createTreeIndex(treeSites);
-  for (const rec of patches || []) {
-    const p = preparePatch(rec);
-    if (p.ring.length < 6) continue;
-    const sp = OPEN_TREE_PITCH;
-    for (let gx = p.x0 + sp / 2; gx < p.x1; gx += sp) {
-      for (let gz = p.z0 + sp / 2; gz < p.z1; gz += sp) {
-        const x = gx + (prand(gx, gz) - 0.5) * sp * 0.7, z = gz + (prand(gz, gx, 1) - 0.5) * sp * 0.7;
-        if (prand(x, z, 9) >= OPEN_TREE_KEEP) continue;
-        const r = prand(x, z, 2), species = r < 0.55 ? 0 : (r < 0.75 ? 1 : 2);
-        const scale = 0.9 + prand(x, z, 3) * 0.4;
-        if (!inPatchInset(p, x, z, OPEN_TREE_INSET) || trees.near(x, z) || distToWater(x, z) < 4) continue;
-        if (obbBlocked(x, z, 0.5, 0.5, 0, 1.0) || !isClearOfWalls(x, z, scale, species, 1.0, GROUND_Y, 1)) continue;
-        if (!clearOfRails(x, z, 0.4 * scale, { scale, species })) continue;
-        const site = { x, y: GROUND_Y, z, scale, species, tier: 1 };
-        treeSites.push(site);
-        trees.add(x, z);
-        const cs = { minX: x - 0.28 * scale, maxX: x + 0.28 * scale, minZ: z - 0.28 * scale, maxZ: z + 0.28 * scale, maxY: GROUND_Y + 3 };
-        cs.isTrunk = true;
-        propColliders.push(cs);
-        site.collider = cs;
-        sites.push(site);
-      }
-    }
-  }
-  return sites;
-}
-
-export { buildLandUse, buildOpenGround, placeOpenTrees };
+export { buildLandUse, buildOpenGround };

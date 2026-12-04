@@ -105,7 +105,7 @@ async function build() {
       clearOfRails: gridMod.clearOfRails, railRectClear: gridMod.railRectClear, isClearOfWalls });
     return { treeSites, propColliders, stats: result.stats };
   };
-  world = { config, GEO, blocks, gridMod, landuse, railDist, isClearOfWalls, gridTrees, gridProps, run, first: run() };
+  world = { config, GEO, blocks, railDist, isClearOfWalls, gridTrees, gridProps, run, first: run() };
   return world;
 }
 
@@ -373,52 +373,4 @@ test('only denseNear sites change the tree field: every other site keeps its twi
   const block = trees.slice(start, trees.indexOf('for (let l = 0; l < 3; l++)', start));
   assert.equal(block.replace(/\s+/g, ' ').trim(),
     'const treeTypes = t.denseNear ? [mi.l2, mi.l2, mi.l2] : [mi.l0[variant], mi.l1[variant === 1 && profile.lod1Variants === 1 ? 0 : variant], mi.l2];');
-});
-
-test('placeOpenTrees on the real city: 0.5-1 trees per ha of open ground, all clear of walls, rails, OSM trees and each other', async () => {
-  const { config, GEO, blocks, gridMod, landuse, isClearOfWalls, gridTrees, gridProps } = await build();
-  const { rasterBlankLand, tracePatches } = await import('../js/open-land.js');
-  const raster = rasterBlankLand({ bounds: config.CITY_BOUNDS, blocks: config.BLOCKS, landRings: config.LAND_RINGS,
-    landHoles: config.LAND_HOLES, buildings: blocks.allBlocks, parks: GEO.parks, plazas: GEO.plazas,
-    landmarkSites: config.LANDMARK_SITES, landuse: GEO.landuse, kerbBand: 7 });
-  const patches = tracePatches(raster, 100);
-  let patchHa = 0;
-  for (const [, ...rings] of patches) {
-    rings.forEach((ring, k) => {
-      let a = 0;
-      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) a += ring[j] * ring[i + 1] - ring[i] * ring[j + 1];
-      patchHa += (k ? -1 : 1) * Math.abs(a) / 2e4;
-    });
-  }
-  const run = () => {
-    const treeSites = gridTrees.map((t) => ({ ...t })), propColliders = gridProps.slice();
-    const sites = landuse.placeOpenTrees(patches, { footprints: blocks.footprintsByBlock, colliders: blocks.colliders, treeSites,
-      propColliders, clearOfRails: gridMod.clearOfRails, isClearOfWalls });
-    return { sites, treeSites, propColliders };
-  };
-  run(); // warm up
-  const t0 = performance.now();
-  const { sites, treeSites, propColliders } = run();
-  const ms = performance.now() - t0;
-  const existing = treeSites.slice(0, gridTrees.length).map((t) => [t.x, t.z]);
-  for (let i = 0; i + 3 < GEO.trees.length; i += 4) existing.push([GEO.trees[i], GEO.trees[i + 1]]);
-  const cellOf = (x, z) => Math.floor(x / 16) * 100000 + Math.floor(z / 16);
-  const near = new Map();
-  for (const [x, z] of existing) (near.get(cellOf(x, z)) || near.set(cellOf(x, z), []).get(cellOf(x, z))).push([x, z]);
-  let minExisting = Infinity, minNew = Infinity, bad = 0;
-  for (const t of sites) {
-    for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++) {
-      for (const [x, z] of near.get(cellOf(t.x + ix * 16, t.z + iz * 16)) || []) minExisting = Math.min(minExisting, Math.hypot(t.x - x, t.z - z));
-    }
-    for (const o of sites) if (o !== t && Math.abs(o.x - t.x) < 8 && Math.abs(o.z - t.z) < 8) minNew = Math.min(minNew, Math.hypot(t.x - o.x, t.z - o.z));
-    if (t.tier !== 1 || !isClearOfWalls(t.x, t.z, t.scale, t.species, 1.0, 0.262, 1) ||
-      !gridMod.clearOfRails(t.x, t.z, 0.4 * t.scale, { scale: t.scale, species: t.species })) bad++;
-  }
-  console.log(`open trees: ${sites.length} on ${patchHa.toFixed(1)} ha (${(sites.length / patchHa).toFixed(2)} per ha), ${ms.toFixed(0)} ms, ` +
-    `nearest existing tree ${minExisting.toFixed(2)} m, nearest new tree ${minNew.toFixed(2)} m, failing ${bad}`);
-  assert.equal(bad, 0);
-  assert.ok(minExisting >= 2.5 && minNew >= 2.5);
-  assert.equal(propColliders.length, gridProps.length + sites.length);
-  assert.ok(sites.length / patchHa >= 0.5 && sites.length / patchHa <= 1, `${sites.length} trees on ${patchHa} ha`);
-  assert.ok(ms < 100, `${ms} ms`);
 });
