@@ -605,7 +605,8 @@ over the full plan cycle (pedestrian plans included), facing, setbacks, reused p
 rail clearance (`>= 2.22 m`), the 8 m/10.5 m visibility bands, foot rail clearance (`>= 3.1 m`), colliders and audio
 registrations. It also builds the tram/rail catenary layouts and checks every overhead arm, foot and head against
 every pole and mast (`>= 0.5 m`).
-`tests/signal-geometry.test.mjs` shares the full-collider scene between the signal sightline and span clearance checks.
+`tests/signal-geometry.test.mjs` runs the tree-clearance audit before sharing its full-collider scene with the signal
+sightline and span clearance checks. Name filtering can run either audit independently.
 
 ## Balcony span audit
 

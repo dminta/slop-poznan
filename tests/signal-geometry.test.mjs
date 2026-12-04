@@ -2,18 +2,27 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { auditSignalSpans, buildSignalAuditWorld } from '../tools/audit-signal-spans.mjs';
+import { runAudit } from '../tools/audit-tree-clearance.mjs';
 
-let world;
+let world, treeWorld;
 function signalWorld() {
-  return world ??= buildVisibilityWorld();
+  return world ??= buildSignalAuditWorld(treeWorld ? { world: treeWorld } : { streetSource: visibilityStreetSource() });
 }
 
-function buildVisibilityWorld() {
+function visibilityStreetSource() {
   const marker = 'runtimeHeads: [], balconyClearance: null,';
   const source = readFileSync(new URL('../js/street-details.js', import.meta.url), 'utf8');
   assert.ok(source.includes(marker), 'street-details still returns runtimeHeads in the expected shape');
-  return buildSignalAuditWorld({ streetSource: source.replace(marker, 'armPoles: signalArmPoles, vehicleHeadSites, ' + marker) });
+  return source.replace(marker, 'armPoles: signalArmPoles, vehicleHeadSites, ' + marker);
 }
+
+// Audit trees before signal placement mutates the shared full-collider world.
+test('tree clearance audit: zero trunks inside colliders and zero crown-wall overlaps', { timeout: 120000 }, async () => {
+  const result = await runAudit({ includeWorld: true, streetSource: visibilityStreetSource() });
+  assert.equal(result.citySummary.inside, 0, 'zero trunks inside building/landmark/bridge colliders');
+  assert.equal(result.citySummary.crownIntersects, 0, 'zero crown-wall overlaps under clearance rule');
+  treeWorld = result.world;
+});
 
 // Regression checks for the 2026-12-01 L17.5 side-head and overhead-head visual fixes on the full-collider world:
 // (1) no active ground approach has all its heads blocked by a tram pole or rail mast on lead/queue sightlines;

@@ -38,7 +38,7 @@ function inert() {
   });
 }
 
-async function runAudit({ worldOnly = false, gridSource = source('city-grid'), streetSource = source('street-details'),
+async function runAudit({ worldOnly = false, includeWorld = false, gridSource = source('city-grid'), streetSource = source('street-details'),
   buildingSource = source('buildings'), capture = () => {} } = {}) {
   const startTime = Date.now();
   console.log('1. Loading configurations and building world models...');
@@ -240,11 +240,12 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
   }).buildStreetDetails(stub, { buildingColliders: allBuildingColliders, grid: cityGridBuilt,
     layoutTramInfrastructure: tramMod.layoutTramInfrastructure });
 
-  if (worldOnly) return { sites, details, grid: cityGridBuilt, gridModule, liveGrid,
+  const world = { sites, details, grid: cityGridBuilt, gridModule, liveGrid,
     buildingColliders: allBuildingColliders, routeColliders: [...landmarkColliders, ...blockColliders],
     footprintsByBlock: cityBlocksBuilt.footprintsByBlock, blocks: cityBlocksBuilt.allBlocks,
     roadMod, tramMod, treesMod, config, GEO,
     buildMs: Date.now() - streetStart };
+  if (worldOnly) return world;
 
   const keptColliders = new Set(sites.map((s) => s.collider).filter(Boolean));
   const remainingTrunkColliders = cityGridBuilt.propColliders.filter((c) => c.isTrunk);
@@ -275,7 +276,6 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
 
   for (let ci = 0; ci < allBuildingColliders.length; ci++) {
     const c = allBuildingColliders[ci];
-    c._id = ci;
     const ix0 = Math.floor(c.minX / CELL_SIZE);
     const ix1 = Math.floor(c.maxX / CELL_SIZE);
     const iz0 = Math.floor(c.minZ / CELL_SIZE);
@@ -285,7 +285,7 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
         const k = getCellKey(ix, iz);
         let list = grid.get(k);
         if (!list) { list = []; grid.set(k, list); }
-        list.push(c);
+        list.push(ci);
       }
     }
   }
@@ -354,10 +354,11 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
         const cell = grid.get(k);
         if (!cell) continue;
         for (let j = 0; j < cell.length; j++) {
-          const c = cell[j];
-          if (visitedColliders[c._id] === 1) continue;
-          visitedColliders[c._id] = 1;
-          visitedList.push(c._id);
+          const ci = cell[j];
+          if (visitedColliders[ci] === 1) continue;
+          visitedColliders[ci] = 1;
+          visitedList.push(ci);
+          const c = allBuildingColliders[ci];
 
           const d = distToCollider(t, c);
           if (d < minDist) {
@@ -600,8 +601,8 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
         for (let dz = -1; dz <= 1; dz++) {
           const list = grid.get(getCellKey(cix + dx, ciz + dz));
           if (!list) continue;
-          for (const c of list) {
-            const d = distToCollider({ x: sx, z: sz, y: t.y, scale: t.scale }, c);
+          for (const ci of list) {
+            const d = distToCollider({ x: sx, z: sz, y: t.y, scale: t.scale }, allBuildingColliders[ci]);
             if (d < sDist) sDist = d;
           }
         }
@@ -633,7 +634,8 @@ async function runAudit({ worldOnly = false, gridSource = source('city-grid'), s
     worstInside,
     worstStreet,
     emptyPlanterCount,
-    planterCount: remainingPlanters.length
+    planterCount: remainingPlanters.length,
+    ...(includeWorld ? { world } : {})
   };
 }
 

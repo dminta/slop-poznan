@@ -11,12 +11,13 @@ const { loadModule } = require('../tests/helpers/module.cjs');
 const source = (name) => readFileSync(join(root, 'js', name + '.js'), 'utf8');
 
 // Use the full collider fixture, and place the heads once for all read-only geometry checks.
-async function buildSignalAuditWorld({ streetSource = source('street-details') } = {}) {
-  const { runAudit } = await import('./audit-tree-clearance.mjs');
-  const savedLog = console.log;
-  console.log = () => {};
-  let world;
-  try { world = await runAudit({ worldOnly: true, streetSource }); } finally { console.log = savedLog; }
+async function buildSignalAuditWorld({ streetSource, world = null } = {}) {
+  if (!world) {
+    const { runAudit } = await import('./audit-tree-clearance.mjs');
+    const savedLog = console.log;
+    console.log = () => {};
+    try { world = await runAudit({ worldOnly: true, streetSource }); } finally { console.log = savedLog; }
+  }
   const { config, details: street, grid, gridModule, roadMod: road, tramMod: tramInfra } = world;
   const network = road.buildRoadNetwork(grid.sidewalks, [...grid.footprints, ...street.footprints,
     ...world.buildingColliders.filter((c) => !c.obb && (c.minY ?? 0) < 3.5)]);

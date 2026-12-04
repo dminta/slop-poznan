@@ -793,7 +793,7 @@ non-park cells clear of park rings (`parkFreeCells`), while purely unmapped park
   during clearance checking. Street trees failing the wall check slide along the curb within the ±1.6 m jitter before
   being dropped. A procedural street-tree candidate and each of its slides also keeps `SATELLITE_KEEP` 0.45 m from the
   hand-placed satellite footprints (`satellite-sites.js`), so the Franowo / Selgros box-edge tree row ends at the mall
-  wall; mapped OSM trees keep their surveyed points and are not trimmed. As `tests/tree-clearance.test.mjs` checks, 0
+  wall; mapped OSM trees keep their surveyed points and are not trimmed. As `tests/signal-geometry.test.mjs` checks, 0
   trees have trunks inside building footprints and 0 crowns intersect walls. Mapped OSM trees are the exception to the
   crown rule: their surveyed trunk
   point is kept exactly and they only need the 1.2 m wall/entrance floor, so a real street crown may overhang a facade.
@@ -817,7 +817,7 @@ non-park cells clear of park rings (`parkFreeCells`), while purely unmapped park
   exact surveyed position, take a 0.55–1.3 scale from the OSM `height` tag (or a deterministic hash when untagged), and
   replace procedural street and park sites within 4 m, so an avenue mapped node by node is not planted twice. Plaza
   planters are the exception: their granite box and collider are already built, so a mapped node within 4 m of one
-  yields to the planter's tree instead of leaving the box empty (`tree-clearance.test.mjs` checks none is). A mapped
+  yields to the planter's tree instead of leaving the box empty (`signal-geometry.test.mjs` checks none is). A mapped
   trunk within 6 m of its block edge gets the street row's pit, turn and crown squeeze; one deeper inside a block or in
   a park gets the wide-draw-distance park treatment. The other 6,062 mapped nodes are dropped where a building wall or
   doorway (1.2 m floor), a car lane, a zebra landing, a track or a water/median cell leaves no room; they are never
