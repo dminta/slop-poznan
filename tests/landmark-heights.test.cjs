@@ -89,6 +89,7 @@ function getCityBlocks() {
       console: { info() {}, log() {}, warn() {} }, document: stub, Math, Map, Set, WeakMap, Object, Array, Number, JSON,
       Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
     },
+    fastGlobals: true,
     filename: 'buildings.js'
   });
   cityBlocks = buildCityBlocks(stub);
