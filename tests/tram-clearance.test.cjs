@@ -155,14 +155,23 @@ test('no landmark outline or the Śródka mural square takes in tram track', () 
     return inside;
   };
   const M = config.SRODKA_MURAL;
+  const sites = Object.entries(config.LANDMARK_SITES).filter(([, site]) => site.ring && site.ring.length >= 6)
+    .map(([name, site]) => {
+      const xs = site.ring.filter((_, i) => i % 2 === 0);
+      const zs = site.ring.filter((_, i) => i % 2 === 1);
+      return { name, ring: site.ring, minX: Math.min(...xs), maxX: Math.max(...xs),
+        minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+    });
   for (const r of GEO.rail) {
     if (r.kind !== 'tram') continue;
     for (let i = 0; i + 3 < r.pts.length; i += 2) {
       const n = Math.max(1, Math.ceil(Math.hypot(r.pts[i + 2] - r.pts[i], r.pts[i + 3] - r.pts[i + 1])));
       for (let k = 0; k <= n; k++) {
         const x = r.pts[i] + ((r.pts[i + 2] - r.pts[i]) * k) / n, z = r.pts[i + 1] + ((r.pts[i + 3] - r.pts[i + 1]) * k) / n;
-        for (const [name, site] of Object.entries(config.LANDMARK_SITES)) {
-          if (site.ring && site.ring.length >= 6) assert.ok(!inRing(site.ring, x, z), `tram track inside ${name}`);
+        for (const site of sites) {
+          if (x >= site.minX && x <= site.maxX && z >= site.minZ && z <= site.maxZ) {
+            assert.ok(!inRing(site.ring, x, z), `tram track inside ${site.name}`);
+          }
         }
         assert.ok(Math.hypot(x - M.cx, z - M.cz) > M.len + M.square + KEEP, 'tram track by the Śródka mural square');
       }
