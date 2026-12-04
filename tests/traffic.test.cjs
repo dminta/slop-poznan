@@ -558,9 +558,11 @@ test('outgoing occupancy hands a compound crossing reservation to a bus tail bey
   bus.cs = 1;
   buildOccupancy();
   assert.equal(node.crossing[2], 1, 'on a short edge the tail still owns the previous crossing inside the next connector');
+  assert.equal(node.crossing[0], 1, 'the edge it is leaving keeps its outSide zebra reserved from the connector');
   bus.cs = 4;
   buildOccupancy();
   assert.equal(node.crossing[2], 0, 'the next connector releases the previous crossing once the tail clears');
+  assert.equal(node.crossing[0], 0, 'the outSide zebra releases at the same tail station');
 });
 
 test('a marked articulated bus holds the previous zebra until its trailer clears after leave', () => {

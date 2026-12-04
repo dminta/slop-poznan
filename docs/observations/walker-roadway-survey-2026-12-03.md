@@ -263,3 +263,20 @@ BENCH_TRACE=1 TRACE_CAR=21 TRACE_WALK=290 TRACE_NODE=1270 TRACE_NODE2=1270 \
   TRACE_T0=22 TRACE_T1=30 BENCH_FURNISHED=0 \
   node tools/audit-walker-clearance.mjs --only stare --seed 131 --json
 ```
+
+## Outcome
+
+The tail reservation is now kept inside the next connector: `js/traffic.js` `buildOccupancy` hoists the centre
+station `s = v.conn ? e.len + v.cs : v.s` and applies the generic `s < v.half - e.setbackFrom` rule after both
+branches, so bus 201 keeps node 3457 side 1 while its centre is in the 8591 → 3171 connector. The single-seed
+Wilda check changes from 2 18 m bus near passes and 1 overlap (−0.21 m at 149.9 s) to 0 and 0; the walker at the
+curb waits until the bus leaves the 8.83 m link at about 150.9 s, and the curb walkers on that track keep ≥ 1.64
+m from the bus body.
+
+In the 20-seed acceptance run (`node tools/accept-traffic.mjs --base HEAD --jobs 4`, HEAD b513f54, 5 min, 15
+fps), walker overlaps are 120 → 120 (mean diff 0, 95 % CI [−0.5, +0.45]), walker passes < 0.5 m 428 → 423
+(−0.25, [−1.4, +1.05]), 18 m bus near passes 33 → 24 (−0.45, [−1, +0.1]), holds > 120 s 22 → 20, deadlocks 1 →
+1, max wait 2196 → 2183 s and overall km/h 304.4 → 303.5 (−0.05, [−0.14, +0.05]). Every row is within noise, no
+new deadlock pattern appears, and the run exits 0. Seed 79's 18 m bus near passes over the eight audit districts
+fall 3 → 0 while its per-seed overlap row moves 7 → 8 (cars and trams, within noise); seed 73 is unchanged at 23
+passes and 10 overlaps.

@@ -784,10 +784,12 @@ function createTrafficSystem(
         if (!t || !t.placed || rear <= busTail.limit) touchNode(busTail.node).crossing[busTail.side]++;
         else v._busTailCrossing = null;
       }
+      // Station of the centre on this edge. A connector continues the edge, so cs is measured from its end and is
+      // negative before the connector starts.
+      const s = v.conn ? e.len + v.cs : v.s;
       // A short outgoing edge can end before a long vehicle's tail clears the previous crossing. Retain the
       // reservation even when the centre has entered the following connector.
       if (e.crosswalkTails) {
-        const s = v.conn ? e.len + v.cs : v.s;
         for (const tail of e.crosswalkTails) {
           if (s < v.half + tail.end) touchNode(tail.node).crossing[tail.side]++;
         }
@@ -797,13 +799,15 @@ function createTrafficSystem(
         const side = straddle(v);
         if (side) occupy(e.occ[v.lane + side], v, v.s);
         if (v.commit === e.to) claim(v);
-        if (v.s < v.half - e.setbackFrom) touchNode(e.from).crossing[e.outSide]++; // its tail still over the crosswalk behind it
         if (v.waitReason === 'pedestrian' && v.pedWait > PED_COURTESY) courtesy(v);
       } else {
         claim(v);
         if (v.waitReason === 'pedestrian' && v.pedWait > PED_COURTESY) courtesy(v);
         occupy(e.occ[v.lane], v, e.len + v.cs); // until it is out of the intersection, still ahead of those behind it
       }
+      // Its tail still over the crosswalk behind it, also while the centre is in the next connector: bus 201 left the
+      // 8.83 m edge 8591 for node 3171 with its rear on the Wilda zebra, and dropping the record admitted walker 261.
+      if (s < v.half - e.setbackFrom) touchNode(e.from).crossing[e.outSide]++;
     }
     tramFrame++;
     occupyTrams();
