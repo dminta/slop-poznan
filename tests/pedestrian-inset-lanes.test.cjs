@@ -127,9 +127,10 @@ test('walking tracks carry an inset lane only where that side is walkable on the
           const along = track.len * i / steps;
           const x = track.ax + track.ux * along + rx * side * LANE_INSET;
           const z = track.az + track.uz * along + rz * side * LANE_INSET;
-          assert.ok(config.blockAt(x, z), `the inset line stays on a block at ${x.toFixed(1)},${z.toFixed(1)}`);
-          assert.ok(network.walkable(x - LANE_BODY, x + LANE_BODY, z - LANE_BODY, z + LANE_BODY),
-            `the inset line stays walkable at ${x.toFixed(1)},${z.toFixed(1)}`);
+          const block = config.blockAt(x, z);
+          assert.ok(block, block ? undefined : `the inset line stays on a block at ${x.toFixed(1)},${z.toFixed(1)}`);
+          const walkable = network.walkable(x - LANE_BODY, x + LANE_BODY, z - LANE_BODY, z + LANE_BODY);
+          assert.ok(walkable, walkable ? undefined : `the inset line stays walkable at ${x.toFixed(1)},${z.toFixed(1)}`);
         }
       }
     }
