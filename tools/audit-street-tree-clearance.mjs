@@ -1,5 +1,5 @@
 // Real grid, buildings, furniture, finished lanes and pedestrian crossings; inert rendering only.
-// Default matches street-tree-colliders.test.cjs; --full adds landmarks, bridges and building-cut park surfaces.
+// Default matches tree-distribution.test.cjs; --full adds landmarks, bridges and building-cut park surfaces.
 // Timings measure buildStreetDetails with inert rendering; --full also includes street/road VM compilation.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

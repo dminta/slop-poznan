@@ -23,7 +23,9 @@ function inert() {
 const source = (name) => readFileSync(join(__dirname, '../js', `${name}.js`), 'utf8');
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-test('seeded species assignment preserves the full built city tree sites and colliders', async () => {
+let fixture;
+async function buildTreeFixture() {
+  if (fixture) return fixture;
   const config = await import('../js/city-config.js');
   const { GEO } = await import('../js/geodata.js');
   const road = loadModule(source('road-network'), {
@@ -57,6 +59,13 @@ test('seeded species assignment preserves the full built city tree sites and col
     './road-network.js': road, './city-grid.js': liveGrid, './satellite-sites.js': satellites,
     './trees.js': { createTreeField: (_scene, trees) => { sites = trees; return { group: stub }; } } }, globals
   }).buildStreetDetails(stub, { buildingColliders: bld.colliders, grid, layoutTramInfrastructure: tram.layoutTramInfrastructure });
+  fixture = { config, gridModule, grid, details, road, tram, satellites, sites, crosswalkClearance, movedSites, stub, globals };
+  return fixture;
+}
+
+test('seeded species assignment preserves the full built city tree sites and colliders', async () => {
+  const { config, gridModule, grid, details, road, tram, satellites, sites, crosswalkClearance, movedSites, stub, globals } =
+    await buildTreeFixture();
   const { auditStreetTrees } = await import('../tools/audit-street-tree-clearance.mjs');
   const routes = loadModule(source('pedestrian-routes'), { imports: { './road-network.js': road } })
     .createPedestrianRoutes(details.roadNetwork, config.blockAt, gridModule.railClearance);
@@ -182,6 +191,53 @@ test('seeded species assignment preserves the full built city tree sites and col
   assert.ok(carParkTree, 'the surveyed tree in the east car park is planted');
   assert.ok(osm.every((t) => t.tier === 0 || (t.pitRot !== undefined && Number.isFinite(t.pitRot))));
   assert.ok(osm.every((t) => Number.isFinite(t.x) && Number.isFinite(t.z) && t.scale >= 0.55 && t.scale <= 1.3));
+});
+
+test('street trees carry player colliders, including Rybaki', async () => {
+  const { sites, details } = await buildTreeFixture();
+
+  // Street trees are the tree sites on the raised sidewalks. The colliders array now carries their trunk boxes.
+  // Before 2026-11-04 all of these had no player collider; now every one does, including the 7,207 surveyed OSM
+  // positions that stand in a curb row. This fixture omits landmark and bridge walls; the default clearance audit
+  // uses the same scope.
+  const streetTrees = sites.filter((t) => t.tier === 2 || t.tier === 1 && t.pitRot !== undefined);
+  // Pole-overlap fix (2026-11-14): drops 42 overlapping OSM street trees (+1 procedural gap filler) -> 34,468.
+  // Mainline bed/crown clearance removes 909 street trees in this reduced fixture; every survivor still collides.
+  // Underpass sidewalk AABB fix (2026-11-15) restores 197 edges (dropping 3 street trees on restored carriageways)
+  // and matches the 0.9 + r * Math.SQRT2 lane clearance audit (dropping 1 OSM tree at -1434.3, -586.6) -> 33,556.
+  // SCC chord-cut guards & dual-edge zebra keepout fix (2026-11-15): -2/+7 street trees around chord-cut guards &
+  // -92 trees inside the 0.8 m tilted-zebra margin -> 33,462.
+  // Shelter clearance (2026-11-17) preserves mapped trunks and relocates procedural street trees -> 33,463.
+  // The platform pole removal restores three street trees in this reduced fixture. The Franowo/Selgros satellite trim
+  // (2026-11-19) drops 12 procedural edge trees (6 M1 Poznań, 6 IKEA Franowo) -> 33,452.
+  // Signal-sightline street-tree clearance (2026-12-01) moves/drops trees blocking static S-1 heads -> 33,244.
+  assert.equal(streetTrees.length, 33259, 'street trees in the headless build');
+  // Surveyed OSM park trees have no city-grid site of their own, so street-details.js adds their trunk boxes to the
+  // same player list as the street rows; count them separately rather than letting them hide a missing street trunk.
+  const osmParkTrees = sites.filter((t) => t.source === 'osm' && t.tier === 0).length;
+  // Pole-overlap fix (2026-11-14) drops 1 overlapping OSM park tree -> 25,630;
+  // park-lamp overlap fix (2026-11-14) drops 6 more OSM park trees -> 25,624;
+  // lane-clearance SQRT2 match (2026-11-15) drops 1 more -> 25,622;
+  // SCC restored roads & 0.8 m tilted-zebra margin drop 11 more -> 25,611;
+  // Collegium Novum landmark reserve on block 816 (2026-11-26) frees 5 surveyed OSM trees -> 25,616;
+  // Bazylika św. Józefa landmark reserve on block 404 (2026-11-26) frees 1 surveyed OSM tree -> 25,617.
+  assert.equal(osmParkTrees, 25617, 'surveyed OSM park trees');
+
+  const siteParkTrees = sites.filter((t) => t.source === 'site' && t.tier === 0).length;
+  const colliders = details.colliders;
+  const trunkColliders = colliders.filter((c) => c.isTrunk);
+  assert.equal(trunkColliders.length, streetTrees.length + osmParkTrees + siteParkTrees,
+    `every street, mapped and site park tree should have a trunk collider (${streetTrees.length} street + ` +
+    `${osmParkTrees} mapped + ${siteParkTrees} site park trees, ${trunkColliders.length} colliders)`);
+
+  // Rybaki runs roughly (-193.5, 642.4) -> (-297, 893); its sidewalk trees stand within a few metres of the curb.
+  const rybaki = streetTrees.filter((t) => t.x >= -310 && t.x <= -190 && t.z >= 630 && t.z <= 905);
+  assert.ok(rybaki.length > 0, 'expected street trees along Rybaki');
+  for (const t of rybaki) {
+    const hit = trunkColliders.find((c) => c.minX <= t.x + 0.28 * t.scale && c.maxX >= t.x - 0.28 * t.scale &&
+      c.minZ <= t.z + 0.28 * t.scale && c.maxZ >= t.z - 0.28 * t.scale && c.maxY >= 3.2);
+    assert.ok(hit, `street tree at ${t.x.toFixed(1)}, ${t.z.toFixed(1)} should have a trunk collider`);
+  }
 });
 
 // Exercise the real field's transform, allocation and regrouping with cheap stand-ins for the generated geometries.

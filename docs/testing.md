@@ -112,6 +112,8 @@ Know which one covers the code you are editing. Two of them are coupled to the e
      and the default builder call. Keep this marker after the network destructuring.
    - `tree-distribution.test.cjs` captures the street landing checker at `const TREE_SP = 15;` and moved
      positions at `treePlacement.moved++;` to run the clearance audit against its existing furnished fixture.
+     It shares that fixture with the trunk collider checks. To run those alone, use
+     `node --test --test-name-pattern="street trees carry player colliders" tests/tree-distribution.test.cjs`.
    - `signal-display.test.cjs` captures the head group before `      const half = a.w / 2;` in street-details.js, then
      compares the rendered groups with real incoming road lanes. It also checks the shared texture and crossing audio.
    - `dworzec-crossings.test.cjs` exposes the internal `links` function by replacing the literal
