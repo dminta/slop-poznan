@@ -105,7 +105,7 @@ function buildBlocks(before) {
       './tsl-materials.js': stub, './roofs.js': stub, './balconies.js': stub,
       './city-config.js': config, './geodata.js': { GEO },
       './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], sidewalkBlocks: [], railClearance: () => Infinity }
-    }, globals: { document: stub, console: { info() {}, log() {}, warn() {} } }
+    }, globals: { document: stub, console: { info() {}, log() {}, warn() {} } }, fastGlobals: true
   }).buildCityBlocks(stub);
 }
 

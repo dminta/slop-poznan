@@ -65,7 +65,7 @@ function setupTestWorld() {
       './city-config.js': config, './geodata.js': { GEO },
       './city-grid.js': { pavedPlazaRects: [], parkTreeSites: [], railClearance: () => 100, sidewalkBlocks: [] }
     },
-    globals
+    globals, fastGlobals: true
   });
   const cityBlocks = bldMod.buildCityBlocks(new THREE.Group());
 
@@ -95,7 +95,7 @@ function setupTestWorld() {
 
   const gridMod = loadModule(gridSrc, {
     imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } },
-    globals: { ...globals, recordedMeshes, emittedPlanterBoxes, emittedPlanterHedges }
+    globals: { ...globals, recordedMeshes, emittedPlanterBoxes, emittedPlanterHedges }, fastGlobals: true
   });
 
   const buildingColliders = [...landmarks.colliders, ...cityBlocks.colliders];
