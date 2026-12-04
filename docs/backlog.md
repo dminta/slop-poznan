@@ -86,7 +86,13 @@ A task that closes an item removes it from this file in the same commit and move
   [Rataje investigation](observations/rataje-seed4-deadlock-2026-11-15.md). **Rejected; no game code changed.**
   Do not retry the connector-following pad-release bypass merely with different waits/latching: this opposing run
   needs actual path clearance, not just space to store the rear.
-- **Kaponiera long holds and the last deadlock:** **seed-noise caveat (2026-11-15):** after the curb fix (`9798737`) the eight historical seeds read 15 holds, but 12 fresh seeds read 12 vs 19 pre-fix and all 20 seeds 27 vs 23, with no deadlock increase; the rise is resampling noise, not a rule fault ([record](observations/curb-fix-traffic-2026-11-15.md)). Compare pedestrian-affecting changes on the 20-seed set. **Round 3 baseline (pre-fix random stream):** +12 s at the two local
+- **Kaponiera long holds and the last deadlock:** **current (`910be52`, 2026-12-04 remeasurement):** on the 20
+  fresh acceptance seeds (5 min, 15 fps) there are **22 holds > 120 s** (**12 Jeżyce, 6 Kaponiera, 4 Rataje**; none in
+  Łazarz, Centrum, Stare Miasto or Wilda) and **1 deadlock** (seed 61's 89 s Jeżyce cycle at (-2069, -470)); worst
+  finished wait **172 s**, mean **15.22 km/h**, **56 car–tram pairs** (Jeżyce 19, Kaponiera 24, Stare Miasto 5, Rataje
+  6, Centrum 2). "All holds > 120 s are in Kaponiera" is **false** on these seeds; the historical sentence below is an
+  eight-seed result. [20-seed hold record](observations/long-holds-20-seeds-2026-12-04.md).
+  **seed-noise caveat (2026-11-15):** after the curb fix (`9798737`) the eight historical seeds read 15 holds, but 12 fresh seeds read 12 vs 19 pre-fix and all 20 seeds 27 vs 23, with no deadlock increase; the rise is resampling noise, not a rule fault ([record](observations/curb-fix-traffic-2026-11-15.md)). Compare pedestrian-affecting changes on the 20-seed set. **Round 3 baseline (pre-fix random stream):** +12 s at the two local
   signal sites is retained (`SIGNAL_OFFSET_OVERRIDES`), with **4 holds > 120 s**, 0 new deadlocks and **28 car–tram
   pairs** over historical seeds `1 2 3 5 7 11 99 4242` × 7 districts. Holds fall 11 → 4; the worst district mean
   change is −0.0625 km/h (Kaponiera), within 0.1 km/h. The user accepts the extra overlap pair (27 → 28) as a
@@ -159,7 +165,9 @@ A task that closes an item removes it from this file in the same commit and move
 - **Jeżyce seed 61 deadlock correction (2026-12-04):** the "every hold > 120 s and every deadlock is in Kaponiera"
   statement above is an eight-historical-seed result; on the 20 fresh acceptance seeds the only deadlock is seed 61's
   **89 s** Jeżyce cycle at (-2069, -470), a car → in-box left-turner → bus → tram loop that ends only when the blocked
-  tram is retired for standing 90 s. [Record](observations/jezyce-seed61-deadlock-2026-12-04.md).
+  tram is retired for standing 90 s, and the 22 holds > 120 s are **12 Jeżyce, 6 Kaponiera, 4 Rataje**.
+  [Deadlock record](observations/jezyce-seed61-deadlock-2026-12-04.md),
+  [20-seed hold record](observations/long-holds-20-seeds-2026-12-04.md).
 - **Car–tram body overlaps:** **seed-noise caveat (2026-11-15):** the curb fix (`9798737`) reads 44 pairs on the eight historical seeds but 46 vs 56 pre-fix on twelve fresh seeds (all 20: 90 vs 84, 4.5 vs 4.2 per seed); it is resampling noise, no rule change ([record](observations/curb-fix-traffic-2026-11-15.md)). **Round 3 baseline (pre-fix random stream): 28 pairs** over eight historical seeds
   (Jeżyce 16, Kaponiera 7, Centrum 2, Rataje 2, Stare Miasto 1). The user accepts the extra pair from the two
   Kaponiera +12 s signal offsets (27 → 28) in exchange for reducing long holds 11 → 4 without new deadlocks.
