@@ -144,4 +144,229 @@ function rasterBlankLand(opts) {
   return { mask, x0: g.x0, z0: g.z0, res, w: g.w, h: g.h, cells, areaHa: (cells * res * res) / 1e4 };
 }
 
-export { rasterBlankLand };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mask to patch rings: a browser-safe port of Raster.open, traceComponents and rdpRing from tools/geo-util.mjs (the tools
+// cannot be imported by the runtime). Output has the GEO.landuse patch shape, [ang, ring, hole...] with flat [x, z, ...]
+// rings, the outer in raster winding (positive shoelace area in x, z).
+// ---------------------------------------------------------------------------------------------------------------------
+const RDP_EPS = 1; // m, the tolerance of tools/poz-landuse.mjs
+
+// Squared Euclidean distance (in cells) from every cell to the nearest cell where isSource(value) (Felzenszwalb)
+function edt(d, w, h, isSource) {
+  const INF = 1e20, m = Math.max(w, h);
+  const f = new Float64Array(m), v = new Int32Array(m), zz = new Float64Array(m + 1);
+  const out = new Float32Array(w * h);
+  const dt1 = (n, start, stride) => {
+    for (let q = 0, i = start; q < n; q++, i += stride) f[q] = out[i];
+    let k = 0;
+    v[0] = 0;
+    zz[0] = -INF;
+    zz[1] = INF;
+    for (let q = 1; q < n; q++) {
+      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= zz[k]) {
+        k--;
+        s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      }
+      k++;
+      v[k] = q;
+      zz[k] = s;
+      zz[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0, i = start; q < n; q++, i += stride) {
+      while (zz[k + 1] < q) k++;
+      const delta = q - v[k];
+      out[i] = delta * delta + f[v[k]];
+    }
+  };
+  for (let i = 0; i < w * h; i++) out[i] = isSource(d[i]) ? 0 : INF;
+  for (let i = 0; i < w; i++) dt1(h, i, w);
+  for (let j = 0; j < h; j++) dt1(w, j * w, 1);
+  return out;
+}
+
+// Morphological opening of the 1-cells with a disc of `rc` cells squared radius (in place)
+function openMask(d, w, h, rc) {
+  const toZero = edt(d, w, h, (x) => x === 0);
+  const eroded = new Uint8Array(d.length);
+  for (let i = 0; i < eroded.length; i++) eroded[i] = toZero[i] > rc ? 1 : 0;
+  const toEroded = edt(eroded, w, h, (x) => x === 1);
+  for (let i = 0; i < d.length; i++) d[i] = d[i] && toEroded[i] <= rc + 1e-6 ? 1 : 0;
+}
+
+// 4-connected labels of the cells equal to `want` (1-based in scan order, 0 = not picked), with each component's cell
+// count and first cell
+function labelComponents(d, w, h, want) {
+  const lab = new Int32Array(w * h);
+  const cells = [0], first = [0];
+  const stack = [];
+  for (let s = 0; s < w * h; s++) {
+    if (lab[s] || d[s] !== want) continue;
+    const id = cells.length;
+    let n = 0;
+    lab[s] = id;
+    stack.push(s);
+    while (stack.length) {
+      const p = stack.pop();
+      n++;
+      const i = p % w;
+      if (i > 0 && !lab[p - 1] && d[p - 1] === want) { lab[p - 1] = id; stack.push(p - 1); }
+      if (i < w - 1 && !lab[p + 1] && d[p + 1] === want) { lab[p + 1] = id; stack.push(p + 1); }
+      if (p >= w && !lab[p - w] && d[p - w] === want) { lab[p - w] = id; stack.push(p - w); }
+      if (p + w < w * h && !lab[p + w] && d[p + w] === want) { lab[p + w] = id; stack.push(p + w); }
+    }
+    cells.push(n);
+    first.push(s);
+  }
+  return { lab, cells, first };
+}
+
+// Boundary of the cells labelled `id`, walked corner to corner from the top edge of its first cell with the region on the
+// right, as the turning corners of the raster outline. Unlike tools/geo-util.mjs traceComponents this keeps every corner
+// and does not turn short stair steps into edge midpoints: that chamfer halves a 1-cell component and cut the traced area
+// of this fragmented mask by a quarter (measured), where exact corners reproduce the cell area. Returns [[x, z], ...].
+function traceLabel(g, lab, id, start) {
+  const { w, h, res } = g;
+  const at = (i, j) => i >= 0 && j >= 0 && i < w && j < h && lab[j * w + i] === id;
+  const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
+  const si = start % w, sj = (start - si) / w;
+  let cx = si, cz = sj, dir = 0;
+  const corners = [];
+  let guard = 0;
+  do {
+    const prevDir = dir;
+    cx += DX[dir];
+    cz += DZ[dir];
+    let left, right;
+    if (dir === 0) { left = at(cx, cz - 1); right = at(cx, cz); }
+    else if (dir === 1) { left = at(cx, cz); right = at(cx - 1, cz); }
+    else if (dir === 2) { left = at(cx - 1, cz); right = at(cx - 1, cz - 1); }
+    else { left = at(cx - 1, cz - 1); right = at(cx, cz - 1); }
+    if (left && right) dir = (dir + 3) % 4;
+    else if (!left && right) { /* straight */ }
+    else dir = (dir + 1) % 4;
+    if (dir !== prevDir) corners.push([cx, cz]);
+    if (++guard > 50000000) throw new Error('trace runaway');
+  } while (cx !== si || cz !== sj || dir !== 0);
+  return corners.map(([ix, iz]) => [g.x0 + ix * res, g.z0 + iz * res]);
+}
+
+// Ramer-Douglas-Peucker on an open polyline
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, az] = pts[a];
+    const [bx, bz] = pts[b];
+    const dx = bx - ax, dz = bz - az;
+    const L = Math.hypot(dx, dz) || 1e-9;
+    let best = -1, bi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const dd = Math.abs((pts[i][0] - ax) * dz - (pts[i][1] - az) * dx) / L;
+      if (dd > best) { best = dd; bi = i; }
+    }
+    if (best > eps) {
+      keep[bi] = 1;
+      stack.push([a, bi], [bi, b]);
+    }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+// RDP on a closed ring (split at the two farthest-apart vertices)
+function rdpRing(ring, eps) {
+  let far = 0, i1 = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const dd = Math.hypot(ring[i][0] - ring[0][0], ring[i][1] - ring[0][1]);
+    if (dd > far) { far = dd; i1 = i; }
+  }
+  const a = rdp(ring.slice(0, i1 + 1), eps);
+  const b = rdp([...ring.slice(i1), ring[0]], eps);
+  return [...a.slice(0, -1), ...b.slice(0, -1)];
+}
+
+function pointInRing(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Dominant outline direction: length-weighted unit vectors at 4x the edge angle, so axes 90 degrees apart add up
+function dominantAngle(ring) {
+  let c = 0, s = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const dx = ring[i][0] - ring[j][0], dz = ring[i][1] - ring[j][1];
+    const len = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
+    c += len * Math.cos(4 * a);
+    s += len * Math.sin(4 * a);
+  }
+  return Math.round((Math.atan2(s, c) / 4) * 1000) / 1000;
+}
+
+/**
+ * Outlines of the 4-connected open-land components with at least `minCells` cells, as GEO.landuse patches
+ * `[ang, ring, hole...]` (flat [x, z, ...] rings at 0.1 m, outer in raster winding), largest component first. The mask is
+ * cropped to its bounding box and optionally opened by `openCells` (a disc of that many cells, default 0: the real mask is
+ * strips 1-3 cells wide and a 1-cell opening removed half its area) before tracing; holes are the
+ * enclosed zero regions of at least `minHoleCells` cells. `minCells` counts cells of the opened mask.
+ */
+function tracePatches(raster, minCells, minHoleCells = 4, openCells = 0) {
+  const { mask, res } = raster; // raster: the rasterBlankLand result
+  let i0 = raster.w, i1 = -1, j0 = raster.h, j1 = -1;
+  for (let j = 0; j < raster.h; j++) {
+    for (let i = 0; i < raster.w; i++) {
+      if (!mask[j * raster.w + i]) continue;
+      if (i < i0) i0 = i;
+      if (i > i1) i1 = i;
+      if (j < j0) j0 = j;
+      if (j > j1) j1 = j;
+    }
+  }
+  if (i1 < 0) return [];
+  // Pad two cells so the opening and the trace see zero cells all round, as the tools crop does
+  const g = { x0: raster.x0 + (i0 - 2) * res, z0: raster.z0 + (j0 - 2) * res, res, w: i1 - i0 + 5, h: j1 - j0 + 5 };
+  const d = new Uint8Array(g.w * g.h);
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) if (mask[j * raster.w + i]) d[(j - j0 + 2) * g.w + (i - i0 + 2)] = 1;
+  }
+  if (openCells > 0) openMask(d, g.w, g.h, openCells * openCells);
+  const fg = labelComponents(d, g.w, g.h, 1);
+  const comps = new Map();
+  for (let id = 1; id < fg.cells.length; id++) {
+    if (fg.cells[id] >= minCells) comps.set(id, { id, cells: fg.cells[id], ring: traceLabel(g, fg.lab, id, fg.first[id]), holes: [] });
+  }
+  if (!comps.size) return [];
+  const bg = labelComponents(d, g.w, g.h, 0);
+  const onEdge = new Uint8Array(bg.cells.length);
+  for (let i = 0; i < g.w; i++) { onEdge[bg.lab[i]] = 1; onEdge[bg.lab[(g.h - 1) * g.w + i]] = 1; }
+  for (let j = 0; j < g.h; j++) { onEdge[bg.lab[j * g.w]] = 1; onEdge[bg.lab[j * g.w + g.w - 1]] = 1; }
+  for (let id = 1; id < bg.cells.length; id++) {
+    if (onEdge[id] || bg.cells[id] < minHoleCells) continue;
+    const owner = comps.get(fg.lab[bg.first[id] - g.w]);
+    if (!owner) continue;
+    // 4-connected zero regions can touch the outside, or each other, only across a diagonal pinch of the owner's cells: such a
+    // pocket is not enclosed by the owner's outline. Keep a hole only when its first cell centre lies inside that outline.
+    const fx = g.x0 + ((bg.first[id] % g.w) + 0.5) * g.res, fz = g.z0 + (Math.floor(bg.first[id] / g.w) + 0.5) * g.res;
+    if (pointInRing(fx, fz, owner.ring)) owner.holes.push(traceLabel(g, bg.lab, id, bg.first[id]));
+  }
+  const q = (x) => Math.round(x * 10) / 10;
+  const flat = (r) => r.flatMap(([x, z]) => [q(x), q(z)]);
+  const patches = [];
+  for (const comp of [...comps.values()].sort((a, b) => b.cells - a.cells || a.id - b.id)) {
+    const ring = rdpRing(comp.ring, RDP_EPS);
+    if (ring.length < 3) continue;
+    const holes = comp.holes.map((hr) => rdpRing(hr, RDP_EPS)).filter((hr) => hr.length >= 3);
+    patches.push([dominantAngle(ring), flat(ring), ...holes.map(flat)]);
+  }
+  return patches;
+}
+
+export { rasterBlankLand, tracePatches };
