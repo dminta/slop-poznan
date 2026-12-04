@@ -61,6 +61,7 @@ test.before(async () => {
   assert.ok(source('city-grid').includes(marker), 'the actual extrusion recording seam remains present');
   const gridModule = loadModule(source('city-grid').replace(marker,
     'recordPolygon(pts, bottomY, height, holes);\n  ' + marker) + snapshot, {
+    fastGlobals: true,
     imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } },
     globals: { ...globals, recordPolygon: (poly, bottom, height, holes) => {
       if (bottom < 0.23 && bottom + height >= 0.17) raised.push({ poly, holes, bottom, height });
@@ -68,7 +69,7 @@ test.before(async () => {
   });
   const grid = gridModule.buildCityGrid(inert());
   const createRoad = (cityConfig) => loadModule(source('road-network'), {
-    imports: { './city-config.js': cityConfig, './geodata.js': { GEO } }, globals
+    imports: { './city-config.js': cityConfig, './geodata.js': { GEO } }, globals, fastGlobals: true
   });
   const road = createRoad(config);
   const network = road.buildRoadNetwork(grid.sidewalks, grid.footprints);
@@ -85,6 +86,7 @@ test.before(async () => {
   const uncutRaised = [];
   const uncutGridModule = loadModule(source('city-grid').replace(marker,
     'recordPolygon(pts, bottomY, height, holes);\n  ' + marker) + snapshot, {
+    fastGlobals: true,
     imports: { ...rendering, './city-config.js': uncutConfig, './geodata.js': { GEO } },
     globals: { ...globals, recordPolygon: (poly, bottom, height) => uncutRaised.push({ poly, bottom, height }) }
   });
@@ -98,18 +100,18 @@ test.before(async () => {
         './road-network.js': furnishedRoad, './city-grid.js': liveGrid,
         './satellite-sites.js': { satelliteClearance: () => Infinity },
         './trees.js': { createTreeField: () => ({ group: inert() }) } },
-      globals: { ...globals, document: inert() }
+      globals: { ...globals, document: inert() }, fastGlobals: true
     }).buildStreetDetails(inert());
     const net = furnishedRoad.buildRoadNetwork(grid0.sidewalks, [...grid0.footprints, ...details.footprints]);
     const routes = loadModule(source('pedestrian-routes'), {
-      imports: { './road-network.js': furnishedRoad }, globals
+      imports: { './road-network.js': furnishedRoad }, globals, fastGlobals: true
     }).createPedestrianRoutes(net, cityConfig.blockAt, module0.railClearance);
     return { details, net, routes };
   };
   const actual = furnished(config, grid, gridModule);
   const original = furnished(uncutConfig, uncutGrid, uncutGridModule);
   const layout = loadModule(source('tram-infra'), {
-    imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } }, globals
+    imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } }, globals, fastGlobals: true
   }).layoutTramInfrastructure(network, grid);
   world = { config, GEO, raised, grid, network, layout, uncutGrid, uncutNetwork, uncutRaised, actual, original };
 });
@@ -136,7 +138,17 @@ test('Hetmańska/Dmowskiego rails stay at roadway height across the former curb 
 
 test('the actual Hetmańska/Dmowskiego curb and sidewalk leave both rail heads uncovered', () => {
   const { GEO, raised } = world;
-  const covered = (x, z) => raised.some(({ poly, holes }) => inside(poly, x, z) && !holes.some((h) => inside(h, x, z)));
+  const bounded = raised.map((record) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of record.poly) {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+    }
+    return { ...record, minX, maxX, minZ, maxZ };
+  });
+  const covered = (x, z) => bounded.some(({ poly, holes, minX, maxX, minZ, maxZ }) =>
+    x >= minX && x <= maxX && z >= minZ && z <= maxZ &&
+    inside(poly, x, z) && !holes.some((h) => inside(h, x, z)));
   const track = GEO.rail[hetmanskaRailIndex(GEO)].pts;
   const ax = track[2], az = track[3], bx = track[4], bz = track[5];
   const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
