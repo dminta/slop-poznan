@@ -10,8 +10,8 @@ const a = source.indexOf('  function cornerClear(a, b, block) {');
 const b = source.indexOf('  // Clearance for a fallback connector:', a);
 assert.ok(a >= 0 && b > a, 'cornerClear slice markers');
 const body = source.slice(a, b);
-const plain = `function cornerClear(a, b, block) {
-  if (!clear(a, b, block)) return false;
+// Independent full scan for probes with clear obstacles and carriageways.
+function reference(a, b, block) {
   const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)));
   for (let i = 0; i <= steps; i++) {
     const x = a.x + (b.x - a.x) * i / steps, z = a.z + (b.z - a.z) * i / steps;
@@ -24,14 +24,14 @@ const plain = `function cornerClear(a, b, block) {
     if (distance > 4) return false;
   }
   return true;
-}`;
+}
 // laneFree (the carriageway test of a corner link) is stubbed clear: this file pins only the 4 m band scan
-const load = (text, clear = () => true, math = Math) =>
-  vm.runInNewContext(`${text}\ncornerClear`, { Math: math, clear, laneFree: () => true });
+const load = (clear = () => true, math = Math) =>
+  vm.runInNewContext(`${body}\ncornerClear`, { Math: math, clear, laneFree: () => true });
 
 test('cornerClear keeps the full-scan answer on real outlines, 4 m boundaries and degenerate edges', async () => {
   const { BLOCKS } = await import('../js/city-config.js');
-  const fast = load(body), reference = load(plain);
+  const fast = load();
   const synthetic = { poly: [{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: 100, z: 0 },
     { x: 100, z: 100 }, { x: 0, z: 100 }] };
   const blocks = [...BLOCKS.filter((q, i) => i % 17 === 0 || q.poly.length > 300), synthetic];
@@ -56,11 +56,11 @@ test('cornerClear stops after an accepting edge and preserves the obstacle rejec
   let calls = 0;
   const math = Object.create(Math);
   math.hypot = (...args) => { calls++; return Math.hypot(...args); };
-  const fast = load(body, () => true, math);
+  const fast = load(() => true, math);
   const block = { poly: [{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: 100, z: 100 }, { x: 0, z: 100 }] };
   assert.equal(fast({ x: 0, z: 20 }, { x: 0, z: 22 }, block), true);
   assert.equal(calls, 4, 'one length plus the first edge for each of three samples');
   calls = 0;
-  assert.equal(load(body, () => false, math)({ x: 0, z: 20 }, { x: 0, z: 22 }, block), false);
+  assert.equal(load(() => false, math)({ x: 0, z: 20 }, { x: 0, z: 22 }, block), false);
   assert.equal(calls, 0, 'obstacles reject before any outline work');
 });

@@ -550,8 +550,9 @@ test('the land raster near-water block skip reproduces the full chamfer on every
   const slot = cut(source, 'const POLY_SLOT = 4;', 'function createPolygonIndex');
   const raster = cut(source, 'const LAND_RES = 2;', 'const landCell =');
   const B = config.CITY_BOUNDS;
-  const context = vm.createContext({
-    Math, Float32Array, Uint8Array, Array, Object, Infinity,
+  // Use native global lookups for the raster's per-cell passes while keeping the source slice in its own realm.
+  const context = Object.assign(vm.createContext(vm.constants.DONT_CONTEXTIFY), {
+    Math, Float32Array, Uint8Array, Array, Object,
     LAND_RINGS: config.LAND_RINGS,
     LAND_HOLES: config.LAND_HOLES,
     BRIDGES: config.BRIDGES,
