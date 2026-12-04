@@ -19,10 +19,8 @@ function segDistSq(px, pz, ax, az, bx, bz) {
 }
 
 test('canopy columns stay clear of road lanes and connectors', () => {
-  const geo = loadModule(read('js/geodata.js'), { imports: {} }).GEO;
-  const cfg = loadModule(read('js/city-config.js'), {
-    imports: { 'three/webgpu': THREE, './geodata.js': { GEO: geo } }
-  });
+  const { GEO: geo } = require('../js/geodata.js');
+  const cfg = require('../js/city-config.js');
   const net = loadModule(read('js/road-network.js'), {
     imports: { 'three/webgpu': THREE, './geodata.js': { GEO: geo }, './city-config.js': cfg }
   }).buildRoadNetwork([], []);
@@ -88,7 +86,7 @@ test('canopy columns stay clear of road lanes and connectors', () => {
 });
 
 test('canopies over tram tracks clear TRAM_PANTOGRAPH_HEAD including 0.28 m edge beam', () => {
-  const geo = loadModule(read('js/geodata.js'), { imports: {} }).GEO;
+  const { GEO: geo } = require('../js/geodata.js');
   const TRAM_PANTO_TOP = 5.795; // TRAM_PANTOGRAPH_HEAD (5.77) + collector half-height (0.025)
   const tramHalfW = 1.225; // TRAM_PROFILE.w / 2
 
