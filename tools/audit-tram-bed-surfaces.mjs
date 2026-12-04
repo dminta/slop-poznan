@@ -112,7 +112,7 @@ export async function audit(root, before = false, height = false) {
       }
     }
   }
-  const overlap = (poly, holes, localOnly = false) => {
+  const overlap = (poly, tris, localOnly = false) => {
     if (poly.length < 3) return false;
     const x0 = Math.min(...poly.map((p) => p.x)), x1 = Math.max(...poly.map((p) => p.x));
     const z0 = Math.min(...poly.map((p) => p.z)), z1 = Math.max(...poly.map((p) => p.z));
@@ -126,7 +126,6 @@ export async function audit(root, before = false, height = false) {
       c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0 &&
       (!localOnly || c.x0 < -960 && c.x1 > -1120 && c.z0 < -715 && c.z1 > -875));
     if (!candidates.length) return false;
-    const tris = module.triangulateSurface(poly, holes);
     for (const c of candidates) for (const t of tris) {
       let p = t;
       for (let j = 0; j < 4 && p.length; j++) p = clip(p, c.poly[j], c.poly[(j + 1) % 4]);
@@ -143,20 +142,29 @@ export async function audit(root, before = false, height = false) {
   };
   const summary = { records: records.length, pieces: 0, overlaps: 0, junctionOverlaps: 0, byKind: {}, buildMs };
   const rows = records.map((r) => {
-    const location = overlap(r.poly, r.holes);
+    const inputTriangles = module.triangulateSurface(r.poly, r.holes);
+    const areaBefore = inputTriangles.reduce((a, t) => a + area(t), 0);
+    const location = overlap(r.poly, inputTriangles);
     const touch = !!location;
-    const hits = r.pieces.filter((p) => overlap(p.poly, p.holes));
     const x = r.poly.reduce((a, p) => a + p.x, 0) / r.poly.length;
     const z = r.poly.reduce((a, p) => a + p.z, 0) / r.poly.length;
     const local = Math.min(...r.poly.map((p) => p.x)) < -960 && Math.max(...r.poly.map((p) => p.x)) > -1120 &&
       Math.min(...r.poly.map((p) => p.z)) < -715 && Math.max(...r.poly.map((p) => p.z)) > -875;
+    let hits = 0, junctionHits = 0, areaAfter = 0;
+    for (const p of r.pieces) {
+      // An unchanged piece shares both the outer ring and holes, so its overlap is unchanged too.
+      const sameInput = p.poly === r.poly && p.holes === r.holes;
+      const triangles = sameInput ? inputTriangles : module.triangulateSurface(p.poly, p.holes);
+      if (sameInput ? location : overlap(p.poly, triangles)) hits++;
+      if (local && overlap(p.poly, triangles, true)) junctionHits++;
+      areaAfter += sameInput ? areaBefore : triangles.reduce((a, t) => a + area(t), 0);
+    }
     const k = summary.byKind[r.kind] ||= { records: 0, touching: 0, overlapPieces: 0 };
-    k.records++; k.touching += +touch; k.overlapPieces += hits.length;
-    summary.pieces += r.pieces.length; summary.overlaps += hits.length;
-    if (local) summary.junctionOverlaps += r.pieces.filter((p) => overlap(p.poly, p.holes, true)).length;
-    return { kind: r.kind, owner: r.owner, x, z, location, local, touch, overlapPieces: hits.length, input: hash([r.poly, r.holes, r.bottom, r.height]),
-      output: hash(r.pieces), areaBefore: module.triangulateSurface(r.poly, r.holes).reduce((a, t) => a + area(t), 0),
-      areaAfter: r.pieces.reduce((a, p) => a + module.triangulateSurface(p.poly, p.holes).reduce((b, t) => b + area(t), 0), 0) };
+    k.records++; k.touching += +touch; k.overlapPieces += hits;
+    summary.pieces += r.pieces.length; summary.overlaps += hits;
+    summary.junctionOverlaps += junctionHits;
+    return { kind: r.kind, owner: r.owner, x, z, location, local, touch, overlapPieces: hits, input: hash([r.poly, r.holes, r.bottom, r.height]),
+      output: hash(r.pieces), areaBefore, areaAfter };
   });
   let heightAgreement;
   if (height) {
