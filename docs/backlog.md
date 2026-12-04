@@ -25,11 +25,13 @@ A task that closes an item removes it from this file in the same commit and move
      Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
      demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
      ([record](observations/palmiarnia-2026-11-27.md)).
-  2. **Blank land without a usable landuse class:** in progress (2026-12-04): the user approved "open ground" (lawn
-     ground plus sparse trees, 0.5–1 per ha) on the 1,432 ha of bare slab with no yard or class, using a runtime mask.
-     Done: `rasterBlankLand` in `js/open-land.js` (`670dffd`: 1,411 ha, ~150 ms). Left, one task each: `tracePatches`,
-     `buildOpenGround`, `placeOpenTrees`, wiring in `main.js`, browser check (WebGPU high, WebGL2 low, Ławica, Rataje,
-     Łazarz), optional scrub tufts; keep `LandUseProps` (298,392 of 300,000 triangles) free of new boxes.
+  2. **Blank land without a usable landuse class:** an "open ground" attempt (lawn plus sparse trees on the 1,432 ha of
+     bare slab, runtime mask) was built and **rejected by the user on 2026-12-04: it looked worse in the browser**.
+     Landed but unwired: `rasterBlankLand` and `tracePatches` (`js/open-land.js`), `buildOpenGround` and
+     `placeOpenTrees` (`js/landuse.js`); the wiring commit `ab2eb87` is kept on branch `cc-open-land-5` only.
+     Measured cost had it shipped: +2 programs (253 → 255), +3–18 % draws, +0.6–0.8 s boot. Do not retry the same
+     lawn-plus-trees treatment on the 4 m mask; known flaws were bare notches inside the lawn, a hard edge against the
+     kerb band and a tint seam between adjacent lawn polygons. A new approach needs a different look, not tuning.
      Original survey: the 2,660 ha of blank land (442 ha of it outside every lot) with no
      landuse tag (`landfill` 0.1 ha and `vineyard` 0.0 ha omitted; `flowerbed` yields 0 patches >= 400 m² past the
      kerb inset). `brownfield`, `quarry`, `plant_nursery`, `village_green`, `orchard` and `farmyard` are furnished
