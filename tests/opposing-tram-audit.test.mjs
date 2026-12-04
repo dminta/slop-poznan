@@ -1,34 +1,29 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { buildWorld } from '../tools/bench-world.mjs';
 
-const audit = fileURLToPath(new URL('../tools/audit-tram-opposing-lanes.mjs', import.meta.url));
-// The audit (~5.5 s) and the world build for tests 2-3 (~4.9 s) share no state and the audit is a separate OS process,
-// so both start at module load and overlap: the file drops from ~10.9 s to ~6.3 s wall.
-const auditRun = new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [audit, '--compare']);
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
-  child.on('error', reject);
-  child.on('close', (status) => {
-    if (status === 0) resolve(stdout);
-    else reject(new Error(`audit exited with status ${status}: ${stderr}`));
-  });
-});
-// Both geometry checks only read the network, so they can share the expensive world build. Starting it here, right after
-// the child, lets the main thread build while the child process works; node:test runs the tests in a file sequentially.
-let network;
-const getNetwork = () => network || (network = buildWorld({ noPeds: true }).network);
-getNetwork();
+import { runAudit } from '../tools/audit-tram-opposing-lanes.mjs';
 
-test('opposing-lane audit lists used street runs and counts off-street and unused track separately', async () => {
-  const { used, all } = JSON.parse(await auditRun);
+// The CLI report and geometry checks read the same network. Build it only when a selected test needs it.
+let auditData;
+function getAudit() {
+  if (!auditData) {
+    let output = '';
+    const network = runAudit(['--compare'], { log: (line) => { output += `${line}\n`; } });
+    auditData = { network, report: JSON.parse(output) };
+  }
+  return auditData;
+}
+
+test('opposing-lane audit lists used street runs and counts off-street and unused track separately', () => {
+  // Invalid flags exercise the actual entry point without building a second world for the CLI check.
+  const cli = fileURLToPath(new URL('../tools/audit-tram-opposing-lanes.mjs', import.meta.url));
+  const rejected = spawnSync(process.execPath, [cli, '--clearance', '3'], { encoding: 'utf8' });
+  assert.ifError(rejected.error);
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, /Invalid minimum length or clearance/);
+  const { used, all } = getAudit().report;
   const { rows, summary: total } = used;
   assert.equal(total.all, false);
   assert.ok(rows.length > 0, 'the known remaining close runs stay visible');
@@ -68,7 +63,7 @@ test('opposing-lane audit lists used street runs and counts off-street and unuse
 });
 
 test('a station profile shifts the Głogowska 4257 lane smoothly across the bend', () => {
-  const network = getNetwork();
+  const { network } = getAudit();
   const edge = network.edges.find((e) => Math.hypot(e.sx + 2987, e.sz - 2474.8) < 2);
   assert.ok(edge && edge.laneShift, 'edge 4584 carries a station profile');
   const max = Math.max(...edge.laneShift.map((p) => Math.abs(p.d)));
@@ -86,7 +81,7 @@ test('a station profile shifts the Głogowska 4257 lane smoothly across the bend
 });
 
 test('the strip pass clears the two constant-shift lanes without losing a lane', () => {
-  const network = getNetwork();
+  const { network } = getAudit();
   const strzelecka = network.edges.find((e) => Math.hypot(e.sx + 35.3, e.sz - 519.9) < 1);
   const wierzbiecice = network.edges.find((e) => Math.hypot(e.sx + 865, e.sz - 977.5) < 1);
   assert.ok(strzelecka, 'the Strzelecka stub stays in the graph');
