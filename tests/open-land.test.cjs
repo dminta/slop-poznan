@@ -96,7 +96,7 @@ test('tracePatches: a ring with a hole gives one GEO.landuse-shaped patch; tiny 
   assert.equal(tracePatches({ ...raster, mask: new Uint8Array(g.w * g.h) }, 1).length, 0);
 });
 
-test('real city: bare land matches the 1 m survey (1,432 ha) within 3 %; raster and trace stay within a 3x margin of their measured ~150 ms and ~110 ms', async () => {
+test('real city: bare land matches the 1 m survey (1,432 ha) within 3 % in under 200 ms; patches trace in under 150 ms', async () => {
   const config = await import('../js/city-config.js');
   const { GEO } = await import('../js/geodata.js');
   const stub = (() => {
@@ -200,9 +200,9 @@ test('real city: bare land matches the 1 m survey (1,432 ha) within 3 %; raster 
   console.log(`open land patches: ${patches.length}, ${patchHa.toFixed(1)} ha (mask ${r.areaHa.toFixed(1)} ha, ` +
     `components of ${MIN_CELLS}+ cells ${keptHa.toFixed(1)} ha), ${traceMs.toFixed(0)} ms, nearest vertex to a kerb outline ${minKerb.toFixed(2)} m`);
   assert.ok(Math.abs(patchHa - keptHa) / keptHa < 0.02, `${patchHa} ha vs kept components ${keptHa}`);
-  assert.ok(traceMs < 450, `${traceMs} ms`);
+  assert.ok(traceMs < 150, `${traceMs} ms`);
   assert.ok(Math.abs(r.areaHa - 1432) / 1432 < 0.03, `${r.areaHa} ha`);
-  assert.ok(ms < 600, `${ms} ms`);
+  assert.ok(ms < 200, `${ms} ms`);
   // Task 3 numbers: the maintainer's settings (7 m kerb band, 100-cell minimum) through buildOpenGround, stub three
   const wide = rasterBlankLand({ ...opts, kerbBand: 7 });
   const widePatches = tracePatches(wide, 100);
