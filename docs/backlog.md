@@ -111,12 +111,6 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   dated refurbishment record becomes available. Its narrow gabled exterior above curved interior glazing is now
   resolved from GUGiK/GEOPOZ imagery (13 × 17 m approximation); 14 m eaves / 3.5 m rise remain model assumptions.
   [Hall-roof evidence, 2026-11-13](observations/kit-roofs-2026-11-13.md#hall-weather-roof-review-2026-11-13).
-- Flicker, shimmer and pop-in (records [round 1](observations/visual-flicker-2026-12-01.md),
-  [round 2](observations/visual-flicker-2-2026-12-01.md),
-  [round 3](observations/visual-flicker-3-2026-12-01.md),
-  [street and rail instances](observations/visual-flicker-2-2026-12-01.md#horizontal-instance-follow-up),
-  [gable-end review](observations/visual-flicker-2-2026-12-01.md#party-wall-gable-follow-up),
-  [overlapping building tops](observations/visual-flicker-2-2026-12-01.md#overlapping-building-tops-follow-up)).
 
 ### Signals, traffic and audio
 
@@ -137,11 +131,6 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
   10–12 m links (`streetDetails.stopLines.tooShort`): the user decides whether to move those heads instead.
   (item (3), the L17.5 deadlock sites, closed 2026-12-04:
   [record](observations/l175-deadlock-sites-2026-12-04.md)).
-- Overhead heads (all 115 checked 2026-11-30; foliage and close-span follow-up checked 2026-12-01): 22 span heads hang 1.5–3.5 m
-  off their lane centre (design tolerance of the span search); flagged foliage heads sit in front of far-corner/median trees
-  and remain readable; close `< 10 m` spans including heads 58 and 94 were widened to `>= 10.23 m`
-  ([2026-11-30](observations/browser-checks-overhead-heads-2026-11-30.md),
-  [2026-12-01](observations/browser-checks-side-heads-2026-12-01.md)); the [lead-car follow-up](observations/overhead-lead-sightlines-2026-12-01.md) found the lit aspect visible in 72 leaf-on frames across the eight foliage flags and the facade-corner site on both backends. Leaf-off conditions remain unsampled.
 - **Tram braking follow-up:** The wider room/switch scan reduced cap-level episodes (≤ −8.5 m/s²) from 3.72 to
   2.30 per tram-hour over 20 fresh paired seeds (mean change −1.42, 95% CI [−1.63, −1.21]); it remains possible to
   reach the −9 m/s² floor. Car–tram and tram–tram contacts, holds over 120 s and deadlocks were within noise.
