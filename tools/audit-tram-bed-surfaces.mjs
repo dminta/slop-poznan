@@ -100,11 +100,30 @@ export async function audit(root, before = false, height = false) {
         z0: Math.min(az, bz) - half * 2, z1: Math.max(az, bz) + half * 2 });
     }
   }
+  // Keep the original corridor order: overlap returns the first intersection as its location.
+  const cell = 128, corridorGrid = new Map();
+  for (let i = 0; i < corridors.length; i++) {
+    const c = corridors[i];
+    for (let x = Math.floor(c.x0 / cell); x <= Math.floor(c.x1 / cell); x++) {
+      for (let z = Math.floor(c.z0 / cell); z <= Math.floor(c.z1 / cell); z++) {
+        const key = `${x},${z}`;
+        if (!corridorGrid.has(key)) corridorGrid.set(key, []);
+        corridorGrid.get(key).push(i);
+      }
+    }
+  }
   const overlap = (poly, holes, localOnly = false) => {
     if (poly.length < 3) return false;
     const x0 = Math.min(...poly.map((p) => p.x)), x1 = Math.max(...poly.map((p) => p.x));
     const z0 = Math.min(...poly.map((p) => p.z)), z1 = Math.max(...poly.map((p) => p.z));
-    const candidates = corridors.filter((c) => c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0 &&
+    const indices = new Set();
+    for (let x = Math.floor(x0 / cell); x <= Math.floor(x1 / cell); x++) {
+      for (let z = Math.floor(z0 / cell); z <= Math.floor(z1 / cell); z++) {
+        for (const i of corridorGrid.get(`${x},${z}`) || []) indices.add(i);
+      }
+    }
+    const candidates = [...indices].sort((a, b) => a - b).map((i) => corridors[i]).filter((c) =>
+      c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0 &&
       (!localOnly || c.x0 < -960 && c.x1 > -1120 && c.z0 < -715 && c.z1 > -875));
     if (!candidates.length) return false;
     const tris = module.triangulateSurface(poly, holes);
