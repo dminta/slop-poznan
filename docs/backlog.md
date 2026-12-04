@@ -27,8 +27,8 @@ A task that closes an item removes it from this file in the same commit and move
      ([record](observations/palmiarnia-2026-11-27.md)).
   2. **Blank land without a usable landuse class:** an "open ground" attempt (lawn plus sparse trees on the 1,432 ha of
      bare slab, runtime mask) was built and **rejected by the user on 2026-12-04: it looked worse in the browser**.
-     Landed but unwired: `rasterBlankLand` and `tracePatches` (`js/open-land.js`), `buildOpenGround` and
-     `placeOpenTrees` (`js/landuse.js`); the wiring commit `ab2eb87` is kept on branch `cc-open-land-5` only.
+     The code (`js/open-land.js`, `buildOpenGround`, `placeOpenTrees`) was reverted and the wiring branch deleted
+     (reverts `6e01d59`..`be72e5c`; recover from the original commits `670dffd`, `a70da94`, `bbd5967`, `29d0d26`).
      Measured cost had it shipped: +2 programs (253 → 255), +3–18 % draws, +0.6–0.8 s boot. Do not retry the same
      lawn-plus-trees treatment on the 4 m mask; known flaws were bare notches inside the lawn, a hard edge against the
      kerb band and a tint seam between adjacent lawn polygons. A new approach needs a different look, not tuning.
