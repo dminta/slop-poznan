@@ -1,6 +1,5 @@
 // Bare block land mask (js/open-land.js): synthetic grid for the exclusions, the real built city for the survey area.
-// Real city measured 2026-12-04: 1,411 ha in about 150 ms (survey reference 1,432 ha, 1 m raster); 1,391 patches of 100+
-// cells (1,039 ha) traced in about 100 ms.
+// Real city measured 2026-12-04: 1,411 ha in about 150 ms (survey reference 1,432 ha, 1 m raster).
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -12,8 +11,8 @@ const source = (name) => readFileSync(join(__dirname, '../js', `${name}.js`), 'u
 const sq = (x0, x1, z0, z1) => [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }];
 const flat = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
-let rasterBlankLand, tracePatches;
-test.before(async () => { ({ rasterBlankLand, tracePatches } = await import('../js/open-land.js')); });
+let rasterBlankLand;
+test.before(async () => { ({ rasterBlankLand } = await import('../js/open-land.js')); });
 
 test('footprint, yard, park, plaza, landmark, landuse and kerb cells are excluded; open cells stay', () => {
   // One 100 x 100 m block at the origin of a 100 m square world, 4 m cells
@@ -61,42 +60,7 @@ test('turned yards cover their rotated footprint', () => {
   assert.equal(at(30, 50), 1, 'its unturned extent is free');
 });
 
-const area = (r) => {
-  let a = 0;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1];
-  return a / 2;
-};
-
-test('tracePatches: a ring with a hole gives one GEO.landuse-shaped patch; tiny components drop; deterministic', () => {
-  const g = { x0: 0, z0: 0, res: 4, w: 40, h: 40 };
-  const mask = new Uint8Array(g.w * g.h);
-  const fill = (i0, i1, j0, j1, v) => { for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) mask[j * g.w + i] = v; };
-  fill(5, 30, 5, 30, 1); // 25 x 25 cells
-  fill(14, 20, 14, 20, 0); // 6 x 6 cell hole
-  fill(34, 36, 34, 36, 1); // 2 x 2 component: 4 cells, below minCells
-  fill(33, 34, 5, 15, 1); // 1 x 10 cell sliver: below minCells
-  const raster = { mask, ...g, cells: 0, areaHa: 0 };
-  const patches = tracePatches(raster, 20);
-  assert.equal(patches.length, 1);
-  const [ang, ring, ...holes] = patches[0];
-  assert.equal(typeof ang, 'number');
-  assert.ok(ang >= -Math.PI / 4 && ang <= Math.PI / 4);
-  assert.ok(Array.isArray(ring) && ring.length >= 6 && ring.length % 2 === 0 && ring.every(Number.isFinite));
-  assert.equal(holes.length, 1);
-  assert.ok(holes[0].length >= 6 && holes[0].length % 2 === 0);
-  assert.ok(area(ring) > 0, 'outer ring in raster winding');
-  assert.equal(Math.abs(area(ring)), 100 * 100, 'a 100 m square outline');
-  assert.equal(Math.abs(area(holes[0])), 24 * 24);
-  assert.ok(ring.every((v) => Math.round(v * 10) === v * 10), 'rounded to 0.1 m');
-  assert.deepEqual(tracePatches(raster, 20), patches, 'deterministic');
-  fill(33, 34, 5, 35, 1); // a 1 x 30 cell sliver is a patch of its own, until the opening removes it
-  assert.equal(tracePatches(raster, 20).length, 2);
-  assert.equal(tracePatches(raster, 20, 4, 1).length, 1, 'opening drops the sliver');
-  assert.equal(tracePatches(raster, 5000).length, 0, 'a minimum above every component drops all');
-  assert.equal(tracePatches({ ...raster, mask: new Uint8Array(g.w * g.h) }, 1).length, 0);
-});
-
-test('real city: bare land matches the 1 m survey (1,432 ha) within 3 % in under 200 ms; patches trace in under 150 ms', async () => {
+test('real city: bare land matches the 1 m survey (1,432 ha) within 3 % in under 200 ms', async () => {
   const config = await import('../js/city-config.js');
   const { GEO } = await import('../js/geodata.js');
   const stub = (() => {
@@ -127,80 +91,6 @@ test('real city: bare land matches the 1 m survey (1,432 ha) within 3 % in under
   const r = rasterBlankLand(opts);
   const ms = performance.now() - t0;
   console.log(`open land: ${r.areaHa.toFixed(1)} ha, ${ms.toFixed(0)} ms`);
-  if (process.env.HIST) {
-    const { mask, w, h } = r, seen = new Uint8Array(mask.length), hist = {};
-    for (let s0 = 0; s0 < mask.length; s0++) {
-      if (!mask[s0] || seen[s0]) continue;
-      const st = [s0]; seen[s0] = 1; let n = 0;
-      while (st.length) { const p = st.pop(); n++; const i = p % w;
-        for (const q of [i > 0 ? p - 1 : -1, i < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p + w < w * h ? p + w : -1]) if (q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
-      const k = n < 10 ? '<10' : n < 25 ? '<25' : n < 100 ? '<100' : n < 625 ? '<625' : '>=625';
-      hist[k] = hist[k] || [0, 0]; hist[k][0]++; hist[k][1] += n * 16 / 1e4;
-    }
-    console.log('HIST', JSON.stringify(hist));
-    return;
-  }
-  const MIN_CELLS = 100; // 0.16 ha
-  tracePatches(r, MIN_CELLS); // warm up
-  const t1 = performance.now();
-  const patches = tracePatches(r, MIN_CELLS);
-  const traceMs = performance.now() - t1;
-  // Mask cells in 4-connected components of at least MIN_CELLS: what the patches should add up to
-  const keptHa = (() => {
-    const { mask, w, h } = r, seen = new Uint8Array(mask.length);
-    let kept = 0;
-    for (let s0 = 0; s0 < mask.length; s0++) {
-      if (!mask[s0] || seen[s0]) continue;
-      const st = [s0];
-      seen[s0] = 1;
-      let n = 0;
-      while (st.length) {
-        const p = st.pop(), i = p % w;
-        n++;
-        for (const q of [i > 0 ? p - 1 : -1, i < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p + w < w * h ? p + w : -1]) {
-          if (q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; st.push(q); }
-        }
-      }
-      if (n >= MIN_CELLS) kept += n;
-    }
-    return (kept * r.res * r.res) / 1e4;
-  })();
-  // Nearest patch vertex to a block outline (the kerb), through a 64 m hash of the outline edges
-  const edgeGrid = new Map();
-  for (const blk of config.BLOCKS) {
-    if (blk.median || !blk.poly || blk.poly.length < 3) continue;
-    for (let i = 0, j = blk.poly.length - 1; i < blk.poly.length; j = i++) {
-      const a = blk.poly[j], b = blk.poly[i];
-      for (let gx = Math.floor((Math.min(a.x, b.x) - 8) / 64); gx <= Math.floor((Math.max(a.x, b.x) + 8) / 64); gx++) {
-        for (let gz = Math.floor((Math.min(a.z, b.z) - 8) / 64); gz <= Math.floor((Math.max(a.z, b.z) + 8) / 64); gz++) {
-          const key = gx * 100000 + gz;
-          (edgeGrid.get(key) || edgeGrid.set(key, []).get(key)).push([a, b]);
-        }
-      }
-    }
-  }
-  let patchHa = 0, minKerb = Infinity;
-  for (const [, ...rings] of patches) {
-    rings.forEach((ring, k) => { patchHa += (k ? -1 : 1) * Math.abs(area(ring)) / 1e4; });
-    for (const ring of rings) {
-      for (let i = 0; i < ring.length; i += 2) {
-        const x = ring[i], z = ring[i + 1];
-        for (const [a, b] of edgeGrid.get(Math.floor(x / 64) * 100000 + Math.floor(z / 64)) || []) {
-          const dx = b.x - a.x, dz = b.z - a.z;
-          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
-          minKerb = Math.min(minKerb, Math.hypot(x - a.x - t * dx, z - a.z - t * dz));
-        }
-      }
-    }
-  }
-  // Measured 2026-12-04: the 4 m mask is fragmented (51 k components under 10 cells hold 151 ha, 4,100 under 100 cells another
-  // 222 ha), so the 100-cell minimum keeps 1,037 ha of the 1,411 and the traced patches match that within 0.2 %. Patch
-  // outlines keep every cell corner; cell centres sit 4.6 m off the kerb, so the nearest vertex is about 1.7 m from it
-  // (logged, not asserted: the 4 m clearance holds for cell centres only).
-  console.log(`open land patches: ${patches.length}, ${patchHa.toFixed(1)} ha (mask ${r.areaHa.toFixed(1)} ha, ` +
-    `components of ${MIN_CELLS}+ cells ${keptHa.toFixed(1)} ha), ${traceMs.toFixed(0)} ms, nearest vertex to a kerb outline ${minKerb.toFixed(2)} m`);
-  assert.ok(Math.abs(patchHa - keptHa) / keptHa < 0.02, `${patchHa} ha vs kept components ${keptHa}`);
-  assert.ok(traceMs < 150, `${traceMs} ms`);
   assert.ok(Math.abs(r.areaHa - 1432) / 1432 < 0.03, `${r.areaHa} ha`);
   assert.ok(ms < 200, `${ms} ms`);
 });
