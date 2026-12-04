@@ -92,3 +92,16 @@ Closed 2026-12-04: does not reproduce at HEAD, see [record](l175-deadlock-sites-
   against feff6af, all within noise: holds > 120 s 32 → 37, deadlocks 2 → 3; the base already deadlocks at Rataje@1026,1671 (seed 211)
   and Jeżyce@−2069,−470 (seed 197, kept). **Open deadlock sites under L17.5:** Wilda@−108,1867;−123,1864;−123,1931;−138,1927 (seed 103)
   and Kaponiera@−1136,127 (seed 263), both new.
+
+## Walker overlaps: Centrum, Jeżyce, Wilda and Stare Miasto fixed
+
+Closed 2026-12-04 (the Centrum and Jeżyce fixes are in the first section above).
+- **Wilda seed 79** (bus 201, node 3457, −0.21 m at (−153.2, 1995.8)): `buildOccupancy` in `js/traffic.js` now applies
+  the generic tail rule inside the connector branch too (`s = v.conn ? e.len + v.cs : v.s`), so the previous crossing
+  stays reserved while the 18 m bus's rear is still over the paint (`31c21ea`). Seed 79 overlap 1 → 0; 20 fresh seeds
+  walker overlaps 120 → 120, holds > 120 s 22 → 20, deadlocks 1 → 1, no gate worse.
+- **Stare Miasto seed 131** (car 21, node 1270, −0.16 m at (−50.5, −290.2)): `configureStareMiastoStraightCrossing`
+  in `js/road-network.js` links the straight side-1 → side-2 move to the side-0 zebra and sweeps the 18.18 m connector
+  (`crosswalkEnd` 12.7 m) (`cea6e62`). Seed 131 overlaps 5 → 0; 20 fresh seeds walker overlaps 120 → 115, car–tram
+  pairs 58 → 54, mean +0.01..+0.07 km/h, no gate worse. Per-seed overlaps rose at seeds 127 (3 → 10), 89 and 139
+  (+4 each): single-node chaos, within the paired CI.

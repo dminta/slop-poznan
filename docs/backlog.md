@@ -1,6 +1,6 @@
 # Poznań backlog
 
-Updated 2026-12-04. Only remaining work, open decisions and outstanding browser checks are listed below.
+Updated 2026-12-04 (open-ground progress, walker overlaps). Only remaining work, open decisions and outstanding browser checks are listed below.
 Implementation details and completed measurements live in the [topic docs](../AGENTS.md#docs) and
 [observation records](observations/). Original phase references refer to the [archived port plan](archive/poznan-plan.md).
 
@@ -25,7 +25,12 @@ A task that closes an item removes it from this file in the same commit and move
      Palmiarnia follow-ups: the model shows the exterior before the renovation that began in November 2026 (entrance
      demolished, two rear pavilions and the old chimney removed); rebuild those parts once the works finish
      ([record](observations/palmiarnia-2026-11-27.md)).
-  2. **Blank land without a usable landuse class:** the 2,660 ha of blank land (442 ha of it outside every lot) with no
+  2. **Blank land without a usable landuse class:** in progress (2026-12-04): the user approved "open ground" (lawn
+     ground plus sparse trees, 0.5–1 per ha) on the 1,432 ha of bare slab with no yard or class, using a runtime mask.
+     Done: `rasterBlankLand` in `js/open-land.js` (`670dffd`: 1,411 ha, ~150 ms). Left, one task each: `tracePatches`,
+     `buildOpenGround`, `placeOpenTrees`, wiring in `main.js`, browser check (WebGPU high, WebGL2 low, Ławica, Rataje,
+     Łazarz), optional scrub tufts; keep `LandUseProps` (298,392 of 300,000 triangles) free of new boxes.
+     Original survey: the 2,660 ha of blank land (442 ha of it outside every lot) with no
      landuse tag (`landfill` 0.1 ha and `vineyard` 0.0 ha omitted; `flowerbed` yields 0 patches >= 400 m² past the
      kerb inset). `brownfield`, `quarry`, `plant_nursery`, `village_green`, `orchard` and `farmyard` are furnished
      ([initial record](observations/landuse-2026-11-30.md), [remaining classes](observations/landuse-remaining-2026-12-01.md)).
@@ -397,19 +402,13 @@ below. The Główny hall / Garbary ramp track overlaps remain deliberately uncha
 
 ### Signals, traffic and audio
 
-- Trace the remaining roadway vehicle–walker overlaps.
-  - Centrum (e7b0a55) and Jeżyce (02ce0f6) are fixed and browser-verified (5575c49); their history is in [the cleanup
-    record](observations/backlog-history-2026-12-04.md#walker-overlaps-centrum-and-jezyce-fixed). Rejected: the
-    general per-turn connector sweep (718 connectors lengthened, no acceptance gain).
-  - **2026-12-03 roadway census:** 4 roadway-only and no mixed encounters remain among 120 road-vehicle overlaps.
-    Poznań Główny seed 73 (18 m bus 207, −1.27 m) is a stored bus across the node 161 zebra; no fix, documented limit
-    (the only vehicle-side prevention is the rejected 4660 instantaneous admission guard). Wilda seed 79 (bus 201,
-    node 3457, −0.21 m) is a short-link tail release:
-    the commit to 3171 drops the 3457/1 record with the rear still over the paint, and the candidate is a build-time
-    `crosswalkTails` entry only (`buildOccupancy` already tests it in the connector branch). Stare Miasto seed 131
-    (car 21, node 1270, −0.16 m) is a straight connector sweeping a third-arm zebra; the candidate is a scoped
-    connector sweep. None is implemented. [Record](observations/walker-roadway-survey-2026-12-03.md).
-  - [City-wide clearance observations](observations/walker-clearance-residual-2026-12-01.md).
+- Roadway vehicle–walker overlaps: Centrum, Jeżyce, Wilda (seed 79, `31c21ea`) and Stare Miasto (seed 131, `cea6e62`)
+  are fixed; their history is in [the cleanup record](observations/backlog-history-2026-12-04.md#walker-overlaps-centrum-jeżyce-wilda-and-stare-miasto-fixed).
+  Only Poznań Główny seed 73 (18 m bus 207, −1.27 m, a stored bus across the node 161 zebra) remains: a documented
+  limit with no retained fix (the only vehicle-side prevention is the rejected 4660 instantaneous admission guard).
+  Rejected: the general per-turn connector sweep (718 connectors lengthened, no acceptance gain).
+  [Record](observations/walker-roadway-survey-2026-12-03.md),
+  [city-wide clearance observations](observations/walker-clearance-residual-2026-12-01.md).
 - Demand crossings: all 26 browser nodes now have sampled rendered heads on WebGPU; the remaining 17 were viewed
   2026-12-01 with forced static states and one road-head sightline each. Four of those also ran scripted requests
   through the real plan; natural requests, all approaches and WebGL2 remain only partially sampled.
