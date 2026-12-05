@@ -281,11 +281,14 @@ test('furniture avoids footprints, colliders, landmark sites and rails and is co
   }
   assert.deepEqual(hits.slice(0, 5), [], `${hits.length} props overlap a footprint, collider, landmark site, canopy, industry box or grid prop`);
   assert.deepEqual(onRail.slice(0, 5), [], `${onRail.length} prop samples within 1 m of a rail`);
-  // Trees: production wall clearance, clear of the rails, off the mapped OSM trees, with a trunk collider each
-  const osm = [];
-  for (let i = 0; i + 3 < GEO.trees.length; i += 4) osm.push([GEO.trees[i], GEO.trees[i + 1]]);
+  // Trees: production wall clearance, clear of the rails and existing trees, with a trunk collider each
+  const existingTrees = [];
+  for (let i = 0; i + 3 < GEO.trees.length; i += 4) existingTrees.push([GEO.trees[i], GEO.trees[i + 1]]);
+  // Both mapped and city-grid trees use the same 2.5 m exclusion radius; index every tree without deduplicating,
+  // so coincident sites still contribute separately to the exhaustive proximity count.
+  for (const t of gridTrees) existingTrees.push([t.x, t.z]);
   const T = 16, tg = new Map();
-  for (const p of osm) {
+  for (const p of existingTrees) {
     const k = Math.floor(p[0] / T) * 100000 + Math.floor(p[1] / T);
     if (!tg.has(k)) tg.set(k, []);
     tg.get(k).push(p);
@@ -300,7 +303,6 @@ test('furniture avoids footprints, colliders, landmark sites and rails and is co
         for (const p of tg.get(ix * 100000 + iz) || []) if (Math.hypot(p[0] - s.x, p[1] - s.z) < 2.5) near++;
       }
     }
-    for (const g of gridTrees) if (Math.hypot(g.x - s.x, g.z - s.z) < 2.5) near++; // city-grid's own trees too
     if (!(s.tier === 1 || s.tier === 2)) tiers++;
     // allotment fruit trees: one species, 3-5 m crowns (scale 0.42-0.56), whole-crown shell at every distance; the
     // meadow trees (tier 1) are ordinary twig-level trees
