@@ -69,7 +69,7 @@ function createRoadOracle(network, crosswalks, { envelope = ENVELOPE, connectors
     }
   }
   const pt = {};
-  for (const e of network.edges) {
+  for (const e of connectors ? network.edges : []) {
     for (const m of e.moves) {
       for (let i = 0; i < e.lanes.length; i++) {
         const j = m.out[i];
