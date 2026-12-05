@@ -1,13 +1,9 @@
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
 const { join } = require('node:path');
 const test = require('node:test');
 
-test('tram decks clear tall furniture and support contact wires', () => {
-  const r = spawnSync(process.execPath, [join(__dirname, '../tools/audit-canopy-clearance.mjs'), '--json'],
-    { encoding: 'utf8', timeout: 180000 });
-  assert.equal(r.status, 0, r.stderr);
-  const data = JSON.parse(r.stdout);
+test('tram decks clear tall furniture and support contact wires', async () => {
+  const { data } = await import('../tools/audit-canopy-clearance.mjs');
   const hits = data.hits.filter((h) => data.targetCanopies.includes(h.index) &&
     ['led-lamp', 'gas-lamp', 'park-lamp', 'tree', 'tram-pole', 'tram-arm', 'tram-span'].includes(h.kind));
   assert.deepEqual(hits, []);
@@ -124,4 +120,16 @@ test('railway opening acceptance respects source rings and the track-free fallba
   context.railSegments = [{ ax: -6, az: 0, bx: 6, bz: 0 }];
   assert.equal(context.acceptedRoofOpening(0, deck, mast), true, 'source ring takes precedence');
   assert.equal(context.acceptedRoofOpening(0, deck, { x: 4, z: 0 }), false, 'outside the source ring');
+});
+
+test('no placed prop, lamp, tree, pit, sign, pole or machine intrudes on any tram shelter or its open front', async () => {
+  const { data, exitCode } = await import('../tools/audit-shelter-clearance.mjs');
+  assert.equal(exitCode, 0);
+  assert.equal(data.shelters, 224);
+  assert.equal(data.affectedShelters, 0, JSON.stringify(data.hits));
+  assert.equal(data.furnitureHits.length, 0, JSON.stringify(data.furnitureHits));
+  assert.equal(data.strictAffectedShelters, 1);
+  assert.deepEqual(data.strictPoleHits.map((p) => p.name), ['Rondo Rataje']);
+  assert.deepEqual(data.byZone, { footprint: 0, margin: 0, access: 0 });
+  assert.deepEqual(data.byKind, {});
 });

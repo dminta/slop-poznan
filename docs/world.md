@@ -549,7 +549,7 @@ Built before the road network, so everything that stands near a lane is checked 
     In street-details, colliding lamps/curbside props/kiosks leave `poleCells` before trees are placed, then relocate
     along their curb edge clear of shelters, stop furniture and the placed trees. This preserves existing trees.
     Their instanced meshes are built after relocation. Procedural and mapped street trees check both trunks and
-    oriented pits. `tools/audit-shelter-clearance.mjs` and `tests/shelter-clearance.test.cjs` cover all 224 shelters
+    oriented pits. `tools/audit-shelter-clearance.mjs` and `tests/canopy-clearance.test.cjs` cover all 224 shelters
     and tree/pit overlaps with ticket machines and stop signs.
 
   - The current count: 209 stops (169 islands) from 225 nodes. The rest have no track within 25 m (a Pl. Wielkopolski node on a disused siding, a Stare Zoo node in the old depot yard: closed track no route uses, so `GEO.rail` leaves it out) or no room. The Ostrów Tumski stops (Katedra, Rondo Śródka) and Fredry are on track that OSM tags closed for rebuilding; the build keeps it through the route relations ([`geodata.md`](geodata.md#poznań-snapshots-toolsdatapoz_json)).

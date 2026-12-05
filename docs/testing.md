@@ -657,6 +657,9 @@ In the bare fixture a signal pole blocks the crossing at node 4178.
 
 ## Canopy clearance audit
 
+The canopy and shelter clearance tests share one furnished world in `tests/canopy-clearance.test.cjs`.
+Use `--test-name-pattern="no placed prop"` on that file to run the shelter audit alone.
+
 `node tools/audit-canopy-clearance.mjs --json` reports remaining intersections in `hits` and `counts`. Railway
 masts whose centres fall inside their matched OSM platform/roof ring are reported separately in
 `acceptedRoofOpenings` and `acceptedRoofOpeningCount`, and excluded from hit totals. If a source ring is unavailable,

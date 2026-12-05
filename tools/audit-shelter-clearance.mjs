@@ -4,142 +4,20 @@
 //
 //   node tools/audit-shelter-clearance.mjs [--json] [--top N]
 
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { tramMod, grid, details, capturedTrees, tramLayout, railLayout } from './clearance-world.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const require = createRequire(import.meta.url);
-const { loadModule } = require('../tests/helpers/module.cjs');
-const source = (name) => readFileSync(join(root, 'js', name + '.js'), 'utf8');
-const satellites = await import('../js/satellite-sites.js');
 
+const scriptPath = fileURLToPath(import.meta.url);
+let isMain = process.argv[1] === scriptPath;
+if (!isMain && process.argv[1]) {
+  try { isMain = realpathSync(process.argv[1]) === realpathSync(scriptPath); } catch {}
+}
 const args = process.argv.slice(2);
 const jsonMode = args.includes('--json');
 const topIdx = args.indexOf('--top');
 const topN = topIdx >= 0 ? Number(args[topIdx + 1]) : 50;
-
-function inert() {
-  const values = {};
-  return new Proxy(function () {}, {
-    get(_target, key) {
-      if (key === Symbol.iterator) return function* () {};
-      if (key === Symbol.toPrimitive) return () => 0;
-      if (key === 'then') return undefined;
-      return key in values ? values[key] : (values[key] = inert());
-    },
-    set(_target, key, value) { values[key] = value; return true; },
-    apply: () => inert(),
-    construct: () => inert()
-  });
-}
-
-const globals = {
-  console: { info() {}, log() {}, warn() {} },
-  Math, Object, Array, Set, Map, Number, Infinity, JSON, Symbol,
-  Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array, Float64Array,
-  Promise, String, Error, document: inert(), performance: globalThis.performance
-};
-
-const config = await import('../js/city-config.js');
-const { GEO } = await import('../js/geodata.js');
-const tslStub = inert();
-
-const { THREE: mockTHREE } = require('../tests/helpers/three-stub.cjs');
-const { Group } = mockTHREE;
-
-const threeStub = mockTHREE;
-const inertThree = inert();
-const materialsStub = new Proxy({
-  createPreWarBuildingMaterial: () => ({}),
-  createCurtainWallMaterial: () => ({}),
-  createFacadeBoxes: () => new Group()
-}, {
-  get(target, prop) {
-    if (prop in target) return target[prop];
-    return () => ({});
-  }
-});
-
-const road = loadModule(source('road-network'), {
-  imports: { './city-config.js': config, './geodata.js': { GEO } },
-  globals, filename: 'road-network.js'
-});
-const pedRoutesMod = loadModule(source('pedestrian-routes'), {
-  imports: { './city-config.js': config, './road-network.js': road },
-  globals, filename: 'pedestrian-routes.js'
-});
-const kit = loadModule(source('landmark-kit'), {
-  imports: { 'three/webgpu': threeStub, 'three/addons/utils/BufferGeometryUtils.js': inert(), './city-config.js': config, './tsl-materials.js': materialsStub },
-  globals, filename: 'landmark-kit.js'
-});
-const lmModules = {};
-for (const name of ['landmarks-rynek', 'landmarks-heritage', 'landmarks-centrum', 'landmarks-dworzec', 'landmarks-towers', 'landmarks-historic', 'landmarks-stadium', 'landmarks-piotrowo']) {
-  lmModules['./' + name + '.js'] = loadModule(source(name), {
-    imports: { 'three/webgpu': threeStub, 'three/tsl': tslStub, 'three/addons/utils/BufferGeometryUtils.js': inert(), './city-config.js': config, './geodata.js': { GEO }, './landmark-kit.js': kit, './tsl-materials.js': materialsStub, './city-clock.js': inert(), './baltyk-disco.js': inert() },
-    globals, filename: name + '.js'
-  });
-}
-const landmarksMod = loadModule(source('landmarks'), {
-  imports: { 'three/webgpu': threeStub, './city-config.js': config, './landmark-kit.js': kit, './city-grid.js': inert(), ...lmModules },
-  globals, filename: 'landmarks.js'
-});
-const buildingsMod = loadModule(source('buildings'), {
-  imports: { 'three/webgpu': threeStub, 'three/tsl': tslStub, 'three/addons/utils/BufferGeometryUtils.js': inert(), './city-config.js': config, './geodata.js': { GEO }, './tsl-materials.js': materialsStub, './roofs.js': inert(), './balconies.js': inert(), './city-grid.js': inert() },
-  globals, filename: 'buildings.js'
-});
-const gridMod = loadModule(source('city-grid') + '\nexport function snapshot() { return { pavedPlazaRects, parkTreeSites, parkLampSites, sidewalkBlocks }; }', {
-  imports: { 'three/webgpu': inertThree, 'three/addons/utils/BufferGeometryUtils.js': inert(), './city-config.js': config, './geodata.js': { GEO }, './tsl-materials.js': tslStub },
-  globals, filename: 'city-grid.js'
-});
-const canopiesMod = loadModule(source('canopies'), {
-  imports: { 'three/webgpu': inertThree, 'three/tsl': tslStub, 'three/addons/utils/BufferGeometryUtils.js': inert(), './geodata.js': { GEO }, './tsl-materials.js': tslStub },
-  globals, filename: 'canopies.js'
-});
-const bridgesMod = loadModule(source('bridges'), {
-  imports: { 'three/webgpu': inertThree, 'three/tsl': tslStub, 'three/addons/utils/BufferGeometryUtils.js': inert(), './city-config.js': config, './geodata.js': { GEO }, './tsl-materials.js': tslStub },
-  globals, filename: 'bridges.js'
-});
-const tramMod = loadModule(source('tram-infra'), {
-  imports: { 'three/webgpu': inertThree, 'three/tsl': tslStub, 'three/addons/utils/BufferGeometryUtils.js': inert(), './geodata.js': { GEO }, './city-config.js': config, './tsl-materials.js': tslStub },
-  globals, filename: 'tram-infra.js'
-});
-
-const landmarks = landmarksMod.buildLandmarks(new Group());
-const cityBlocks = buildingsMod.buildCityBlocks(new Group());
-const buildingColliders = [...landmarks.colliders, ...cityBlocks.colliders];
-const grid = gridMod.buildCityGrid(new Group(), { buildingFootprints: cityBlocks.footprintsByBlock, buildingColliders });
-const liveGrid = { ...gridMod, ...gridMod.snapshot() };
-const canopies = canopiesMod.buildCanopies(new Group());
-const bridges = bridgesMod.buildBridges(new Group(), { sidewalks: grid.sidewalks });
-const allColliders = [...landmarks.colliders, ...cityBlocks.colliders, ...canopies.colliders, ...bridges.colliders, ...(grid.colliders || [])];
-
-const detailsMod = loadModule(source('street-details'), {
-  imports: {
-    'three/webgpu': inertThree, 'three/tsl': tslStub, 'three/addons/utils/BufferGeometryUtils.js': inert(),
-    './city-config.js': config, './road-network.js': road, './tsl-materials.js': tslStub,
-    './satellite-sites.js': satellites,
-    './trees.js': { createTreeField: (_s, trees) => { capturedTrees = trees; return { group: inert() }; } },
-    './city-grid.js': liveGrid
-  },
-  globals, filename: 'street-details.js'
-});
-let capturedTrees = [];
-const details = detailsMod.buildStreetDetails(new Group(), {
-  buildingColliders: allColliders,
-  grid,
-  layoutTramInfrastructure: tramMod.layoutTramInfrastructure
-});
-const network = road.buildRoadNetwork(grid.sidewalks, [
-  ...grid.footprints,
-  ...details.footprints,
-  ...allColliders.filter((c) => !c.obb && (c.minY ?? 0) < 3.5)
-]);
-const pedRoutes = pedRoutesMod.createPedestrianRoutes(network, config.blockAt, gridMod.railClearance, buildingColliders, config.PEDESTRIAN_WAYS);
-const tramLayout = details.tramLayout || tramMod.layoutTramInfrastructure(network, grid);
-const railLayout = tramMod.layoutRailInfrastructure(network);
-details.addRuntimeSignalHeads(network, pedRoutes, [...tramLayout.poles, ...railLayout.masts]);
 
 // Geometry helpers: OBB vs OBB (SAT) and OBB vs Circle
 function makeObb(x, z, hx, hz, yaw = 0) {
@@ -352,9 +230,13 @@ for (const p of strictPoleHits) {
   strictByKind['tram-pole'] = (strictByKind['tram-pole'] || 0) + 1;
 }
 
-if (jsonMode) {
-  console.log(JSON.stringify({ shelters: shelterStops.length, affectedShelters: hits.length, byZone, byKind, hits, furnitureHits, strictPoleHits, strictAffectedShelters: strictShelters.size, strictByZone, strictByKind }, null, 2));
-} else {
+const data = { shelters: shelterStops.length, affectedShelters: hits.length, byZone, byKind, hits, furnitureHits, strictPoleHits, strictAffectedShelters: strictShelters.size, strictByZone, strictByKind };
+const exitCode = (hits.length > 0 || furnitureHits.length > 0) ? 1 : 0;
+export { data, exitCode };
+
+if (isMain && jsonMode) {
+  console.log(JSON.stringify(data, null, 2));
+} else if (isMain) {
   console.log(`Shelters: ${shelterStops.length}, affected: ${hits.length}, byZone: ${JSON.stringify(byZone)}, byKind: ${JSON.stringify(byKind)}, treeOnFurniture: ${furnitureHits.length}, strict pole fallback shelters: ${new Set(strictPoleHits.map((p) => `${p.x},${p.z}`)).size}`);
   for (const p of strictPoleHits) console.log(`- [strict pole fallback] ${p.name} local=(${p.lx}, ${p.lz})`);
   for (const s of hits.slice(0, topN)) {
@@ -368,4 +250,6 @@ if (jsonMode) {
   }
 }
 
-process.exitCode = (hits.length > 0 || furnitureHits.length > 0) ? 1 : 0;
+if (isMain) {
+  process.exitCode = exitCode;
+}
