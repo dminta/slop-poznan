@@ -23,6 +23,8 @@ the browser loads three.js from the CDN. Node 22.12+ is needed for automatic mod
 - One file: `node --test tests/cameras.test.cjs`. Running `node tests/cameras.test.cjs` directly also works.
 - By test name: `node --test --test-name-pattern="police" tests/traffic.test.cjs`
   The Stare Miasto and Jeżyce crosswalk regressions share a reduced benchmark world in `tests/traffic.test.cjs`.
+- Tram surface clipping and height agreement share a current-world audit in `tests/tram-bed-surfaces.test.cjs`.
+  Use `--test-name-pattern="all tram corridors agree"` on that file to run the height check alone.
 - The park clearance cases share a city-grid build in `tests/park-island-clearance.test.cjs`. To focus on one area,
   use `node --test --test-name-pattern="Witosa" tests/park-island-clearance.test.cjs`.
 - Serve the app: `python3 -m http.server 8000` from the repo root, then open `http://localhost:8000/`. Any static server works. There is no build step, and `.js` is served as `text/javascript`. Three.js loads from jsDelivr (`three@dev`) through the import map in `index.html`, so the page needs network access. `localhost` counts as a secure context, which WebGPU requires.

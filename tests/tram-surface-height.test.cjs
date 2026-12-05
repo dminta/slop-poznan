@@ -23,16 +23,3 @@ test('removed tram surfaces return roadway ground for ordinary, park and underpa
     for (const b of [...BLOCKS, ...UNDERPASS_SIDEWALKS]) assert.equal(isBlockAt(x, z, b), false);
   }
 });
-
-test('all tram corridors agree between rendered surfaces and blockAt', async () => {
-  const { audit } = await import('../tools/audit-tram-bed-surfaces.mjs');
-  const { resolve } = require('node:path');
-  const result = await audit(resolve(__dirname, '..'), false, true);
-  assert.ok(result.heightAgreement.samples > 100000);
-  assert.equal(result.summary.overlaps, 0);
-  assert.equal(result.heightAgreement.logicalRaised, 0);
-  assert.equal(result.heightAgreement.renderedRaised, 0);
-  assert.equal(result.heightAgreement.mismatches, 0);
-  assert.ok(result.heightAgreement.predicateChecks > result.heightAgreement.samples);
-  assert.equal(result.heightAgreement.predicateMismatches, 0);
-});
