@@ -4,14 +4,15 @@ const { resolve } = require('node:path');
 
 // Both regressions inspect the same emitted surfaces; build and audit them once.
 let currentAudit;
+const shared = new Map();
 async function auditCurrent() {
   const { audit } = await import('../tools/audit-tram-bed-surfaces.mjs');
-  return currentAudit ||= audit(resolve(__dirname, '..'), false, true);
+  return currentAudit ||= audit(resolve(__dirname, '..'), false, true, shared);
 }
 
 test('every emitted city-grid surface clears tram corridors, preserving every untouched record', async () => {
   const { audit } = await import('../tools/audit-tram-bed-surfaces.mjs');
-  const before = await audit(resolve(__dirname, '..'), true);
+  const before = await audit(resolve(__dirname, '..'), true, false, shared);
   const after = await auditCurrent();
   assert.equal(before.summary.overlaps, 1440, 'renderer-triangulated city-wide baseline');
   assert.equal(before.summary.junctionOverlaps, 14, 'the reported junction is covered by the baseline audit');

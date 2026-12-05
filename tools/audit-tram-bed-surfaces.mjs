@@ -38,7 +38,7 @@ function clip(poly, a, b) {
   }
   return out;
 }
-export async function audit(root, before = false, height = false) {
+export async function audit(root, before = false, height = false, shared) {
   const config = await import(pathToFileURL(join(root, 'js/city-config.js')));
   const { GEO } = await import(pathToFileURL(join(root, 'js/geodata.js')));
   let source = readFileSync(join(root, 'js/city-grid.js'), 'utf8');
@@ -78,14 +78,20 @@ export async function audit(root, before = false, height = false) {
       },
       emitSurface: (poly, holes) => active.pieces.push({ poly, holes }) }
   });
-  const blocks = loadModule(readFileSync(join(root, 'js/buildings.js'), 'utf8'), {
-    imports: { 'three/webgpu': stub, 'three/tsl': stub, 'three/addons/utils/BufferGeometryUtils.js': stub,
-      './tsl-materials.js': stub, './balconies.js': stub, './roofs.js': stub,
-      './city-config.js': config, './geodata.js': { GEO }, './city-grid.js': {
-        pavedPlazaRects: [], parkTreeSites: [], sidewalkBlocks: [], railClearance: () => Infinity
-      } }, globals: { document: stub, console: { info() {}, warn() {}, log() {} } }
-  }).buildCityBlocks(stub);
-  module.buildCityGrid(stub, { buildingFootprints: blocks.footprintsByBlock, buildingColliders: blocks.colliders });
+  // Both audits only read the building footprints and colliders; callers may reuse them for the same root.
+  let gridInputs = shared?.get(root);
+  if (!gridInputs) {
+    const blocks = loadModule(readFileSync(join(root, 'js/buildings.js'), 'utf8'), {
+      imports: { 'three/webgpu': stub, 'three/tsl': stub, 'three/addons/utils/BufferGeometryUtils.js': stub,
+        './tsl-materials.js': stub, './balconies.js': stub, './roofs.js': stub,
+        './city-config.js': config, './geodata.js': { GEO }, './city-grid.js': {
+          pavedPlazaRects: [], parkTreeSites: [], sidewalkBlocks: [], railClearance: () => Infinity
+        } }, globals: { document: stub, console: { info() {}, warn() {}, log() {} } }
+    }).buildCityBlocks(stub);
+    gridInputs = { buildingFootprints: blocks.footprintsByBlock, buildingColliders: blocks.colliders };
+    shared?.set(root, gridInputs);
+  }
+  module.buildCityGrid(stub, gridInputs);
   const buildMs = performance.now() - start;
   const half = 2.2875, corridors = [];
   for (const r of GEO.rail) if (r.kind === 'tram') {
