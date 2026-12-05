@@ -123,7 +123,8 @@ const gridMod = loadModule(source('city-grid'), {
     Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array, Float64Array,
     console: { info() {}, warn() {}, log() {} }
   },
-  filename: 'city-grid.js'
+  filename: 'city-grid.js',
+  fastGlobals: true
 });
 
 const buildingsMod = loadModule(source('buildings'), {
@@ -147,7 +148,8 @@ const buildingsMod = loadModule(source('buildings'), {
     console: { info() {}, log() {}, warn() {} }, document: inert(), Math, Map, Set, WeakMap, Object, Array,
     Number, JSON, Infinity, NaN, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array
   },
-  filename: 'buildings.js'
+  filename: 'buildings.js',
+  fastGlobals: true
 });
 
 const cityBlocks = buildingsMod.buildCityBlocks(three.Group());
@@ -159,7 +161,8 @@ const cityGrid = gridMod.buildCityGrid(three.Group(), {
 const road = loadModule(source('road-network'), {
   imports: { './city-config.js': config, './geodata.js': { GEO } },
   globals: { console: { info() {}, warn() {}, log() {} } },
-  filename: 'road-network.js'
+  filename: 'road-network.js',
+  fastGlobals: true
 });
 const details = loadModule(source('street-details'), {
   imports: {
@@ -183,7 +186,8 @@ const details = loadModule(source('street-details'), {
     Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array, Float64Array, Promise, String, Error,
     document: inert()
   },
-  filename: 'street-details.js'
+  filename: 'street-details.js',
+  fastGlobals: true
 });
 const { footprints } = details.buildStreetDetails(inert(), {
   buildingColliders: cityBlocks.colliders,
