@@ -110,7 +110,7 @@ async function build() {
 }
 
 test('GEO.landuse carries the furnished classes as flat rings with a plot angle', async () => {
-  const { GEO } = await build();
+  const { GEO } = await import('../js/geodata.js');
   assert.deepEqual(Object.keys(GEO.landuse), [
     'allotments', 'garages', 'construction', 'meadow', 'farmland',
     'brownfield', 'quarry', 'plant_nursery', 'village_green', 'orchard', 'farmyard'
@@ -130,7 +130,8 @@ test('GEO.landuse carries the furnished classes as flat rings with a plot angle'
 });
 
 test('patch outlines stay on curb islands at least 4 m inside the kerb (the 4.6 m property line less raster and outline slack)', async () => {
-  const { GEO, config } = await build();
+  const { GEO } = await import('../js/geodata.js');
+  const config = await import('../js/city-config.js');
   let checked = 0;
   const bad = [];
   for (const [cls, patches] of Object.entries(GEO.landuse)) {
@@ -335,14 +336,16 @@ test('new landuse classes (brownfield, quarry, plant_nursery, orchard, farmyard,
 });
 
 test('no patch lies on mapped water (ponds inside a block are not on the block raster)', async () => {
-  const { GEO, config } = await build();
+  const { GEO } = await import('../js/geodata.js');
+  const config = await import('../js/city-config.js');
   let sampled = 0;
   const wet = [];
   for (const [cls, patches] of Object.entries(GEO.landuse)) {
     for (const [, ring, ...holes] of patches) {
       const xs = ring.filter((_, i) => i % 2 === 0), zs = ring.filter((_, i) => i % 2 === 1);
-      for (let x = Math.min(...xs); x < Math.max(...xs); x += 4) {
-        for (let z = Math.min(...zs); z < Math.max(...zs); z += 4) {
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      for (let x = x0; x < x1; x += 4) {
+        for (let z = z0; z < z1; z += 4) {
           if (!pointInFlat(ring, x, z) || holes.some((h) => pointInFlat(h, x, z))) continue;
           sampled++;
           if (config.isWater(x, z)) wet.push(`${cls} ${x},${z}`);
