@@ -24,11 +24,11 @@ function inert() {
 
 function furnished(config, GEO) {
   const rn = loadModule(read('road-network.js'), {
-    imports: { './city-config.js': config, './geodata.js': { GEO } }, globals: { console: { info() {} } }
+    imports: { './city-config.js': config, './geodata.js': { GEO } }, globals: { console: { info() {} } }, fastGlobals: true
   });
   const three = { 'three/webgpu': inert(), 'three/tsl': inert(), 'three/addons/utils/BufferGeometryUtils.js': inert() };
   const { clearOfRails, railClearance } = loadModule(read('city-grid.js'), {
-    imports: { ...three, './city-config.js': config, './geodata.js': { GEO }, './tsl-materials.js': inert() }
+    imports: { ...three, './city-config.js': config, './geodata.js': { GEO }, './tsl-materials.js': inert() }, fastGlobals: true
   });
   const { buildStreetDetails } = loadModule(read('street-details.js'), {
     imports: {
@@ -36,11 +36,11 @@ function furnished(config, GEO) {
       './satellite-sites.js': { satelliteClearance: () => Infinity },
       './trees.js': { createTreeField: () => ({ group: inert() }) },
       './city-grid.js': { clearOfRails, pavedPlazaRects: [], parkTreeSites: [], parkLampSites: [] }
-    }, globals: { document: inert(), console: { info() {} } }
+    }, globals: { document: inert(), console: { info() {} } }, fastGlobals: true
   });
   const details = buildStreetDetails(inert());
   const network = rn.buildRoadNetwork([], details.footprints);
-  const { createPedestrianRoutes } = loadModule(read('pedestrian-routes.js'), { imports: { './road-network.js': rn } });
+  const { createPedestrianRoutes } = loadModule(read('pedestrian-routes.js'), { imports: { './road-network.js': rn }, fastGlobals: true });
   const pedRoutes = createPedestrianRoutes(network, config.blockAt, railClearance);
   const configure = read('traffic.js').match(/  function configureSignals\([^]*?\n  \}/)[0];
   vm.runInNewContext(`(${configure})`, {

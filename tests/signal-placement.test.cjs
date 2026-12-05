@@ -34,11 +34,11 @@ test.before(async () => {
   };
   const globals = { document: inert(), console: { info() {}, warn() {}, log() {} } };
   const road = loadModule(source('road-network'), {
-    imports: { './city-config.js': config, './geodata.js': { GEO } }, globals
+    imports: { './city-config.js': config, './geodata.js': { GEO } }, globals, fastGlobals: true
   });
   const gridModule = loadModule(source('city-grid') +
     '\nexport function snapshot() { return { pavedPlazaRects, parkTreeSites, parkLampSites, sidewalkBlocks }; }', {
-    imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } }, globals
+    imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } }, globals, fastGlobals: true
   });
   const grid = gridModule.buildCityGrid(inert());
   const heads = [], facings = [], runtimeHeads = [], meshRecords = [], meshTypes = [], testInternals = [], attributeRecords = [];
@@ -51,7 +51,7 @@ test.before(async () => {
   // changing signal code or disabling the real rail, curb, landing and roadway checks.
   const baseline = loadModule(source('street-details'), {
     imports: { ...imports, './city-grid.js': { ...liveGrid,
-      pavedPlazaRects: Array.from(liveGrid.pavedPlazaRects, ({ ring, ...bounds }) => bounds) } }, globals
+      pavedPlazaRects: Array.from(liveGrid.pavedPlazaRects, ({ ring, ...bounds }) => bounds) } }, globals, fastGlobals: true
   }).buildStreetDetails(inert());
   const street = loadModule(source('street-details').replace('          s1Matrices.push(m);',
     '          heads.push({ site, a, p, group0 });\n          s1Matrices.push(m);'
@@ -72,16 +72,16 @@ test.before(async () => {
     '    meshTypes.push({ s1HousingGeo, s1LensGeo, backplateGeo, backplateBorderGeo });\n    addMatrixArrayInstanced(s1HousingGeo, signalHousingMat, matrices);'
   ).replace('    dummy.rotation.set(0, Math.atan2(fx, fz), 0);',
     '    facings.push({ x, y, z, fx, fz });\n    dummy.rotation.set(0, Math.atan2(fx, fz), 0);'), {
-    imports, globals: { ...globals, heads, facings, runtimeHeads, meshRecords, meshTypes, testInternals, attributeRecords }
+    imports, globals: { ...globals, heads, facings, runtimeHeads, meshRecords, meshTypes, testInternals, attributeRecords }, fastGlobals: true
   }).buildStreetDetails(inert(), { buildingColliders });
   const network = road.buildRoadNetwork(grid.sidewalks, [...grid.footprints, ...street.footprints]);
   const { createPedestrianRoutes } = loadModule(source('pedestrian-routes').replace(
     'return { along, across, next, crosswalks, segments, segmentsNear, ways: wayTracks, waysNear };',
     'return { along, across, next, crosswalks, segments, segmentsNear, ways: wayTracks, waysNear, links };'), {
-    imports: { './road-network.js': road }, globals
+    imports: { './road-network.js': road }, globals, fastGlobals: true
   });
   const tramInfra = loadModule(source('tram-infra'), {
-    imports: { ...rendering, './geodata.js': { GEO }, './city-config.js': config }, globals
+    imports: { ...rendering, './geodata.js': { GEO }, './city-config.js': config }, globals, fastGlobals: true
   });
   world = {
     createPedestrianRoutes, network, config, GEO, road, gridModule, grid, street, heads, baseline, facings,

@@ -29,7 +29,7 @@ async function buildTreeFixture() {
   const config = await import('../js/city-config.js');
   const { GEO } = await import('../js/geodata.js');
   const road = loadModule(source('road-network'), {
-    imports: { './city-config.js': config, './geodata.js': { GEO } }
+    imports: { './city-config.js': config, './geodata.js': { GEO } }, fastGlobals: true
   });
   const stub = inert();
   let crosswalkClearance;
@@ -43,12 +43,12 @@ async function buildTreeFixture() {
     'three/addons/utils/BufferGeometryUtils.js': stub, './tsl-materials.js': stub };
   const gridModule = loadModule(source('city-grid') +
     '\nexport function snapshot() { return { pavedPlazaRects, parkTreeSites, parkLampSites, sidewalkBlocks }; }', {
-    imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } }, globals
+    imports: { ...rendering, './city-config.js': config, './geodata.js': { GEO } }, globals, fastGlobals: true
   });
   const grid = gridModule.buildCityGrid(stub);
   const liveGrid = { ...gridModule, ...gridModule.snapshot() };
   const bld = loadModule(source('buildings'), { imports: { ...rendering, './balconies.js': stub, './roofs.js': stub,
-    './city-config.js': config, './geodata.js': { GEO }, './city-grid.js': liveGrid }, globals }).buildCityBlocks(stub);
+    './city-config.js': config, './geodata.js': { GEO }, './city-grid.js': liveGrid }, globals, fastGlobals: true }).buildCityBlocks(stub);
   const tram = loadModule(source('tram-infra'), { imports: { ...rendering, './city-config.js': config,
     './geodata.js': { GEO }, './road-network.js': road, './city-grid.js': liveGrid }, globals });
   let sites;
@@ -57,7 +57,7 @@ async function buildTreeFixture() {
     .replace('const TREE_SP = 15;', 'captureTreeAudit(clearOfCrosswalks); const TREE_SP = 15;')
     .replace('treePlacement.moved++;', 'treePlacement.moved++; captureTreeAudit(null, { x, z });'), { imports: { ...rendering, './city-config.js': config,
     './road-network.js': road, './city-grid.js': liveGrid, './satellite-sites.js': satellites,
-    './trees.js': { createTreeField: (_scene, trees) => { sites = trees; return { group: stub }; } } }, globals
+    './trees.js': { createTreeField: (_scene, trees) => { sites = trees; return { group: stub }; } } }, globals, fastGlobals: true
   }).buildStreetDetails(stub, { buildingColliders: bld.colliders, grid, layoutTramInfrastructure: tram.layoutTramInfrastructure });
   fixture = { config, gridModule, grid, details, road, tram, satellites, sites, crosswalkClearance, movedSites, stub, globals };
   return fixture;
@@ -67,7 +67,7 @@ test('seeded species assignment preserves the full built city tree sites and col
   const { config, gridModule, grid, details, road, tram, satellites, sites, crosswalkClearance, movedSites, stub, globals } =
     await buildTreeFixture();
   const { auditStreetTrees } = await import('../tools/audit-street-tree-clearance.mjs');
-  const routes = loadModule(source('pedestrian-routes'), { imports: { './road-network.js': road } })
+  const routes = loadModule(source('pedestrian-routes'), { imports: { './road-network.js': road }, fastGlobals: true })
     .createPedestrianRoutes(details.roadNetwork, config.blockAt, gridModule.railClearance);
   const clearance = auditStreetTrees({ sites, network: details.roadNetwork, routes, config,
     clearOfCrosswalks: crosswalkClearance, grid, details, movedSites, tram, tramLayout: details.tramLayout });
