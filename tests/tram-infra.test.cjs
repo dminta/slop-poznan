@@ -562,8 +562,13 @@ test('tram stops, platforms, poles and railway masts keep clear of the car lanes
   assert.deepEqual({ ...fenceBad }, { road: 0, tram: 0, bed: 0 }, 'the boundary keeps off roads, tram tracks and beds');
   assert.ok(fenceLen > 15000 && yardFence > 2000, `${fenceLen.toFixed(0)} m of boundary, ${yardFence.toFixed(0)} m at the yard`);
   assert.ok(solidLen > 0 && solidLen < fenceLen, `${solidLen.toFixed(0)} m of solid wall`);
-  assert.ok(rail.masts.every((q) => rail.runs.every((r) => r.pts.every((p) => Math.hypot(p.x - q.x, p.z - q.z) > 0.3))),
-    'no mast stands on a boundary vertex');
+  assert.ok(rail.masts.every((q) => rail.runs.every((r) => r.pts.every((p) => {
+    const dx = p.x - q.x;
+    const dz = p.z - q.z;
+    // Keep Math.hypot's NaN and infinity behavior when either difference is NaN.
+    if (Number.isNaN(dx) || Number.isNaN(dz)) return Math.hypot(dx, dz) > 0.3;
+    return Math.abs(dx) > 0.3 || Math.abs(dz) > 0.3 || Math.hypot(dx, dz) > 0.3;
+  }))), 'no mast stands on a boundary vertex');
 
   // Player keep-out: the whole bed of every kept piece, none of the roadway at the cuts, nothing just outside the fence
   const { corridor } = rail;
