@@ -106,7 +106,7 @@ function querySpatialGrid(grid, x, z, radius) {
   return out;
 }
 
-export async function runParkAudit() {
+export function createParkAuditObserver() {
   const parkBlocksData = new Map(); // blockId -> { b, slabPieces, beds, lawns, ponds, bedHoles, roadCuts }
   const partParkLawns = new Map(); // blockId -> [ring, ...]
   const capturedParkLamps = []; // { blockId, x, y, z }
@@ -177,7 +177,13 @@ export async function runParkAudit() {
     }
   };
 
-  const world = await buildFullWorld({ worldOnly: true, gridSource: gridSrc, capture });
+  return {
+    gridSource: gridSrc, capture,
+    audit: (world) => auditParkWorld(world, { parkBlocksData, partParkLawns, capturedParkLamps, capturedAllLamps })
+  };
+}
+
+function auditParkWorld(world, { parkBlocksData, partParkLawns, capturedParkLamps, capturedAllLamps }) {
   const { sites, details, grid, gridModule, liveGrid, buildingColliders, footprintsByBlock, treesMod, config, GEO } = world;
   const { treeSpecies } = treesMod;
   const { SPECIES_CROWN_R, BLOCKS, LANDMARK_SITES, isWater, distToWater, blockAt } = config;
@@ -561,6 +567,12 @@ export async function runParkAudit() {
   }
 
   return { lampCounts, lampResults, allLampOverlaps, lampPairs, allProcOnWalk, treeParkAudit, parkBlocksData, zaCytBlockIds };
+}
+
+export async function runParkAudit() {
+  const observer = createParkAuditObserver();
+  const world = await buildFullWorld({ worldOnly: true, gridSource: observer.gridSource, capture: observer.capture });
+  return observer.audit(world);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -106,5 +106,5 @@ Worst 15 park lamps by distance outside walk (intentional narrow-walk placement)
 ```sh
 node tools/audit-park-lamps-trees.mjs
 node tools/audit-park-lamps-trees.mjs --json
-node --test tests/park-lamps-trees.test.cjs
+node --test --test-name-pattern="park lamps clear" tests/signal-geometry.test.mjs
 ```

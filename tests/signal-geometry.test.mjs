@@ -4,8 +4,9 @@ import test from 'node:test';
 import { auditSignalSpans, buildSignalAuditWorld } from '../tools/audit-signal-spans.mjs';
 import { runAudit } from '../tools/audit-tree-clearance.mjs';
 import { runRailTreeAudit } from '../tools/audit-rail-trees.mjs';
+import { createParkAuditObserver } from '../tools/audit-park-lamps-trees.mjs';
 
-let world, treeWorld;
+let world, treeWorld, parkObserver;
 function signalWorld() {
   return world ??= buildSignalAuditWorld(treeWorld ? { world: treeWorld } : { streetSource: visibilityStreetSource() });
 }
@@ -19,10 +20,37 @@ function visibilityStreetSource() {
 
 // Audit trees before signal placement mutates the shared full-collider world.
 test('tree clearance audit: zero trunks inside colliders and zero crown-wall overlaps', { timeout: 120000 }, async () => {
-  const result = await runAudit({ includeWorld: true, streetSource: visibilityStreetSource() });
+  parkObserver = createParkAuditObserver();
+  const result = await runAudit({ includeWorld: true, streetSource: visibilityStreetSource(),
+    gridSource: parkObserver.gridSource, capture: parkObserver.capture });
   assert.equal(result.citySummary.inside, 0, 'zero trunks inside building/landmark/bridge colliders');
   assert.equal(result.citySummary.crownIntersects, 0, 'zero crown-wall overlaps under clearance rule');
   treeWorld = result.world;
+});
+
+test('park lamps clear tree trunks, props, buildings, water, roads and rails; procedural park trees stay off walks', async () => {
+  if (!treeWorld) {
+    parkObserver = createParkAuditObserver();
+    treeWorld = await runAudit({ worldOnly: true, gridSource: parkObserver.gridSource, capture: parkObserver.capture,
+      streetSource: visibilityStreetSource() });
+  }
+  const res = parkObserver.audit(treeWorld);
+
+  assert.equal(res.lampCounts.treeTrunkOverlap, 0, 'no park lamp overlaps a tree trunk');
+  assert.equal(res.lampCounts.propOverlap, 0, 'no park lamp overlaps a bench or prop');
+  assert.equal(res.lampCounts.buildingOverlap, 0, 'no park lamp overlaps a building');
+  assert.equal(res.lampCounts.waterOverlap, 0, 'no park lamp stands in water or a pond');
+  assert.equal(res.lampCounts.roadOverlap, 0, 'no park lamp stands in a road carriageway');
+  assert.equal(res.lampCounts.railOverlap, 0, 'no park lamp stands within 2 m of rail tracks');
+  assert.equal(res.lampPairs.length, 0, 'no two park/plaza lamps stand closer than 6 m');
+
+  assert.equal(res.allProcOnWalk.length, 0, 'no procedural park tree stands on a park walk or pond path');
+  assert.equal(res.treeParkAudit.fullParkBldBlocks.trunkInside, 0, 'no park tree trunk inside a building');
+  assert.equal(res.treeParkAudit.fullParkBldBlocks.procCrownInWall, 0, 'no procedural park tree crown reaches a wall');
+  assert.equal(res.treeParkAudit.avenida.trunkInside, 0, 'no tree trunk inside Avenida');
+  assert.equal(res.treeParkAudit.avenida.crownInWall, 0, 'no tree crown reaches Avenida');
+  assert.equal(res.treeParkAudit.antoninek876.trunkInside, 0, 'no tree trunk inside Antoninek block 876');
+  assert.equal(res.treeParkAudit.antoninek876.crownInWall, 0, 'no tree crown reaches a wall in Antoninek block 876');
 });
 
 // Run before signal placement mutates the shared world; a focused run builds its own current world.
